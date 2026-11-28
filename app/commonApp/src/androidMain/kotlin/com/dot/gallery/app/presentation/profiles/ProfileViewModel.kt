@@ -222,7 +222,7 @@ class ProfileViewModel @Inject constructor(
         val result = mutableSetOf<Long>()
         val excluded = dataStore.data.first()[ALL_PHOTOS_EXCLUDED_ALBUM_IDS].orEmpty()
         val allDeviceAlbums = repository.getAlbums(MediaOrder.Default)
-            .first { !it.isLoading }.data.orEmpty()
+            .first { it.data != null }.data.orEmpty()
         val allPhotosIds = allDeviceAlbums.asSequence().map { it.id }
             .filterNot { it.toString() in excluded }
             .toSet()
@@ -241,7 +241,7 @@ class ProfileViewModel @Inject constructor(
         val result = mutableSetOf<Long>()
         val excluded = dataStore.data.first()[ALL_PHOTOS_EXCLUDED_ALBUM_IDS].orEmpty()
         val allDeviceAlbums = repository.getAlbums(MediaOrder.Default)
-            .first { !it.isLoading }.data.orEmpty()
+            .first { it.data != null }.data.orEmpty()
         val allPhotosIds = allDeviceAlbums.asSequence().map { it.id }
             .filterNot { it.toString() in excluded }
             .toSet()
