@@ -17,6 +17,7 @@ import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -52,6 +53,8 @@ fun ProfileLockedScreen(profileId: Long) {
     var password by remember { mutableStateOf("") }
     var error by remember { mutableStateOf("") }
     val invalidPassword = stringResource(Res.string.profile_password_invalid)
+    val biometricProfileIds by viewModel.biometricProfileIds.collectAsState()
+    val biometricEnabled = profileId.toString() in biometricProfileIds
 
     val biometricState = rememberBiometricState(
         title = stringResource(Res.string.profile_unlock),
@@ -59,6 +62,10 @@ fun ProfileLockedScreen(profileId: Long) {
         onSuccess = { viewModel.unlockProfileSession(profileId) },
         onFailed = { error = invalidPassword }
     )
+
+    LaunchedEffect(profileId, biometricEnabled, biometricState.isSupported) {
+        if (biometricEnabled && biometricState.isSupported) biometricState.authenticate()
+    }
 
     Column(
         modifier = Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background).padding(24.dp),
@@ -109,7 +116,7 @@ fun ProfileLockedScreen(profileId: Long) {
             },
             modifier = Modifier.fillMaxWidth().padding(top = 12.dp)
         ) { Text(stringResource(Res.string.profile_unlock)) }
-        if (viewModel.isProfileBiometricEnabled(profileId) && biometricState.isSupported) {
+        if (biometricEnabled && biometricState.isSupported) {
             TextButton(
                 onClick = { biometricState.authenticate() },
                 modifier = Modifier.padding(top = 8.dp)

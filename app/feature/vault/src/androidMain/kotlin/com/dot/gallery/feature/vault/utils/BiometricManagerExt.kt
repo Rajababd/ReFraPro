@@ -2,6 +2,7 @@ package com.dot.gallery.feature.vault.utils
 
 import android.app.KeyguardManager
 import android.content.Context
+import android.content.ContextWrapper
 import android.os.Build
 import androidx.biometric.BiometricManager
 import androidx.biometric.BiometricManager.Authenticators.BIOMETRIC_STRONG
@@ -81,7 +82,7 @@ fun rememberBiometricState(
                 .build()
         }
         BiometricState(
-            activity = context as FragmentActivity,
+            activity = context.findFragmentActivity(),
             biometricManager = biometricManager,
             promptInfo = promptInfo,
             callback = callback
@@ -89,8 +90,14 @@ fun rememberBiometricState(
     }
 }
 
+private tailrec fun Context.findFragmentActivity(): FragmentActivity? = when (this) {
+    is FragmentActivity -> this
+    is ContextWrapper -> baseContext.findFragmentActivity()
+    else -> null
+}
+
 class BiometricState(
-    private val activity: FragmentActivity,
+    private val activity: FragmentActivity?,
     biometricManager: BiometricManager,
     private val promptInfo: PromptInfo,
     private val callback: BiometricPrompt.AuthenticationCallback
@@ -98,7 +105,8 @@ class BiometricState(
     private var prompt: BiometricPrompt? = null
 
     val isSupported by mutableStateOf(
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+        if (activity == null) false
+        else if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
             biometricManager.canAuthenticate(BIOMETRIC_STRONG or DEVICE_CREDENTIAL) == BIOMETRIC_SUCCESS
         } else {
             val keyguardManager = activity.getSystemService(KeyguardManager::class.java)
@@ -107,12 +115,15 @@ class BiometricState(
     )
 
     fun authenticate() {
+        val host = activity ?: return
         if (isSupported) {
             // Create a fresh BiometricPrompt each time to avoid stale internal
             // BiometricFragment state that silently swallows subsequent callbacks.
-            val executor = ContextCompat.getMainExecutor(activity)
-            prompt = BiometricPrompt(activity, executor, callback).also {
-                it.authenticate(promptInfo)
+            runCatching {
+                val executor = ContextCompat.getMainExecutor(host)
+                prompt = BiometricPrompt(host, executor, callback).also { it.authenticate(promptInfo) }
+            }.onFailure {
+                callback.onAuthenticationError(BiometricPrompt.ERROR_CANCELED, it.message ?: "Biometric authentication is unavailable")
             }
         }
     }

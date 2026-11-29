@@ -53,6 +53,7 @@ import com.dot.gallery.core.ui.util.rememberedDerivedState
 import com.dot.gallery.data.model.MediaMetadataState
 import com.dot.gallery.domain.model.Album
 import com.dot.gallery.domain.model.MediaState
+import com.dot.gallery.domain.model.MediaTypeFilter
 import com.dot.gallery.domain.model.TimelineFilter
 import com.dot.gallery.domain.model.UriMedia
 import com.dot.gallery.domain.settings.SettingsKeys
@@ -103,13 +104,14 @@ fun TimelineContent(
     onOpenPlace: ((TimelinePlace) -> Unit)? = null,
     /** Starts a slideshow from a month highlight card. */
     onPlayMonth: ((TimelineMonth) -> Unit)? = null,
+    fixedMediaTypeFilter: MediaTypeFilter? = null,
 ) {
     val scrollToTop = LocalScrollToTop.current
     val refreshScope = rememberCoroutineScope()
     val paneChrome = LocalGalleryPaneChrome.current
     val headerReveal = rememberGalleryHeaderRevealState()
 
-    var timelineFilter by remember { mutableStateOf(TimelineFilter()) }
+    var timelineFilter by remember(fixedMediaTypeFilter) { mutableStateOf(TimelineFilter(mediaType = fixedMediaTypeFilter ?: MediaTypeFilter.ALL)) }
     var timelineSort by rememberPreference(SettingsKeys.timelineSort)
     val filterSheetState = rememberAppBottomSheetState()
 
@@ -245,9 +247,10 @@ fun TimelineContent(
         availableYears = availableYears,
         availableAlbums = availableAlbums,
         indexProgress = indexProgress,
+        fixedMediaTypeFilter = fixedMediaTypeFilter,
         onApply = { newFilter, newSort ->
             val sortChanged = newSort != timelineSort
-            timelineFilter = newFilter
+            timelineFilter = if (fixedMediaTypeFilter == null) newFilter else newFilter.copy(mediaType = fixedMediaTypeFilter)
             timelineSort = newSort
             if (sortChanged) scrollToTop.requestScrollToTop(scrollToTopRoute)
         }

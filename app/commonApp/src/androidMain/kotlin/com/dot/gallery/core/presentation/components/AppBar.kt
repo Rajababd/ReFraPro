@@ -53,6 +53,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Photo
+import androidx.compose.material.icons.outlined.VideoLibrary
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.DrawerValue
@@ -120,6 +121,7 @@ import com.dot.gallery.generated.resources.Res
 import com.dot.gallery.generated.resources.library
 import com.dot.gallery.generated.resources.nav_albums
 import com.dot.gallery.generated.resources.nav_timeline
+import com.dot.gallery.generated.resources.nav_videos
 import kotlinx.coroutines.launch
 
 
@@ -189,13 +191,19 @@ private val RailCutoutGap = 6.dp
 @Composable
 fun rememberNavigationItems(): List<NavigationItem> {
     val timelineTitle = stringResource(Res.string.nav_timeline)
+    val videosTitle = stringResource(Res.string.nav_videos)
     val libraryTitle = stringResource(Res.string.library)
-    return remember(timelineTitle, libraryTitle) {
+    return remember(timelineTitle, videosTitle, libraryTitle) {
         listOf(
             NavigationItem(
                 name = timelineTitle,
                 route = Screen.TimelineScreen.route,
                 icon = Icons.Outlined.Photo,
+            ),
+            NavigationItem(
+                name = videosTitle,
+                route = Screen.VideosScreen.route,
+                icon = Icons.Outlined.VideoLibrary
             ),
             NavigationItem(
                 name = libraryTitle,

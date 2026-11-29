@@ -17,6 +17,7 @@
     <string name="back_cd">رجوع</string>
     <string name="settings_title">الإعدادات</string>
     <string name="nav_timeline">الخط الزمني</string>
+    <string name="nav_videos">الفيديوهات</string>
     <string name="location_map_cd">خريطة الموقع</string>
     <string name="no_map_app">لا يوجد تطبيق متاح لإظهار الموقع</string>
     <string name="set_as">"تعيين كـ: "</string>
@@ -63,6 +64,7 @@
     <string name="edit_backups_viewing_original">الأصل</string>
     <string name="edit_backups_viewing_edited">مُحرَّر</string>
     <string name="library">المكتبة</string>
+    <string name="profile_lock_error">تعذّر حفظ إعداد حماية البروفايل. حاول مرة أخرى.</string>
     <string name="biometric_authentication">الاستيثاق الحيوي</string>
     <string name="continue_string">استمر</string>
     <string name="apply">طبّق</string>

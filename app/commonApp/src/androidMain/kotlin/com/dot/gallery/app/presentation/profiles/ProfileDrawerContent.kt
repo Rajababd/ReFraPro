@@ -31,6 +31,7 @@ import androidx.compose.material3.TextButton
 import androidx.compose.material3.Surface
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -79,6 +80,7 @@ fun ProfileDrawerContent(onProfileSelected: () -> Unit) {
     val profiles by viewModel.profiles.collectAsStateWithLifecycle()
     val activeProfileId by viewModel.activeProfileId.collectAsStateWithLifecycle()
     val lockedProfileIds by viewModel.lockedProfileIds.collectAsStateWithLifecycle()
+    val biometricProfileIds by viewModel.biometricProfileIds.collectAsStateWithLifecycle()
     val scope = rememberCoroutineScope()
     val activeAlbumsFlow = remember(activeProfileId) { viewModel.albumsInProfile(activeProfileId) }
     val activeAlbums by activeAlbumsFlow.collectAsStateWithLifecycle(initialValue = emptyList())
@@ -97,6 +99,7 @@ fun ProfileDrawerContent(onProfileSelected: () -> Unit) {
     var openSettingsAfterUnlock by rememberSaveable { mutableStateOf(false) }
     val invalidPasswordText = stringResource(Res.string.profile_password_invalid)
     val passwordMismatchText = stringResource(Res.string.profile_password_mismatch)
+    val profileLockErrorText = stringResource(Res.string.profile_lock_error)
     val biometricState = rememberBiometricState(
         title = stringResource(Res.string.profile_unlock),
         subtitle = stringResource(Res.string.profile_use_biometric),
@@ -118,6 +121,13 @@ fun ProfileDrawerContent(onProfileSelected: () -> Unit) {
         },
         onFailed = { passwordError = invalidPasswordText }
     )
+    LaunchedEffect(unlockTarget?.id, biometricProfileIds) {
+        val target = unlockTarget
+        if (target != null && target.id.toString() in biometricProfileIds && biometricState.isSupported) {
+            biometricState.authenticate()
+        }
+    }
+
     val allPhotosName = stringResource(Res.string.profile_all_photos)
     val allPhotosProfile = remember(allPhotosName) {
         Profile(id = Profile.ALL_PHOTOS_ID, name = allPhotosName)
@@ -275,8 +285,10 @@ fun ProfileDrawerContent(onProfileSelected: () -> Unit) {
                     }) { Text(stringResource(Res.string.profile_lock)) }
                     if (target.id in lockedProfileIds) {
                         TextButton(onClick = {
-                            viewModel.removeProfileLock(target.id)
-                            profileSettingsTarget = null
+                            scope.launch {
+                                if (viewModel.removeProfileLock(target.id)) profileSettingsTarget = null
+                                else passwordError = profileLockErrorText
+                            }
                         }) { Text(stringResource(Res.string.profile_remove_lock)) }
                     }
                 }
@@ -346,12 +358,14 @@ fun ProfileDrawerContent(onProfileSelected: () -> Unit) {
                             passwordError = passwordMismatchText
                         } else {
                             scope.launch {
-                                viewModel.setProfilePassword(target.id, profilePassword)
-                                viewModel.setProfileBiometricEnabled(target.id, useBiometric)
-                                passwordTarget = null
-                                profilePassword = ""
-                                confirmProfilePassword = ""
-                                onProfileSelected()
+                                val biometricSaved = viewModel.setProfileBiometricEnabled(target.id, useBiometric)
+                                val passwordSaved = biometricSaved && viewModel.setProfilePassword(target.id, profilePassword)
+                                if (passwordSaved) {
+                                    passwordTarget = null
+                                    profilePassword = ""
+                                    confirmProfilePassword = ""
+                                    onProfileSelected()
+                                } else passwordError = profileLockErrorText
                             }
                         }
                     }

@@ -67,7 +67,7 @@ class ProfileViewModel @Inject constructor(
         .map { prefs -> prefs[LOCKED_PROFILE_IDS].orEmpty().mapNotNull(String::toLongOrNull).toSet() }
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptySet())
 
-    private val biometricProfileIds = dataStore.data
+    val biometricProfileIds = dataStore.data
         .map { it[BIOMETRIC_PROFILE_IDS].orEmpty() }
         .stateIn(viewModelScope, SharingStarted.Eagerly, emptySet())
 
@@ -310,22 +310,18 @@ class ProfileViewModel @Inject constructor(
     fun isProfileBiometricEnabled(profileId: Long): Boolean =
         profileId.toString() in biometricProfileIds.value
 
-    suspend fun setProfilePassword(profileId: Long, password: String) {
-        if (profileId < 0L || password.length < 4) return
-        val wasActive = rawActiveProfileId.value == profileId
-        VaultPasswordManager.setPassword(
-            dataStoreContext,
-            profileCredentialUuid(profileId),
-            password,
-            VaultAuthType.PASSWORD
-        )
-        dataStore.edit { prefs ->
-            prefs[LOCKED_PROFILE_IDS] = prefs[LOCKED_PROFILE_IDS].orEmpty() + profileId.toString()
-        }
-        ProfileAccessSession.lock(profileId)
-        if (wasActive) {
-            // Keep the selected id persisted; the distributor masks it until authenticated.
-            dataStore.edit { it[ACTIVE_PROFILE_ID] = profileId }
+    suspend fun setProfilePassword(profileId: Long, password: String): Boolean {
+        if (profileId < 0L || password.length < 4) return false
+        return try {
+            val wasActive = rawActiveProfileId.value == profileId
+            VaultPasswordManager.setPassword(dataStoreContext, profileCredentialUuid(profileId), password, VaultAuthType.PASSWORD)
+            dataStore.edit { prefs -> prefs[LOCKED_PROFILE_IDS] = prefs[LOCKED_PROFILE_IDS].orEmpty() + profileId.toString() }
+            ProfileAccessSession.lock(profileId)
+            if (wasActive) dataStore.edit { it[ACTIVE_PROFILE_ID] = profileId }
+            true
+        } catch (failure: Exception) {
+            com.dot.gallery.core.logging.printError("Failed to lock profile $profileId: ${failure.message}")
+            false
         }
     }
 
@@ -336,23 +332,31 @@ class ProfileViewModel @Inject constructor(
         ProfileAccessSession.unlock(profileId)
     }
 
-    fun setProfileBiometricEnabled(profileId: Long, enabled: Boolean) {
-        viewModelScope.launch {
+    suspend fun setProfileBiometricEnabled(profileId: Long, enabled: Boolean): Boolean {
+        return try {
             dataStore.edit { prefs ->
                 val ids = prefs[BIOMETRIC_PROFILE_IDS].orEmpty()
                 prefs[BIOMETRIC_PROFILE_IDS] = if (enabled) ids + profileId.toString() else ids - profileId.toString()
             }
+            true
+        } catch (failure: Exception) {
+            com.dot.gallery.core.logging.printError("Failed to update biometric setting for profile $profileId: ${failure.message}")
+            false
         }
     }
 
-    fun removeProfileLock(profileId: Long) {
-        viewModelScope.launch {
+    suspend fun removeProfileLock(profileId: Long): Boolean {
+        return try {
+            VaultPasswordManager.clearVaultSecrets(dataStoreContext, profileCredentialUuid(profileId))
             dataStore.edit { prefs ->
                 prefs[LOCKED_PROFILE_IDS] = prefs[LOCKED_PROFILE_IDS].orEmpty() - profileId.toString()
                 prefs[BIOMETRIC_PROFILE_IDS] = prefs[BIOMETRIC_PROFILE_IDS].orEmpty() - profileId.toString()
             }
             ProfileAccessSession.unlock(profileId)
-            VaultPasswordManager.clearVaultSecrets(dataStoreContext, profileCredentialUuid(profileId))
+            true
+        } catch (failure: Exception) {
+            com.dot.gallery.core.logging.printError("Failed to remove profile lock $profileId: ${failure.message}")
+            false
         }
     }
 

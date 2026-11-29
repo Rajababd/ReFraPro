@@ -6,6 +6,8 @@ import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.intPreferencesKey
 import androidx.datastore.preferences.core.longPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 import java.security.MessageDigest
@@ -118,7 +120,7 @@ object VaultPasswordManager {
     ) {
         val key = keyFor(vaultUuid)
         val salt = ByteArray(SALT_LENGTH).also { SecureRandom().nextBytes(it) }
-        val hash = pbkdf2Hash(secret, salt)
+        val hash = withContext(Dispatchers.Default) { pbkdf2Hash(secret, salt) }
         val stored = "${type.name}:$HASH_ALGORITHM:${salt.toHex()}:${hash.toHex()}"
         context.activeDataStore.edit { prefs -> prefs[key] = stored }
     }
@@ -218,10 +220,9 @@ object VaultPasswordManager {
         val credential = parseStoredCredential(stored)
             ?: return VerifyResult.Failed(MAX_ATTEMPTS)
 
-        val actualHash = if (credential.isPbkdf2) {
-            pbkdf2Hash(secret, credential.salt)
-        } else {
-            legacySha256Hash(secret, credential.salt)
+        val actualHash = withContext(Dispatchers.Default) {
+            if (credential.isPbkdf2) pbkdf2Hash(secret, credential.salt)
+            else legacySha256Hash(secret, credential.salt)
         }
         val matches = MessageDigest.isEqual(credential.expectedHash, actualHash)
 

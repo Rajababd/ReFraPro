@@ -80,6 +80,7 @@ import com.dot.gallery.core.startup.rememberStartupDestination
 import com.dot.gallery.core.toggleNavigationBar
 import com.dot.gallery.domain.model.Media
 import com.dot.gallery.domain.model.MediaState
+import com.dot.gallery.domain.model.MediaTypeFilter
 import com.dot.gallery.feature.albums.ui.collections.CollectionSheet
 import com.dot.gallery.feature.albums.ui.collections.DeleteCollectionSheet
 import com.dot.gallery.feature.albums.ui.components.AlbumGroupSheet
@@ -503,6 +504,21 @@ fun NavigationComp(
                     mediaState = timelineState(),
                     metadataState = metadataState(),
                     storyCardsViewModel = storyCardsViewModel,
+                )
+            }
+            composable(
+                route = Screen.VideosScreen()
+            ) {
+                TimelineScreen(
+                    paddingValues = paddingValues,
+                    isScrolling = isScrolling,
+                    sharedTransitionScope = sharedTransitionScope,
+                    animatedContentScope = this,
+                    mediaState = timelineState(),
+                    metadataState = metadataState(),
+                    storyCardsViewModel = null,
+                    fixedMediaTypeFilter = MediaTypeFilter.VIDEOS,
+                    screenRoute = Screen.VideosScreen.route,
                 )
             }
             composable(

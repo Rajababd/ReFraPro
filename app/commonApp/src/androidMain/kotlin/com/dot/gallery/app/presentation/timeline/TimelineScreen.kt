@@ -34,6 +34,7 @@ import com.dot.gallery.core.startup.LocalStartupWorkGate
 import com.dot.gallery.core.startup.StartupContentEffect
 import com.dot.gallery.data.model.MediaMetadataState
 import com.dot.gallery.domain.model.MediaState
+import com.dot.gallery.domain.model.MediaTypeFilter
 import com.dot.gallery.domain.model.UriMedia
 import com.dot.gallery.feature.timeline.TimelineContent
 import com.dot.gallery.feature.timeline.storycards.StoryCardsViewModel
@@ -58,6 +59,8 @@ fun TimelineScreen(
     storyCardsViewModel: StoryCardsViewModel? = null,
     sharedTransitionScope: SharedTransitionScope,
     animatedContentScope: AnimatedContentScope,
+    fixedMediaTypeFilter: MediaTypeFilter? = null,
+    screenRoute: String = Screen.TimelineScreen.route,
 ) {
     val eventHandler = LocalEventHandler.current
     val distributor = LocalMediaDistributor.current
@@ -85,7 +88,7 @@ fun TimelineScreen(
     val enabledGroupTypes by distributor.enabledGroupTypes.collectAsStateWithLifecycle()
 
     StartupContentEffect(
-        route = Screen.TimelineScreen(),
+        route = screenRoute,
         ready = !mediaState.value.isLoading
     )
     val storyCards = if (storyCardsViewModel != null) {
@@ -129,7 +132,7 @@ fun TimelineScreen(
         lastCellIndex = lastCellIndex,
         lastMosaicCellIndex = lastMosaicCellIndex,
         indexProgress = captureTimeIndexProgress,
-        scrollToTopRoute = Screen.TimelineScreen.route,
+        scrollToTopRoute = screenRoute,
         sharedTransitionScope = sharedTransitionScope,
         animatedContentScope = animatedContentScope,
         onMediaClick = {
@@ -146,6 +149,7 @@ fun TimelineScreen(
         onPlayMonth = { month ->
             eventHandler.navigate(Screen.MediaViewScreen.idAndAlbumSlideshow(month.firstMediaId, -1L))
         },
+        fixedMediaTypeFilter = fixedMediaTypeFilter,
         selectionOverlay = { allMedia, selectedMediaList ->
             SelectionSheet(
                 modifier = Modifier.align(Alignment.BottomEnd),

@@ -67,6 +67,7 @@ fun TimelineFilterSheet(
     availableAlbums: List<Album>,
     indexProgress: Int?,
     onApply: (TimelineFilter, LastSort) -> Unit,
+    fixedMediaTypeFilter: MediaTypeFilter? = null,
 ) {
     val scope = rememberCoroutineScope()
     if (!sheetState.isVisible) return
@@ -79,10 +80,11 @@ fun TimelineFilterSheet(
             availableYears = availableYears,
             availableAlbums = availableAlbums.map { it.id to it.label },
             indexProgress = indexProgress,
+            fixedMediaTypeFilter = fixedMediaTypeFilter,
             onFilterChange = { filter = it },
             onSortChange = { sort = it },
             onReset = {
-                filter = TimelineFilter()
+                filter = TimelineFilter(mediaType = fixedMediaTypeFilter ?: MediaTypeFilter.ALL)
                 sort = LastSort(OrderType.Descending, FilterKind.DATE)
             },
             onApply = {
@@ -106,6 +108,7 @@ fun ColumnScope.TimelineFilterSheetContent(
     availableAlbums: List<Pair<Long, String>>,
     indexProgress: Int?,
     onFilterChange: (TimelineFilter) -> Unit,
+    fixedMediaTypeFilter: MediaTypeFilter? = null,
     onSortChange: (LastSort) -> Unit,
     onReset: () -> Unit,
     onApply: () -> Unit,
@@ -152,23 +155,25 @@ fun ColumnScope.TimelineFilterSheetContent(
         )
     }
 
-    SheetSectionLabel(stringResource(Res.string.filter_type))
-    ChipRow {
-        TimelineFilterChip(
-            label = stringResource(Res.string.filter_all),
-            selected = filter.mediaType == MediaTypeFilter.ALL,
-            onClick = { onFilterChange(filter.copy(mediaType = MediaTypeFilter.ALL)) }
-        )
-        TimelineFilterChip(
-            label = stringResource(Res.string.photos),
-            selected = filter.mediaType == MediaTypeFilter.PHOTOS,
-            onClick = { onFilterChange(filter.copy(mediaType = MediaTypeFilter.PHOTOS)) }
-        )
-        TimelineFilterChip(
-            label = stringResource(Res.string.videos),
-            selected = filter.mediaType == MediaTypeFilter.VIDEOS,
-            onClick = { onFilterChange(filter.copy(mediaType = MediaTypeFilter.VIDEOS)) }
-        )
+    if (fixedMediaTypeFilter == null) {
+        SheetSectionLabel(stringResource(Res.string.filter_type))
+        ChipRow {
+            TimelineFilterChip(
+                label = stringResource(Res.string.filter_all),
+                selected = filter.mediaType == MediaTypeFilter.ALL,
+                onClick = { onFilterChange(filter.copy(mediaType = MediaTypeFilter.ALL)) }
+            )
+            TimelineFilterChip(
+                label = stringResource(Res.string.photos),
+                selected = filter.mediaType == MediaTypeFilter.PHOTOS,
+                onClick = { onFilterChange(filter.copy(mediaType = MediaTypeFilter.PHOTOS)) }
+            )
+            TimelineFilterChip(
+                label = stringResource(Res.string.videos),
+                selected = filter.mediaType == MediaTypeFilter.VIDEOS,
+                onClick = { onFilterChange(filter.copy(mediaType = MediaTypeFilter.VIDEOS)) }
+            )
+        }
     }
 
     SheetSectionLabel(stringResource(Res.string.filter_status))
