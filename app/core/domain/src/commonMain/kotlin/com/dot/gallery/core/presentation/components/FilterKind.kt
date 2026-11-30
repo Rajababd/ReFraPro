@@ -6,5 +6,5 @@
 package com.dot.gallery.core.presentation.components
 
 enum class FilterKind {
-    DATE, DATE_MODIFIED, NAME
+    DATE, DATE_MODIFIED, NAME, CUSTOM
 }

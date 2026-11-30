@@ -108,6 +108,22 @@ object Settings {
                 } ?: LastSort(OrderType.Descending, FilterKind.DATE)
             }
 
+        private fun customMediaOrderKey(albumId: Long) =
+            stringPreferencesKey("album_media_custom_order_$albumId")
+
+        fun getCustomMediaOrderFlow(context: Context, albumId: Long): Flow<List<String>> =
+            context.activeDataStore.data.map { prefs ->
+                prefs[customMediaOrderKey(albumId)]?.let { raw ->
+                    runCatching { Json.decodeFromString<List<String>>(raw) }.getOrNull()
+                }.orEmpty()
+            }
+
+        suspend fun saveCustomMediaOrder(context: Context, albumId: Long, orderedUris: List<String>) {
+            context.activeDataStore.edit { prefs ->
+                prefs[customMediaOrderKey(albumId)] = Json.encodeToString(orderedUris.distinct())
+            }
+        }
+
         @Composable
         fun rememberLastSort() =
             rememberPreference(SettingsKeys.albumLastSort)

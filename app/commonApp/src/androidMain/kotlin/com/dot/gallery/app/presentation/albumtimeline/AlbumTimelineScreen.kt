@@ -27,6 +27,8 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.grid.rememberLazyGridState
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.layout.LazyLayoutCacheWindow
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardActions
@@ -35,6 +37,8 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Close
 import androidx.compose.material.icons.outlined.MoreVert
 import androidx.compose.material.icons.outlined.Slideshow
+import androidx.compose.material.icons.outlined.KeyboardArrowUp
+import androidx.compose.material.icons.outlined.KeyboardArrowDown
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
@@ -114,6 +118,7 @@ import com.dot.gallery.domain.util.getUri
 import com.dot.gallery.data.model.MediaMetadataState
 import com.dot.gallery.domain.model.MediaState
 import com.dot.gallery.app.presentation.albumtimeline.components.SlideshowOptionsSheet
+import com.dot.gallery.app.presentation.albumtimeline.components.CustomMediaOrderDialog
 import com.dot.gallery.core.presentation.components.MediaGridView
 import com.dot.gallery.core.presentation.components.MosaicPinchZoomLayout
 import com.dot.gallery.core.presentation.util.LocalHazeState
@@ -227,6 +232,11 @@ fun AlbumTimelineScreen(
 
     // Sort preferences - saved to DataStore, read by MediaDistributor
     var albumMediaSort by rememberAlbumMediaSort()
+    val customMediaOrderFlow = remember(albumId) {
+        Settings.Album.getCustomMediaOrderFlow(context, albumId)
+    }
+    val customMediaOrder by customMediaOrderFlow.collectAsStateWithLifecycle(initialValue = emptyList())
+    var showCustomMediaOrderDialog by rememberSaveable(albumId) { mutableStateOf(false) }
 
     // Media state is already sorted by MediaDistributor based on albumMediaSort
     val mediaState = albumMediaState
@@ -305,6 +315,11 @@ fun AlbumTimelineScreen(
                         currentSort = albumMediaSort,
                         onSortChange = { newSort -> albumMediaSort = newSort },
                     )
+                    if (albumMediaSort.kind == com.dot.gallery.core.presentation.components.FilterKind.CUSTOM) {
+                        TextButton(onClick = { showCustomMediaOrderDialog = true }) {
+                            Text("Edit order")
+                        }
+                    }
                 },
             )
             if (showMergeContent) {
@@ -539,6 +554,20 @@ fun AlbumTimelineScreen(
                 }
             }
         )
+
+        if (showCustomMediaOrderDialog) {
+            CustomMediaOrderDialog(
+                media = mediaState.value.media,
+                initialOrder = customMediaOrder,
+                onDismiss = { showCustomMediaOrderDialog = false },
+                onSave = { orderedUris ->
+                    slideshowScope.launch {
+                        Settings.Album.saveCustomMediaOrder(context, albumId, orderedUris)
+                        showCustomMediaOrderDialog = false
+                    }
+                }
+            )
+        }
     }
 }
 

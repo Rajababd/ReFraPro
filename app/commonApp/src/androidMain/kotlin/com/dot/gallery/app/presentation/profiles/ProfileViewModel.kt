@@ -320,7 +320,7 @@ class ProfileViewModel @Inject constructor(
             if (wasActive) dataStore.edit { it[ACTIVE_PROFILE_ID] = profileId }
             true
         } catch (failure: Exception) {
-            com.dot.gallery.core.logging.printError("Failed to lock profile $profileId: ${failure.message}")
+            com.dot.gallery.core.logging.printError("profiles", "Failed to lock profile $profileId", failure)
             false
         }
     }

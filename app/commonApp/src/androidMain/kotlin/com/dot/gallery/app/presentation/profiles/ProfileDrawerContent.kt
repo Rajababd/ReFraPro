@@ -359,14 +359,25 @@ fun ProfileDrawerContent(onProfileSelected: () -> Unit) {
                             passwordError = passwordMismatchText
                         } else {
                             scope.launch {
+                                // Persist the credential first. A biometric preference failure
+                                // must never prevent the password itself from being saved.
+                                val passwordSaved = viewModel.setProfilePassword(target.id, profilePassword)
+                                if (!passwordSaved) {
+                                    passwordError = profileLockErrorText
+                                    return@launch
+                                }
                                 val biometricSaved = viewModel.setProfileBiometricEnabled(target.id, useBiometric)
-                                val passwordSaved = biometricSaved && viewModel.setProfilePassword(target.id, profilePassword)
-                                if (passwordSaved) {
+                                if (biometricSaved) {
                                     passwordTarget = null
                                     profilePassword = ""
                                     confirmProfilePassword = ""
                                     onProfileSelected()
-                                } else passwordError = profileLockErrorText
+                                } else {
+                                    // Roll back the newly-created lock so the UI cannot report
+                                    // failure while leaving a partially configured profile.
+                                    viewModel.removeProfileLock(target.id)
+                                    passwordError = profileLockErrorText
+                                }
                             }
                         }
                     }

@@ -181,10 +181,25 @@ internal fun usesLiveCloudAlbumMembership(providerType: ProviderType): Boolean =
 internal fun List<CloudMediaEntity>.excludingTrashedAlbumMembers(): List<CloudMediaEntity> =
     filter { !it.trashed }
 
+private fun applyCustomMediaOrder(
+    media: List<UriMedia>,
+    orderedUris: List<String>,
+): List<UriMedia> {
+    if (media.isEmpty() || orderedUris.isEmpty()) return media
+    val currentByUri = media.associateBy { it.uri.toString() }
+    val orderedExisting = orderedUris.mapNotNull(currentByUri::get).distinctBy { it.uri.toString() }
+    val orderedKeys = orderedExisting.mapTo(HashSet()) { it.uri.toString() }
+    // Any media not present in the saved order is new; keep the source's newest-first
+    // order and place it before the previously arranged items.
+    val newlyAdded = media.filterNot { it.uri.toString() in orderedKeys }
+    return newlyAdded + orderedExisting
+}
+
 private fun Settings.Album.LastSort.toMediaOrder(): MediaOrder = when (kind) {
     FilterKind.DATE -> MediaOrder.Date(orderType)
     FilterKind.DATE_MODIFIED -> MediaOrder.DateModified(orderType)
     FilterKind.NAME -> MediaOrder.Label(orderType)
+    FilterKind.CUSTOM -> MediaOrder.Date(orderType)
 }
 
 private val Settings.Album.LastSort.dateSource: TimelineDateSource
@@ -1348,6 +1363,7 @@ class MediaDistributorImpl @Inject constructor(
                     groupSimilarMedia,
                     enabledGroupTypes,
                     albumDateHeaders,
+                    Settings.Album.getCustomMediaOrderFlow(context, albumId),
                 ) { values ->
                     val mediaResult = values[0] as Resource<List<UriMedia>>
                     val settings = values[1] as TimelineSettings?
@@ -1363,6 +1379,8 @@ class MediaDistributorImpl @Inject constructor(
                     @Suppress("UNCHECKED_CAST")
                     val groupTypes = values[6] as Set<MediaGroupType>
                     val dateHeadersEnabled = values[7] as Boolean
+                    @Suppress("UNCHECKED_CAST")
+                    val customMediaOrder = values[8] as List<String>
 
                     val (defaultDateFormat, extendedDateFormat, weeklyDateFormat) = dateFormats
 
@@ -1371,8 +1389,13 @@ class MediaDistributorImpl @Inject constructor(
                     val filtered = (mediaResult.data ?: emptyList()).toMutableList().apply {
                         removeAll { media -> blacklistedAlbums.any { it.shouldIgnore(media, albumId) } }
                     }
+                    val sortedMedia = if (albumSort.kind == FilterKind.CUSTOM) {
+                        applyCustomMediaOrder(filtered, customMediaOrder)
+                    } else {
+                        sorter.sortMedia(filtered)
+                    }
                     mapMediaToItem(
-                        data = sorter.sortMedia(filtered),
+                        data = sortedMedia,
                         error = if (mediaResult is Resource.Error) mediaResult.message ?: "" else "",
                         albumId = albumId,
                         groupByMonth = settings.groupTimelineByMonth == true,

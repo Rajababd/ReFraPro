@@ -108,6 +108,19 @@ fun AlbumSortDropdown(
                 }
             )
 
+            DropdownMenuItem(
+                text = { Text("Custom order") },
+                onClick = {
+                    onSortChange(currentSort.copy(kind = FilterKind.CUSTOM))
+                    expanded = false
+                },
+                trailingIcon = {
+                    if (currentSort.kind == FilterKind.CUSTOM) {
+                        Icon(Icons.Outlined.Check, contentDescription = null)
+                    }
+                }
+            )
+
             HorizontalDivider()
 
             // Ascending/Descending toggle
