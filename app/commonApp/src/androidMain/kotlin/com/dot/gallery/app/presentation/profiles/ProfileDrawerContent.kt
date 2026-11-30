@@ -359,25 +359,19 @@ fun ProfileDrawerContent(onProfileSelected: () -> Unit) {
                             passwordError = passwordMismatchText
                         } else {
                             scope.launch {
-                                // Persist the credential first. A biometric preference failure
-                                // must never prevent the password itself from being saved.
-                                val passwordSaved = viewModel.setProfilePassword(target.id, profilePassword)
-                                if (!passwordSaved) {
-                                    passwordError = profileLockErrorText
-                                    return@launch
+                                val biometricSaved = when {
+                                    useBiometric -> viewModel.setProfileBiometricEnabled(target.id, true)
+                                    viewModel.isProfileBiometricEnabled(target.id) ->
+                                        viewModel.setProfileBiometricEnabled(target.id, false)
+                                    else -> true
                                 }
-                                val biometricSaved = viewModel.setProfileBiometricEnabled(target.id, useBiometric)
-                                if (biometricSaved) {
+                                val passwordSaved = biometricSaved && viewModel.setProfilePassword(target.id, profilePassword)
+                                if (passwordSaved) {
                                     passwordTarget = null
                                     profilePassword = ""
                                     confirmProfilePassword = ""
                                     onProfileSelected()
-                                } else {
-                                    // Roll back the newly-created lock so the UI cannot report
-                                    // failure while leaving a partially configured profile.
-                                    viewModel.removeProfileLock(target.id)
-                                    passwordError = profileLockErrorText
-                                }
+                                } else passwordError = profileLockErrorText
                             }
                         }
                     }
