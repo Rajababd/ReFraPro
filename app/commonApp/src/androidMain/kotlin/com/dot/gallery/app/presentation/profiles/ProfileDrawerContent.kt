@@ -57,6 +57,7 @@ import com.dot.gallery.generated.resources.profile_password_mismatch
 import com.dot.gallery.generated.resources.profile_password_invalid
 import com.dot.gallery.generated.resources.profile_biometric
 import com.dot.gallery.generated.resources.profile_remove_lock
+import com.dot.gallery.generated.resources.profile_security_save_error
 import com.dot.gallery.generated.resources.profile_use_biometric
 import com.dot.gallery.generated.resources.Res
 import com.dot.gallery.generated.resources.profile_add
