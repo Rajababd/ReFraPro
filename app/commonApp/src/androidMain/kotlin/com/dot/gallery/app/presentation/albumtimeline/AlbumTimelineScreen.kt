@@ -275,6 +275,7 @@ fun AlbumTimelineScreen(
     }
 
     val albumGroupByDate by rememberAlbumGroupByDate()
+    val showDateHeaders = albumGroupByDate && albumMediaSort.kind != com.dot.gallery.core.presentation.components.FilterKind.CUSTOM
     val albumsGroupMethod by rememberAlbumsGroupMethod()
     val timelineLayoutType by rememberTimelineLayoutType()
     val isMosaicLayout = timelineLayoutType == Settings.Misc.LAYOUT_MOSAIC
@@ -370,9 +371,9 @@ fun AlbumTimelineScreen(
             )
             if (isMosaicLayout) {
                 val mosaicGridState = mosaicPinchState.gridState
-                val mappedData by remember(mediaState, albumsGroupMethod, albumGroupByDate) {
+                val mappedData by remember(mediaState, albumsGroupMethod, showDateHeaders) {
                     derivedStateOf {
-                        if (!albumGroupByDate) {
+                        if (!showDateHeaders) {
                             // Date headers are off, so this grid follows the sorted media
                             // list. That is the same order the viewer pager uses.
                             mediaState.value.media.distinctBy { it.id }.map { media ->
@@ -404,7 +405,7 @@ fun AlbumTimelineScreen(
                     segments = rememberMosaicMonthSegments(
                         mappedData = mappedData,
                         columns = currentColumns,
-                        allowHeaders = albumGroupByDate,
+                        allowHeaders = showDateHeaders,
                         leadingItemCount = 1,
                         dateSource = mediaState.value.dateSource,
                     ),
@@ -445,7 +446,7 @@ fun AlbumTimelineScreen(
                         allowSelection = true,
                         showSearchBar = false,
                         enableStickyHeaders = false,
-                        groupMethod = if (albumGroupByDate) albumsGroupMethod else Settings.Misc.GROUP_NORMAL,
+                        groupMethod = if (showDateHeaders) albumsGroupMethod else Settings.Misc.GROUP_NORMAL,
                         paddingValues = gridPaddingValues,
                         canScroll = canScroll,
                         allowHeaders = albumGroupByDate,
