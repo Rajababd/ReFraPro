@@ -403,12 +403,17 @@ fun AlbumsContent(
     }
     val lastSort by rememberPreference(SettingsKeys.albumLastSort)
     LaunchedEffect(lastSort) {
-        val selectedFilter = filterOptions.first { it.filterKind == lastSort.kind }
-        selectedFilter.onClick(
-            when (selectedFilter.filterKind) {
+        // Custom ordering applies to media inside an album, not to the albums list.
+        // If that value is persisted here, fall back to the date filter rather than
+        // failing to find a matching album-list filter.
+        val selectedFilter = filterOptions.firstOrNull { it.filterKind == lastSort.kind }
+            ?: filterOptions.firstOrNull { it.filterKind == FilterKind.DATE }
+        selectedFilter?.onClick(
+            when (lastSort.kind) {
                 FilterKind.DATE -> MediaOrder.Date(lastSort.orderType)
                 FilterKind.DATE_MODIFIED -> MediaOrder.DateModified(lastSort.orderType)
                 FilterKind.NAME -> MediaOrder.Label(lastSort.orderType)
+                FilterKind.CUSTOM -> MediaOrder.Date(lastSort.orderType)
             }
         )
     }
