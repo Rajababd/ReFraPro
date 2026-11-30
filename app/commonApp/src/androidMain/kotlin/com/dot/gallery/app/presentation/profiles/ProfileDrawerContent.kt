@@ -99,7 +99,7 @@ fun ProfileDrawerContent(onProfileSelected: () -> Unit) {
     var openSettingsAfterUnlock by rememberSaveable { mutableStateOf(false) }
     val invalidPasswordText = stringResource(Res.string.profile_password_invalid)
     val passwordMismatchText = stringResource(Res.string.profile_password_mismatch)
-    val profileLockErrorText = stringResource(Res.string.error_toast)
+    val profileLockErrorText = stringResource(Res.string.profile_security_save_error)
     val biometricState = rememberBiometricState(
         title = stringResource(Res.string.profile_unlock),
         subtitle = stringResource(Res.string.profile_use_biometric),
