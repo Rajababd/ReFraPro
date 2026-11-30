@@ -64,7 +64,12 @@ native_prepare_source() {
             fi
             download="$(mktemp "$download_dir/.$key-$expected_sha.XXXXXX")"
             echo "==> Downloading $key"
-            if ! curl -fsSL "$url" -o "$download"; then
+            # Transient TLS EOFs and short network interruptions are common on CI runners.
+            # Retry the complete transfer; the SHA-256 check below still rejects corrupt data.
+            if ! curl --fail --location --silent --show-error \
+                --retry 6 --retry-all-errors --retry-delay 2 --retry-max-time 180 \
+                --connect-timeout 30 --max-time 600 \
+                "$url" -o "$download"; then
                 rm -f "$download"
                 exit 1
             fi
