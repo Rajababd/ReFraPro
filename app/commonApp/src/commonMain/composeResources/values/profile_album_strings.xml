@@ -15,4 +15,5 @@
     <string name="profile_biometric">Unlock with biometrics</string>
     <string name="profile_remove_lock">Remove password lock</string>
     <string name="profile_use_biometric">Use biometric authentication</string>
+    <string name="profile_security_save_error">The profile security setting could not be saved. Please try again.</string>
 </resources>
