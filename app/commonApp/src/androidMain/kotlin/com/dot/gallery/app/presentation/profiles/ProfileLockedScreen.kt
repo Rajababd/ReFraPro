@@ -97,6 +97,12 @@ fun ProfileLockedScreen(profileId: Long) {
             visualTransformation = PasswordVisualTransformation(),
             modifier = Modifier.fillMaxWidth()
         )
+        if (biometricEnabled && biometricState.isSupported) {
+            TextButton(
+                onClick = { biometricState.authenticate() },
+                modifier = Modifier.align(Alignment.Start)
+            ) { Text(stringResource(Res.string.profile_use_biometric)) }
+        }
         if (error.isNotBlank()) {
             Text(error, color = MaterialTheme.colorScheme.error)
         }
@@ -116,12 +122,6 @@ fun ProfileLockedScreen(profileId: Long) {
             },
             modifier = Modifier.fillMaxWidth().padding(top = 12.dp)
         ) { Text(stringResource(Res.string.profile_unlock)) }
-        if (biometricEnabled && biometricState.isSupported) {
-            TextButton(
-                onClick = { biometricState.authenticate() },
-                modifier = Modifier.padding(top = 8.dp)
-            ) { Text(stringResource(Res.string.profile_use_biometric)) }
-        }
     }
 }
 

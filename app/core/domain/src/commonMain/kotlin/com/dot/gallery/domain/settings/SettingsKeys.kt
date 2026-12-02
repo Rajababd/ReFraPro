@@ -156,6 +156,12 @@ object SettingsKeys {
         default = LastSort(OrderType.Descending, FilterKind.DATE),
         serializer = LastSort.serializer(),
     )
+    val timelineCustomMediaOrder = PrefKey.serializable(
+        "timeline_custom_media_order", emptyList<String>(), ListSerializer(String.serializer())
+    )
+    val videoTimelineCustomMediaOrder = PrefKey.serializable(
+        "video_timeline_custom_media_order", emptyList<String>(), ListSerializer(String.serializer())
+    )
     val groupSimilarMedia = PrefKey.bool("group_similar_media", default = true)
     val groupRawJpg = PrefKey.bool("group_raw_jpg", default = true)
     val groupEditedCopies = PrefKey.bool("group_edited_copies", default = true)

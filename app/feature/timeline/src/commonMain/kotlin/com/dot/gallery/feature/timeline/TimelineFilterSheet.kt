@@ -132,6 +132,14 @@ fun ColumnScope.TimelineFilterSheetContent(
         position = Position.Bottom,
         onClick = { onSortChange(sort.copy(kind = FilterKind.DATE_MODIFIED)) }
     )
+    TimelineSortOption(
+        title = "Custom order",
+        summary = "Arrange media manually by dragging items in the grid",
+        testTag = "TimelineCustomSort",
+        selected = sort.kind == FilterKind.CUSTOM,
+        position = Position.Bottom,
+        onClick = { onSortChange(sort.copy(kind = FilterKind.CUSTOM)) }
+    )
     if (indexProgress != null) {
         Text(
             text = stringResource(Res.string.capture_time_indexing, indexProgress),
@@ -140,7 +148,7 @@ fun ColumnScope.TimelineFilterSheetContent(
             modifier = Modifier.padding(start = 8.dp, top = 8.dp)
         )
     }
-    ChipRow(modifier = Modifier.padding(top = 4.dp)) {
+    if (sort.kind != FilterKind.CUSTOM) ChipRow(modifier = Modifier.padding(top = 4.dp)) {
         TimelineFilterChip(
             label = stringResource(Res.string.sort_descending),
             selected = sort.orderType == OrderType.Descending,

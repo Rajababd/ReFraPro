@@ -17,6 +17,8 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.material3.pulltorefresh.PullToRefreshDefaults
 import androidx.compose.material3.pulltorefresh.rememberPullToRefreshState
@@ -26,6 +28,7 @@ import androidx.compose.runtime.MutableState
 import androidx.compose.runtime.State
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.rememberCoroutineScope
@@ -53,12 +56,14 @@ import com.dot.gallery.core.ui.util.rememberedDerivedState
 import com.dot.gallery.data.model.MediaMetadataState
 import com.dot.gallery.domain.model.Album
 import com.dot.gallery.domain.model.MediaState
+import com.dot.gallery.domain.model.MediaItem
 import com.dot.gallery.domain.model.MediaTypeFilter
 import com.dot.gallery.domain.model.TimelineFilter
 import com.dot.gallery.domain.model.UriMedia
 import com.dot.gallery.domain.settings.SettingsKeys
 import com.dot.gallery.domain.util.MediaGroupType
 import com.dot.gallery.domain.util.OrderType
+import com.dot.gallery.domain.util.getUri
 import kotlinx.coroutines.launch
 import org.jetbrains.compose.resources.stringResource
 import com.dot.gallery.feature.timeline.generated.resources.Res
@@ -113,6 +118,15 @@ fun TimelineContent(
 
     var timelineFilter by remember(fixedMediaTypeFilter) { mutableStateOf(TimelineFilter(mediaType = fixedMediaTypeFilter ?: MediaTypeFilter.ALL)) }
     var timelineSort by rememberPreference(SettingsKeys.timelineSort)
+    val customOrderKey = if (fixedMediaTypeFilter == MediaTypeFilter.VIDEOS) {
+        SettingsKeys.videoTimelineCustomMediaOrder
+    } else {
+        SettingsKeys.timelineCustomMediaOrder
+    }
+    var customOrderUris by rememberPreference(customOrderKey)
+    var manualReorderMode by remember(fixedMediaTypeFilter) { mutableStateOf(false) }
+    var manualOrderMedia by remember(fixedMediaTypeFilter) { mutableStateOf<List<UriMedia>>(emptyList()) }
+    val customOrderActive = timelineSort.kind == FilterKind.CUSTOM
     val filterSheetState = rememberAppBottomSheetState()
 
     val availableAlbums by rememberedDerivedState(albums) {
@@ -143,6 +157,47 @@ fun TimelineContent(
         enabledGroupTypes = enabledGroupTypes,
     )
 
+    LaunchedEffect(filteredMediaState.value.media, customOrderUris, customOrderActive, manualReorderMode) {
+        if (customOrderActive && !manualReorderMode) {
+            val source = filteredMediaState.value.media
+            val savedSet = customOrderUris.toHashSet()
+            val byUri = source.associateBy { it.getUri().toString() }
+            manualOrderMedia = source.filterNot { it.getUri().toString() in savedSet } +
+                customOrderUris.mapNotNull(byUri::get)
+        } else if (!customOrderActive) {
+            manualOrderMedia = emptyList()
+            manualReorderMode = false
+        }
+    }
+
+    val displayedMediaState = remember(filteredMediaState, manualOrderMedia, customOrderActive) {
+        derivedStateOf {
+            if (!customOrderActive) filteredMediaState.value
+            else {
+                val ordered = manualOrderMedia.ifEmpty { filteredMediaState.value.media }
+                val mapped = ordered.map { MediaItem.MediaViewItem(key = "media_${it.id}", media = it) }
+                filteredMediaState.value.copy(
+                    media = ordered,
+                    pagerMedia = ordered,
+                    mediaGroups = emptyMap(),
+                    mappedMedia = mapped,
+                    mappedMediaWithMonthly = mapped,
+                    mappedMediaWithYearly = mapped,
+                    headers = emptyList()
+                )
+            }
+        }
+    }
+
+    val moveTimelineMedia: (Int, Int) -> Unit = { fromIndex, toIndex ->
+        val updated = manualOrderMedia.toMutableList()
+        if (fromIndex in updated.indices && toIndex in updated.indices && fromIndex != toIndex) {
+            val moved = updated.removeAt(fromIndex)
+            updated.add(toIndex, moved)
+            manualOrderMedia = updated
+        }
+    }
+
     val selector = LocalMediaSelector.current
     val selectedMedia = selector.selectedMedia.collectAsState()
 
@@ -160,30 +215,49 @@ fun TimelineContent(
                 topBar = {
                     val showFilterButton by rememberPreference(SettingsKeys.showFilterButton)
                     topBar(
-                        if (showFilterButton) {
+                        if (showFilterButton || customOrderActive) {
                             {
-                                Box {
-                                    IconButton(
-                                        onClick = {
-                                            refreshScope.launch { filterSheetState.show() }
+                                androidx.compose.foundation.layout.Row(
+                                    verticalAlignment = Alignment.CenterVertically
+                                ) {
+                                    if (customOrderActive) {
+                                        TextButton(onClick = {
+                                            if (!manualReorderMode) {
+                                                val source = filteredMediaState.value.media
+                                                val savedSet = customOrderUris.toHashSet()
+                                                val byUri = source.associateBy { it.getUri().toString() }
+                                                manualOrderMedia = source.filterNot { it.getUri().toString() in savedSet } +
+                                                    customOrderUris.mapNotNull(byUri::get)
+                                                manualReorderMode = true
+                                            } else {
+                                                customOrderUris = manualOrderMedia.map { it.getUri().toString() }
+                                                manualReorderMode = false
+                                            }
+                                        }) {
+                                            Text(if (manualReorderMode) "Done" else "Arrange")
                                         }
-                                    ) {
-                                        Icon(
-                                            imageVector = Icons.Outlined.FilterList,
-                                            contentDescription = stringResource(Res.string.sort_and_filter),
-                                            tint = MaterialTheme.colorScheme.onSurfaceVariant
-                                        )
                                     }
-                                    if (timelineFilter.isActive || timelineSort.kind != FilterKind.DATE ||
-                                        timelineSort.orderType != OrderType.Descending
-                                    ) {
-                                        Badge(
-                                            modifier = Modifier
-                                                .align(Alignment.TopEnd)
-                                                .padding(4.dp),
-                                            containerColor = MaterialTheme.colorScheme.primary,
-                                            contentColor = MaterialTheme.colorScheme.onPrimary
-                                        )
+                                    if (showFilterButton) {
+                                        Box {
+                                            IconButton(
+                                                onClick = { refreshScope.launch { filterSheetState.show() } }
+                                            ) {
+                                                Icon(
+                                                    imageVector = Icons.Outlined.FilterList,
+                                                    contentDescription = stringResource(Res.string.sort_and_filter),
+                                                    tint = MaterialTheme.colorScheme.onSurfaceVariant
+                                                )
+                                            }
+                                            if (timelineFilter.isActive || timelineSort.kind != FilterKind.DATE ||
+                                                timelineSort.orderType != OrderType.Descending
+                                            ) {
+                                                Badge(
+                                                    modifier = Modifier.align(Alignment.TopEnd).padding(4.dp),
+                                                    containerColor = MaterialTheme.colorScheme.primary,
+                                                    contentColor = MaterialTheme.colorScheme.onPrimary
+                                                )
+                                            }
+                                        }
                                     }
                                 }
                             }
@@ -209,7 +283,7 @@ fun TimelineContent(
                     // Inside pull-to-refresh, so a pull at the top opens backup progress first.
                     Box(Modifier.nestedScroll(headerReveal.nestedScrollConnection)) {
                         TimelineMediaContent(
-                            mediaState = filteredMediaState,
+                            mediaState = displayedMediaState,
                             metadataState = metadataState,
                             scaffoldPadding = scaffoldPadding,
                             bottomPadding = bottomBarInset + 128.dp,
@@ -225,7 +299,10 @@ fun TimelineContent(
                             emptyContent = emptyContent,
                             onRetry = { refreshScope.launch { onRefresh() } },
                             scrollToTopRoute = scrollToTopRoute,
-                            decorate = true,
+                            decorate = !customOrderActive,
+                            customOrderActive = customOrderActive,
+                            reorderEnabled = customOrderActive && manualReorderMode,
+                            onReorderMedia = moveTimelineMedia,
                             onOpenPlace = onOpenPlace,
                             onPlayMonth = onPlayMonth,
                         )
@@ -234,10 +311,10 @@ fun TimelineContent(
             }
         }
         val selectedMediaList by selectedMedia(
-            media = filteredMediaState.value.media,
+            media = displayedMediaState.value.media,
             selectedSet = selectedMedia
         )
-        selectionOverlay(filteredMediaState.value, selectedMediaList)
+        selectionOverlay(displayedMediaState.value, selectedMediaList)
     }
 
     TimelineFilterSheet(

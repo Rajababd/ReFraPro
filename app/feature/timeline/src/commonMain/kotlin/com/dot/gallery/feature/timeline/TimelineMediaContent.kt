@@ -118,6 +118,9 @@ fun TimelineMediaContent(
     mosaicGridState: LazyGridState = rememberTimelineGridState(),
     /** Month highlight cards, places, the floating date and the months view (main timeline only). */
     decorate: Boolean = false,
+    customOrderActive: Boolean = false,
+    reorderEnabled: Boolean = false,
+    onReorderMedia: (fromIndex: Int, toIndex: Int) -> Unit = { _, _ -> },
     onOpenPlace: ((TimelinePlace) -> Unit)? = null,
     onPlayMonth: ((TimelineMonth) -> Unit)? = null,
 ) {
@@ -126,7 +129,8 @@ fun TimelineMediaContent(
     val timelineLayoutType by rememberPreference(SettingsKeys.timelineLayoutType)
     val timelineGroupByDate by rememberPreference(SettingsKeys.timelineGroupByDate)
     val timelineGroupMethod by rememberPreference(SettingsKeys.timelineGroupMethod)
-    val isMosaicLayout = timelineLayoutType == LAYOUT_MOSAIC && timelineGroupByDate
+    val showTimelineHeaders = timelineGroupByDate && !customOrderActive
+    val isMosaicLayout = timelineLayoutType == LAYOUT_MOSAIC && showTimelineHeaders
     val pinchState = rememberGridPinchZoomState(
         cellsList = cellsList,
         initialCellsIndex = lastCellIndexState,
@@ -188,7 +192,7 @@ fun TimelineMediaContent(
             )
         }
     } else null
-    val openMonths: (() -> Unit)? = if (decorate && timelineGroupByDate) {
+    val openMonths: (() -> Unit)? = if (decorate && showTimelineHeaders) {
         { showMonths = true }
     } else null
 
@@ -208,11 +212,11 @@ fun TimelineMediaContent(
                 paddingValues = contentPadding,
                 searchBarPaddingTop = if (showSearchBar) screenTopPadding else 0.dp,
                 showSearchBar = showSearchBar,
-                allowSelection = true,
+                allowSelection = !reorderEnabled,
                 canScroll = canScroll,
-                allowHeaders = timelineGroupByDate,
-                enableStickyHeaders = timelineGroupByDate && stickyHeaders,
-                groupMethod = if (timelineGroupByDate) timelineGroupMethod else GROUP_NORMAL,
+                allowHeaders = showTimelineHeaders,
+                enableStickyHeaders = showTimelineHeaders && stickyHeaders,
+                groupMethod = if (showTimelineHeaders) timelineGroupMethod else GROUP_NORMAL,
                 aboveGridContent = aboveGridContent,
                 isScrolling = isScrolling,
                 emptyContent = emptyContent,
@@ -220,6 +224,8 @@ fun TimelineMediaContent(
                 animatedContentScope = animatedContentScope,
                 onMediaClick = onMediaClick,
                 onRetry = onRetry,
+                reorderEnabled = reorderEnabled,
+                onReorderMedia = onReorderMedia,
             )
         }
         return@Box
@@ -320,7 +326,7 @@ fun TimelineMediaContent(
                 segments = rememberMosaicMonthSegments(
                     mappedData = mappedData,
                     columns = currentColumns,
-                    allowHeaders = timelineGroupByDate,
+                    allowHeaders = showTimelineHeaders,
                     leadingItemCount = if (aboveGridContent != null) 1 else 0,
                     dateSource = mediaState.value.dateSource,
                 ),
@@ -340,8 +346,8 @@ fun TimelineMediaContent(
                     paddingValues = contentPadding,
                     allowSelection = true,
                     canScroll = !mosaicPinchState.isZooming,
-                    allowHeaders = timelineGroupByDate,
-                    bigHeaders = timelineGroupMethod != GROUP_NORMAL,
+                    allowHeaders = showTimelineHeaders,
+                    bigHeaders = showTimelineHeaders && timelineGroupMethod != GROUP_NORMAL,
                     aboveGridContent = aboveGridContent,
                     isScrolling = isScrolling,
                     emptyContent = emptyContent,

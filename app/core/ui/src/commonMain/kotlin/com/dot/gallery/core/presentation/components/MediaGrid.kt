@@ -55,6 +55,7 @@ import com.dot.gallery.domain.model.MediaState
 import com.dot.gallery.core.LocalMediaViewerOverlayController
 import com.dot.gallery.core.LocalViewerDismissBridge
 import com.dot.gallery.core.presentation.util.photoGridDragHandler
+import com.dot.gallery.core.presentation.util.mediaGridReorderHandler
 import com.dot.gallery.core.util.rememberFeedbackManager
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay

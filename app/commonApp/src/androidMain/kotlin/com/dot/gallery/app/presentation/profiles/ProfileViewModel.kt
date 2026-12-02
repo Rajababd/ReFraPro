@@ -86,8 +86,8 @@ class ProfileViewModel @Inject constructor(
     fun selectProfile(profileId: Long) {
         viewModelScope.launch {
             if (profileId == Profile.ALL_PHOTOS_ID || repository.getProfileAsync(profileId) != null) {
-                val previousId = rawActiveProfileId.value
-                if (previousId != profileId) ProfileAccessSession.lock(previousId)
+                // Keep unlocked profiles available for the rest of this process session.
+                // Navigating to another profile must not re-trigger biometric auth.
                 dataStore.edit { it[ACTIVE_PROFILE_ID] = profileId }
             }
         }
@@ -105,9 +105,7 @@ class ProfileViewModel @Inject constructor(
         val normalized = name.trim()
         if (normalized.isEmpty()) return
         viewModelScope.launch {
-            val previousId = rawActiveProfileId.value
             val id = repository.insertProfile(Profile(name = normalized))
-            if (previousId != id) ProfileAccessSession.lock(previousId)
             dataStore.edit { it[ACTIVE_PROFILE_ID] = id }
         }
     }
