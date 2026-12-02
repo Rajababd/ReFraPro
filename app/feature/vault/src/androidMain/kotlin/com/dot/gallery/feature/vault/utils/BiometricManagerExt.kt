@@ -41,7 +41,14 @@ fun rememberBiometricCallback(
         object : BiometricPrompt.AuthenticationCallback() {
             override fun onAuthenticationError(errorCode: Int, errString: CharSequence) {
                 super.onAuthenticationError(errorCode, errString)
-                currentOnFailed()
+                // Dismissing the system prompt is not a failed password/biometric attempt.
+                // Keep the profile unlock dialog open so the user can retry manually.
+                if (errorCode != BiometricPrompt.ERROR_CANCELED &&
+                    errorCode != BiometricPrompt.ERROR_USER_CANCELED &&
+                    errorCode != BiometricPrompt.ERROR_NEGATIVE_BUTTON
+                ) {
+                    currentOnFailed()
+                }
             }
 
             override fun onAuthenticationSucceeded(result: BiometricPrompt.AuthenticationResult) {

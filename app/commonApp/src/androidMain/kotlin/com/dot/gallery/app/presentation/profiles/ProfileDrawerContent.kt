@@ -93,6 +93,10 @@ fun ProfileDrawerContent(onProfileSelected: () -> Unit) {
     var editedProfileName by rememberSaveable { mutableStateOf("") }
     var passwordTarget by remember { mutableStateOf<Profile?>(null) }
     var unlockTarget by remember { mutableStateOf<Profile?>(null) }
+    // Auto-launch biometrics only once for each explicit locked-profile selection.
+    // If the system prompt is dismissed, the retry button remains available without
+    // LaunchedEffect unexpectedly opening the prompt again during navigation.
+    var autoBiometricPromptTargetId by remember { mutableStateOf<Long?>(null) }
     var profilePassword by rememberSaveable { mutableStateOf("") }
     var confirmProfilePassword by rememberSaveable { mutableStateOf("") }
     var unlockPassword by rememberSaveable { mutableStateOf("") }
@@ -102,6 +106,8 @@ fun ProfileDrawerContent(onProfileSelected: () -> Unit) {
     val invalidPasswordText = stringResource(Res.string.profile_password_invalid)
     val passwordMismatchText = stringResource(Res.string.profile_password_mismatch)
     val profileLockErrorText = stringResource(Res.string.profile_security_save_error)
+    val profilePasswordSaveErrorText = stringResource(Res.string.profile_password_save_error)
+    val profileBiometricSaveErrorText = stringResource(Res.string.profile_biometric_save_error)
     val biometricState = rememberBiometricState(
         title = stringResource(Res.string.profile_unlock),
         subtitle = stringResource(Res.string.profile_use_biometric),
@@ -110,6 +116,7 @@ fun ProfileDrawerContent(onProfileSelected: () -> Unit) {
                 viewModel.unlockProfileSession(target.id)
                 viewModel.selectProfile(target.id)
                 unlockTarget = null
+                autoBiometricPromptTargetId = null
                 unlockPassword = ""
                 passwordError = ""
                 if (openSettingsAfterUnlock) {
@@ -123,9 +130,12 @@ fun ProfileDrawerContent(onProfileSelected: () -> Unit) {
         },
         onFailed = { passwordError = invalidPasswordText }
     )
-    LaunchedEffect(unlockTarget?.id, biometricProfileIds) {
+    LaunchedEffect(unlockTarget?.id, autoBiometricPromptTargetId) {
         val target = unlockTarget
-        if (target != null && target.id.toString() in biometricProfileIds && biometricState.isSupported) {
+        if (target != null && autoBiometricPromptTargetId == target.id) {
+            // Consume the one-shot request before launching authentication. Changes to
+            // profile state must not trigger a second prompt for the same selection.
+            autoBiometricPromptTargetId = null
             biometricState.authenticate()
         }
     }
@@ -167,11 +177,13 @@ fun ProfileDrawerContent(onProfileSelected: () -> Unit) {
                         if (Profile.ALL_PHOTOS_ID in lockedProfileIds && Profile.ALL_PHOTOS_ID !in unlockedProfileIds) {
                             openSettingsAfterUnlock = false
                             unlockTarget = allPhotosProfile
+                            autoBiometricPromptTargetId = allPhotosProfile.id.takeIf { it.toString() in biometricProfileIds && biometricState.isSupported }
                             unlockPassword = ""
                             passwordError = ""
                         } else {
                             biometricState.cancelAuthentication()
                             unlockTarget = null
+                            autoBiometricPromptTargetId = null
                             unlockPassword = ""
                             passwordError = ""
                             openSettingsAfterUnlock = false
@@ -183,6 +195,7 @@ fun ProfileDrawerContent(onProfileSelected: () -> Unit) {
                         if (Profile.ALL_PHOTOS_ID in lockedProfileIds && Profile.ALL_PHOTOS_ID !in unlockedProfileIds) {
                             openSettingsAfterUnlock = true
                             unlockTarget = allPhotosProfile
+                            autoBiometricPromptTargetId = allPhotosProfile.id.takeIf { it.toString() in biometricProfileIds && biometricState.isSupported }
                             unlockPassword = ""
                             passwordError = ""
                         } else {
@@ -213,6 +226,7 @@ fun ProfileDrawerContent(onProfileSelected: () -> Unit) {
                             if (profile.id in lockedProfileIds && profile.id !in unlockedProfileIds) {
                                 openSettingsAfterUnlock = false
                                 unlockTarget = profile
+                                autoBiometricPromptTargetId = profile.id.takeIf { it.toString() in biometricProfileIds && biometricState.isSupported }
                                 unlockPassword = ""
                                 passwordError = ""
                             } else {
@@ -220,6 +234,7 @@ fun ProfileDrawerContent(onProfileSelected: () -> Unit) {
                                 // prompt before navigating to an unlocked profile.
                                 biometricState.cancelAuthentication()
                                 unlockTarget = null
+                                autoBiometricPromptTargetId = null
                                 unlockPassword = ""
                                 passwordError = ""
                                 openSettingsAfterUnlock = false
@@ -231,6 +246,7 @@ fun ProfileDrawerContent(onProfileSelected: () -> Unit) {
                             if (profile.id in lockedProfileIds && profile.id !in unlockedProfileIds) {
                                 openSettingsAfterUnlock = true
                                 unlockTarget = profile
+                                autoBiometricPromptTargetId = profile.id.takeIf { it.toString() in biometricProfileIds && biometricState.isSupported }
                                 unlockPassword = ""
                                 passwordError = ""
                             } else {
@@ -380,12 +396,16 @@ fun ProfileDrawerContent(onProfileSelected: () -> Unit) {
                                         viewModel.setProfileBiometricEnabled(target.id, false)
                                     else -> true
                                 }
-                                if (passwordSaved && biometricSaved) {
-                                    passwordTarget = null
-                                    profilePassword = ""
-                                    confirmProfilePassword = ""
-                                    onProfileSelected()
-                                } else passwordError = profileLockErrorText
+                                when {
+                                    !passwordSaved -> passwordError = profilePasswordSaveErrorText
+                                    !biometricSaved -> passwordError = profileBiometricSaveErrorText
+                                    else -> {
+                                        passwordTarget = null
+                                        profilePassword = ""
+                                        confirmProfilePassword = ""
+                                        onProfileSelected()
+                                    }
+                                }
                             }
                         }
                     }
@@ -404,6 +424,7 @@ fun ProfileDrawerContent(onProfileSelected: () -> Unit) {
             onDismissRequest = {
                 biometricState.cancelAuthentication()
                 unlockTarget = null
+                autoBiometricPromptTargetId = null
                 unlockPassword = ""
                 passwordError = ""
                 openSettingsAfterUnlock = false
@@ -431,7 +452,7 @@ fun ProfileDrawerContent(onProfileSelected: () -> Unit) {
                             },
                             modifier = Modifier.align(Alignment.Start)
                         ) {
-                            Text(stringResource(Res.string.profile_use_biometric))
+                            Text(stringResource(Res.string.profile_retry_biometric))
                         }
                     }
                     if (passwordError.isNotBlank()) {
@@ -449,6 +470,7 @@ fun ProfileDrawerContent(onProfileSelected: () -> Unit) {
                                     viewModel.unlockProfileSession(target.id)
                                     viewModel.selectProfile(target.id)
                                     unlockTarget = null
+                                    autoBiometricPromptTargetId = null
                                     unlockPassword = ""
                                     passwordError = ""
                                     if (openSettingsAfterUnlock) {
@@ -471,6 +493,7 @@ fun ProfileDrawerContent(onProfileSelected: () -> Unit) {
                     TextButton(onClick = {
                         biometricState.cancelAuthentication()
                         unlockTarget = null
+                        autoBiometricPromptTargetId = null
                         unlockPassword = ""
                         passwordError = ""
                         openSettingsAfterUnlock = false

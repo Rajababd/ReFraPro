@@ -16,4 +16,7 @@
     <string name="profile_remove_lock">إزالة قفل كلمة المرور</string>
     <string name="profile_use_biometric">استخدام المصادقة الحيوية</string>
     <string name="profile_security_save_error">تعذر حفظ إعداد أمان البروفايل. يرجى المحاولة مرة أخرى.</string>
+        <string name="profile_retry_biometric">إعادة طلب البصمة</string>
+        <string name="profile_password_save_error">تعذر حفظ كلمة مرور هذا البروفايل. يمكنك استخدام كلمة المرور نفسها في بروفايلات أخرى.</string>
+        <string name="profile_biometric_save_error">تم حفظ كلمة المرور، لكن تعذر تفعيل المصادقة الحيوية.</string>
 </resources>

@@ -16,4 +16,7 @@
     <string name="profile_remove_lock">Remove password lock</string>
     <string name="profile_use_biometric">Use biometric authentication</string>
     <string name="profile_security_save_error">The profile security setting could not be saved. Please try again.</string>
+        <string name="profile_retry_biometric">Retry biometric authentication</string>
+        <string name="profile_password_save_error">Could not save this profile password. The same password can be used on other profiles.</string>
+        <string name="profile_biometric_save_error">The password was saved, but biometric authentication could not be enabled.</string>
 </resources>

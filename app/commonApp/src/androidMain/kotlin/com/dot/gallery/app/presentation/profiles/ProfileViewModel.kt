@@ -15,6 +15,7 @@ import com.dot.gallery.data.repository.MediaRepository
 import com.dot.gallery.domain.model.Album
 import com.dot.gallery.domain.model.Profile
 import com.dot.gallery.feature.vault.domain.model.VaultAuthType
+import com.dot.gallery.feature.vault.domain.model.VaultCredentialStatus
 import com.dot.gallery.feature.vault.domain.model.VerifyResult
 import com.dot.gallery.feature.vault.utils.VaultPasswordManager
 import kotlin.uuid.Uuid
@@ -312,7 +313,14 @@ class ProfileViewModel @Inject constructor(
         if (profileId < 0L || password.length < 4) return false
         return try {
             val wasActive = rawActiveProfileId.value == profileId
-            VaultPasswordManager.setPassword(dataStoreContext, profileCredentialUuid(profileId), password, VaultAuthType.PASSWORD)
+            // Profile credentials are keyed by a deterministic, profile-specific UUID.
+            // Password strings are intentionally not globally unique: two profiles may
+            // safely use the same password because each gets its own salted credential.
+            val credentialId = profileCredentialUuid(profileId)
+            VaultPasswordManager.setPassword(dataStoreContext, credentialId, password, VaultAuthType.PASSWORD)
+            check(VaultPasswordManager.getCredentialStatus(dataStoreContext, credentialId) is VaultCredentialStatus.Valid) {
+                "Profile password credential was not persisted"
+            }
             dataStore.edit { prefs -> prefs[LOCKED_PROFILE_IDS] = prefs[LOCKED_PROFILE_IDS].orEmpty() + profileId.toString() }
             ProfileAccessSession.lock(profileId)
             if (wasActive) dataStore.edit { it[ACTIVE_PROFILE_ID] = profileId }
