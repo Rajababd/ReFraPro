@@ -106,8 +106,6 @@ fun ProfileDrawerContent(onProfileSelected: () -> Unit) {
     val invalidPasswordText = stringResource(Res.string.profile_password_invalid)
     val passwordMismatchText = stringResource(Res.string.profile_password_mismatch)
     val profileLockErrorText = stringResource(Res.string.profile_security_save_error)
-    val profilePasswordSaveErrorText = stringResource(Res.string.profile_password_save_error)
-    val profileBiometricSaveErrorText = stringResource(Res.string.profile_biometric_save_error)
     val biometricState = rememberBiometricState(
         title = stringResource(Res.string.profile_unlock),
         subtitle = stringResource(Res.string.profile_use_biometric),
@@ -397,8 +395,8 @@ fun ProfileDrawerContent(onProfileSelected: () -> Unit) {
                                     else -> true
                                 }
                                 when {
-                                    !passwordSaved -> passwordError = profilePasswordSaveErrorText
-                                    !biometricSaved -> passwordError = profileBiometricSaveErrorText
+                                    !passwordSaved -> passwordError = profileLockErrorText
+                                    !biometricSaved -> passwordError = profileLockErrorText
                                     else -> {
                                         passwordTarget = null
                                         profilePassword = ""
@@ -452,7 +450,7 @@ fun ProfileDrawerContent(onProfileSelected: () -> Unit) {
                             },
                             modifier = Modifier.align(Alignment.Start)
                         ) {
-                            Text(stringResource(Res.string.profile_retry_biometric))
+                            Text(stringResource(Res.string.profile_use_biometric))
                         }
                     }
                     if (passwordError.isNotBlank()) {
