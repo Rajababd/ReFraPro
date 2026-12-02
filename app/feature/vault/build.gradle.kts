@@ -14,6 +14,7 @@ kotlin {
         namespace = "com.dot.gallery.feature.vault"
         compileSdk = 37
         minSdk = 29
+        withHostTest {}
         compilerOptions {
             jvmTarget.set(JvmTarget.JVM_17)
         }
@@ -54,6 +55,11 @@ kotlin {
             ) as org.gradle.api.artifacts.ExternalModuleDependency).apply {
                 exclude(group = "org.jetbrains.androidx.lifecycle")
                 exclude(group = "org.jetbrains.androidx.savedstate")
+            }
+        }
+        named("androidHostTest") {
+            dependencies {
+                implementation(libs.junit)
             }
         }
         androidMain.dependencies {
