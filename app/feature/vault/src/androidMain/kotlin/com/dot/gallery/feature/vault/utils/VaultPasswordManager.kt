@@ -120,8 +120,9 @@ object VaultPasswordManager {
     ) {
         val key = keyFor(vaultUuid)
         val salt = ByteArray(SALT_LENGTH).also { SecureRandom().nextBytes(it) }
-        val hash = withContext(Dispatchers.Default) { pbkdf2Hash(secret, salt) }
-        val stored = "${type.name}:$HASH_ALGORITHM:${salt.toHex()}:${hash.toHex()}"
+        val stored = withContext(Dispatchers.Default) {
+            createCredentialValue(secret, type, salt)
+        }
         context.activeDataStore.edit { prefs -> prefs[key] = stored }
         // A newly configured/replaced secret must not inherit failures or a cooldown
         // from the previous credential. Otherwise the correct new password can be
@@ -224,11 +225,9 @@ object VaultPasswordManager {
         val credential = parseStoredCredential(stored)
             ?: return VerifyResult.Failed(MAX_ATTEMPTS)
 
-        val actualHash = withContext(Dispatchers.Default) {
-            if (credential.isPbkdf2) pbkdf2Hash(secret, credential.salt)
-            else legacySha256Hash(secret, credential.salt)
+        val matches = withContext(Dispatchers.Default) {
+            matchesStoredCredential(secret, stored)
         }
-        val matches = MessageDigest.isEqual(credential.expectedHash, actualHash)
 
         if (matches) {
             // Transparently upgrade legacy SHA-256 hashes to PBKDF2
@@ -270,6 +269,31 @@ object VaultPasswordManager {
             prefs.remove(attemptsKeyFor(vaultUuid))
             prefs.remove(lockoutKeyFor(vaultUuid))
         }
+    }
+
+    /**
+     * Builds the exact persisted credential representation. Internal visibility keeps the
+     * production encoder directly testable without an Android Context or DataStore instance.
+     */
+    internal fun createCredentialValue(
+        secret: String,
+        type: VaultAuthType,
+        salt: ByteArray,
+    ): String {
+        require(salt.size == SALT_LENGTH) { "Invalid credential salt length" }
+        val hash = pbkdf2Hash(secret, salt)
+        return "${type.name}:$HASH_ALGORITHM:${salt.toHex()}:${hash.toHex()}"
+    }
+
+    /** Constant-time password check used by the DataStore verifier and host regression tests. */
+    internal fun matchesStoredCredential(secret: String, stored: String?): Boolean {
+        val credential = stored?.let(::parseStoredCredential) ?: return false
+        val actualHash = if (credential.isPbkdf2) {
+            pbkdf2Hash(secret, credential.salt)
+        } else {
+            legacySha256Hash(secret, credential.salt)
+        }
+        return MessageDigest.isEqual(credential.expectedHash, actualHash)
     }
 
     private fun pbkdf2Hash(password: String, salt: ByteArray): ByteArray {
