@@ -321,6 +321,13 @@ class ProfileViewModel @Inject constructor(
             check(VaultPasswordManager.getCredentialStatus(dataStoreContext, credentialId) is VaultCredentialStatus.Valid) {
                 "Profile password credential was not persisted"
             }
+            // Do not mark the profile as locked until the exact password just entered
+            // has successfully completed a real verification round-trip from DataStore.
+            // This catches persistence/provider problems at setup time instead of leaving
+            // the user with a locked profile that no password can open.
+            check(VaultPasswordManager.verifyPassword(dataStoreContext, credentialId, password) == VerifyResult.Success) {
+                "Profile password failed its post-save verification"
+            }
             dataStore.edit { prefs -> prefs[LOCKED_PROFILE_IDS] = prefs[LOCKED_PROFILE_IDS].orEmpty() + profileId.toString() }
             ProfileAccessSession.lock(profileId)
             if (wasActive) dataStore.edit { it[ACTIVE_PROFILE_ID] = profileId }
