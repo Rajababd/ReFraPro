@@ -222,9 +222,8 @@ object VaultPasswordManager {
         val key = keyFor(vaultUuid)
         val stored = context.activeDataStore.data.map { prefs -> prefs[key] }.first()
             ?: return VerifyResult.Failed(MAX_ATTEMPTS)
-        if (parseStoredCredential(stored) == null) {
-            return VerifyResult.Failed(MAX_ATTEMPTS)
-        }
+        val credential = parseStoredCredential(stored)
+            ?: return VerifyResult.Failed(MAX_ATTEMPTS)
 
         val matches = withContext(Dispatchers.Default) {
             matchesStoredCredential(secret, stored)
