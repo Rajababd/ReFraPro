@@ -1515,8 +1515,13 @@ class MediaDistributorImpl @Inject constructor(
                 )
             }
             // Use custom sort for timeline/album media, default sort for favorites/trash
+            // Manual ordering belongs to TimelineContent, where the visible list is
+            // reordered and persisted by URI. Do not feed CUSTOM into the distributor's
+            // date sorter: doing so causes two competing ordering pipelines during the
+            // transition into custom mode.
             val activeSort = when {
-                isMainTimeline -> timelineSort
+                isMainTimeline && timelineSort.kind != FilterKind.CUSTOM -> timelineSort
+                isMainTimeline -> null
                 target == null && albumId > 0 -> albumSort
                 else -> null
             }
