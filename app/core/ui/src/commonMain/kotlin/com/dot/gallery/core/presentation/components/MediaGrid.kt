@@ -5,6 +5,7 @@ import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.ExperimentalSharedTransitionApi
 import androidx.compose.animation.SharedTransitionScope
 import androidx.compose.animation.core.spring
+import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.gestures.scrollBy
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -36,12 +37,17 @@ import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.zIndex
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.ui.util.fastFilter
 import androidx.compose.ui.util.fastMap
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -497,6 +503,7 @@ private fun <T : Media> GridPinchZoomScope.MediaGridContent(
         mediaState.value.media
     }
     val autoScrollSpeed = remember { mutableFloatStateOf(0f) }
+    var activelyDraggedKey by remember { mutableStateOf<String?>(null) }
     LaunchedEffect(autoScrollSpeed.floatValue) {
         if (autoScrollSpeed.floatValue != 0f) {
             while (isActive) {
@@ -579,6 +586,7 @@ private fun <T : Media> GridPinchZoomScope.MediaGridContent(
                         orderedGridKeys = allKeys,
                         onMove = onReorderMedia,
                         onFinished = onReorderFinished,
+                        onDragKeyChanged = { activelyDraggedKey = it },
                     )
                 } else {
                     Modifier.photoGridDragHandler(
@@ -617,6 +625,11 @@ private fun <T : Media> GridPinchZoomScope.MediaGridContent(
                     )
                 }
             } else Modifier
+            val isActivelyDragged = reorderEnabled && activelyDraggedKey == media.key
+            val dragScale by animateFloatAsState(
+                targetValue = if (isActivelyDragged) 1.055f else 1f,
+                label = "mediaReorderLift",
+            )
             MediaImage(
                 modifier = sharedElementModifier
                     .then(
@@ -625,6 +638,14 @@ private fun <T : Media> GridPinchZoomScope.MediaGridContent(
                             fadeOutSpec = if (isScrolling) null else spring()
                         ) else Modifier
                     )
+                    .graphicsLayer {
+                        scaleX = dragScale
+                        scaleY = dragScale
+                        shadowElevation = if (isActivelyDragged) 22.dp.toPx() else 0f
+                        shape = RoundedCornerShape(12.dp)
+                        clip = false
+                    }
+                    .zIndex(if (isActivelyDragged) 2f else 0f)
                     .pinchItem(key = media.key),
                 media = media,
                 metadataState = metadataState,
