@@ -131,3 +131,26 @@ fun rememberFilteredTimelineState(
         dateSource = source.dateSource,
     ).copy(isLoading = source.isLoading)
 }
+
+
+/**
+ * Applies a persisted manual URI order to the currently visible media. New or newly
+ * visible items stay at the front in source order; stale and duplicate saved URIs are
+ * ignored. The function is pure so ordering transitions can be regression-tested.
+ */
+fun <T> applyManualMediaOrder(
+    source: List<T>,
+    savedUris: List<String>,
+    uriOf: (T) -> String,
+): List<T> {
+    if (source.isEmpty() || savedUris.isEmpty()) return source
+    val byUri = source.associateBy(uriOf)
+    val orderedUris = savedUris.asSequence()
+        .filter { it in byUri }
+        .distinct()
+        .toList()
+    if (orderedUris.isEmpty()) return source
+    val orderedSet = orderedUris.toHashSet()
+    val newlyVisible = source.filterNot { uriOf(it) in orderedSet }
+    return newlyVisible + orderedUris.mapNotNull(byUri::get)
+}
