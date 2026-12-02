@@ -229,7 +229,7 @@ fun TimelineContent(
                                                 )
                                                 manualReorderMode = true
                                             } else {
-                                                customOrderUris = manualOrderMedia.map { it.getUri().toString() }
+                                                customOrderUris = manualOrderMedia.map { it.uri.toString() }
                                                 manualReorderMode = false
                                             }
                                         }) {
