@@ -159,11 +159,11 @@ fun TimelineContent(
 
     LaunchedEffect(filteredMediaState.value.media, customOrderUris, customOrderActive, manualReorderMode) {
         if (customOrderActive && !manualReorderMode) {
-            val source = filteredMediaState.value.media
-            val savedSet = customOrderUris.toHashSet()
-            val byUri = source.associateBy { it.getUri().toString() }
-            manualOrderMedia = source.filterNot { it.getUri().toString() in savedSet } +
-                customOrderUris.mapNotNull(byUri::get)
+            manualOrderMedia = applyManualMediaOrder(
+                source = filteredMediaState.value.media,
+                savedUris = customOrderUris,
+                uriOf = { it.uri.toString() },
+            )
         } else if (!customOrderActive) {
             manualOrderMedia = emptyList()
             manualReorderMode = false
@@ -223,11 +223,11 @@ fun TimelineContent(
                                     if (customOrderActive) {
                                         TextButton(onClick = {
                                             if (!manualReorderMode) {
-                                                val source = filteredMediaState.value.media
-                                                val savedSet = customOrderUris.toHashSet()
-                                                val byUri = source.associateBy { it.getUri().toString() }
-                                                manualOrderMedia = source.filterNot { it.getUri().toString() in savedSet } +
-                                                    customOrderUris.mapNotNull(byUri::get)
+                                                manualOrderMedia = applyManualMediaOrder(
+                                                    source = filteredMediaState.value.media,
+                                                    savedUris = customOrderUris,
+                                                    uriOf = { it.uri.toString() },
+                                                )
                                                 manualReorderMode = true
                                             } else {
                                                 customOrderUris = manualOrderMedia.map { it.getUri().toString() }
