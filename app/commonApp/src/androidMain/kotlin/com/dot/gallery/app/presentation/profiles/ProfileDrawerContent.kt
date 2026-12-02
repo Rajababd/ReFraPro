@@ -81,6 +81,7 @@ fun ProfileDrawerContent(onProfileSelected: () -> Unit) {
     val profiles by viewModel.profiles.collectAsStateWithLifecycle()
     val activeProfileId by viewModel.activeProfileId.collectAsStateWithLifecycle()
     val lockedProfileIds by viewModel.lockedProfileIds.collectAsStateWithLifecycle()
+    val unlockedProfileIds by ProfileAccessSession.unlockedProfileIds.collectAsState()
     val biometricProfileIds by viewModel.biometricProfileIds.collectAsStateWithLifecycle()
     val scope = rememberCoroutineScope()
     val activeAlbumsFlow = remember(activeProfileId) { viewModel.albumsInProfile(activeProfileId) }
@@ -163,7 +164,7 @@ fun ProfileDrawerContent(onProfileSelected: () -> Unit) {
                     selected = activeProfileId == Profile.ALL_PHOTOS_ID,
                     icon = if (Profile.ALL_PHOTOS_ID in lockedProfileIds) Icons.Outlined.Lock else Icons.Outlined.Photo,
                     onClick = {
-                        if (Profile.ALL_PHOTOS_ID in lockedProfileIds) {
+                        if (Profile.ALL_PHOTOS_ID in lockedProfileIds && Profile.ALL_PHOTOS_ID !in unlockedProfileIds) {
                             openSettingsAfterUnlock = false
                             unlockTarget = allPhotosProfile
                             unlockPassword = ""
@@ -179,7 +180,7 @@ fun ProfileDrawerContent(onProfileSelected: () -> Unit) {
                         }
                     },
                     onLongClick = {
-                        if (Profile.ALL_PHOTOS_ID in lockedProfileIds) {
+                        if (Profile.ALL_PHOTOS_ID in lockedProfileIds && Profile.ALL_PHOTOS_ID !in unlockedProfileIds) {
                             openSettingsAfterUnlock = true
                             unlockTarget = allPhotosProfile
                             unlockPassword = ""
@@ -209,7 +210,7 @@ fun ProfileDrawerContent(onProfileSelected: () -> Unit) {
                         selected = activeProfileId == profile.id,
                         icon = if (profile.id in lockedProfileIds) Icons.Outlined.Lock else Icons.Outlined.Photo,
                         onClick = {
-                            if (profile.id in lockedProfileIds) {
+                            if (profile.id in lockedProfileIds && profile.id !in unlockedProfileIds) {
                                 openSettingsAfterUnlock = false
                                 unlockTarget = profile
                                 unlockPassword = ""
@@ -227,7 +228,7 @@ fun ProfileDrawerContent(onProfileSelected: () -> Unit) {
                             }
                         },
                         onLongClick = {
-                            if (profile.id in lockedProfileIds) {
+                            if (profile.id in lockedProfileIds && profile.id !in unlockedProfileIds) {
                                 openSettingsAfterUnlock = true
                                 unlockTarget = profile
                                 unlockPassword = ""

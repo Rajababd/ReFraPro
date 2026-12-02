@@ -129,7 +129,7 @@ fun ColumnScope.TimelineFilterSheetContent(
         summary = stringResource(Res.string.modified_time_summary),
         testTag = TIMELINE_MODIFIED_SORT_TAG,
         selected = sort.kind == FilterKind.DATE_MODIFIED,
-        position = Position.Bottom,
+        position = Position.Middle,
         onClick = { onSortChange(sort.copy(kind = FilterKind.DATE_MODIFIED)) }
     )
     TimelineSortOption(
