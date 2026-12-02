@@ -63,7 +63,6 @@ import com.dot.gallery.domain.model.UriMedia
 import com.dot.gallery.domain.settings.SettingsKeys
 import com.dot.gallery.domain.util.MediaGroupType
 import com.dot.gallery.domain.util.OrderType
-import com.dot.gallery.domain.util.getUri
 import kotlinx.coroutines.launch
 import org.jetbrains.compose.resources.stringResource
 import com.dot.gallery.feature.timeline.generated.resources.Res
