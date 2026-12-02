@@ -13,6 +13,7 @@ kotlin {
         namespace = "com.dot.gallery.feature.timeline"
         compileSdk = 37
         minSdk = 29
+        withHostTest {}
         compilerOptions {
             jvmTarget.set(JvmTarget.JVM_17)
         }
@@ -40,6 +41,11 @@ kotlin {
             implementation(libs.haze)
             implementation(libs.javax.inject)
             implementation(libs.kotlin.inject.runtime)
+        }
+        named("androidHostTest") {
+            dependencies {
+                implementation(libs.junit)
+            }
         }
         androidMain.dependencies {
             implementation(libs.androidx.lifecycle.viewmodel)
