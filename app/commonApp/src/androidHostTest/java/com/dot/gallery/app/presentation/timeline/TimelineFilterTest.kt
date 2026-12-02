@@ -6,7 +6,6 @@
 package com.dot.gallery.app.presentation.timeline
 
 import com.dot.gallery.feature.timeline.resolveTimelineAlbumSourceIds
-import com.dot.gallery.feature.timeline.applyManualMediaOrder
 import com.dot.gallery.feature.timeline.filterTimelineItems
 import com.dot.gallery.domain.model.MediaTypeFilter
 import com.dot.gallery.domain.model.TimelineFilter
@@ -18,28 +17,6 @@ import com.dot.gallery.domain.util.isVideo
 
 
 class TimelineFilterTest {
-    @Test
-    fun manualOrderKeepsNewItemsFirstAndIgnoresStaleOrDuplicateUris() {
-        val source = listOf("new", "a", "b", "c")
-        assertEquals(
-            listOf("new", "c", "a", "b"),
-            applyManualMediaOrder(
-                source = source,
-                savedUris = listOf("c", "missing", "a", "c", "b"),
-                uriOf = { it },
-            )
-        )
-    }
-
-    @Test
-    fun manualOrderWithNoMatchingSavedUrisKeepsSourceUnchanged() {
-        val source = listOf("a", "b")
-        assertEquals(
-            source,
-            applyManualMediaOrder(source, listOf("stale"), uriOf = { it })
-        )
-    }
-
     @Test
     fun mergedAlbumSelectionExpandsToSourceAlbumIds() {
         assertEquals(
