@@ -123,6 +123,10 @@ object VaultPasswordManager {
         val hash = withContext(Dispatchers.Default) { pbkdf2Hash(secret, salt) }
         val stored = "${type.name}:$HASH_ALGORITHM:${salt.toHex()}:${hash.toHex()}"
         context.activeDataStore.edit { prefs -> prefs[key] = stored }
+        // A newly configured/replaced secret must not inherit failures or a cooldown
+        // from the previous credential. Otherwise the correct new password can be
+        // rejected until an old lockout expires.
+        resetAttempts(context, vaultUuid)
     }
 
     /** Removes custom auth, reverting to device security. */
