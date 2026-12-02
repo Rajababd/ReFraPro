@@ -236,3 +236,72 @@ fun Modifier.photoGridDragHandler(
         },
     )
 }
+
+/**
+ * Long-press drag-to-reorder for a plain media grid. The local key list is updated during
+ * the gesture so pointerInput does not restart when the parent recomposes after each move.
+ */
+fun Modifier.mediaGridReorderHandler(
+    lazyGridState: LazyGridState,
+    haptics: HapticFeedback,
+    autoScrollSpeed: MutableState<Float>,
+    autoScrollThreshold: Float,
+    scrollGestureActive: MutableState<Boolean>,
+    layoutDirection: LayoutDirection,
+    contentPadding: PaddingValues,
+    orderedGridKeys: List<String>,
+    onMove: (fromIndex: Int, toIndex: Int) -> Unit,
+    onFinished: () -> Unit,
+) = pointerInput(Unit) {
+    val keys = orderedGridKeys.toMutableList()
+    val padL = contentPadding.calculateLeftPadding(layoutDirection).toPx()
+    var currentIndex: Int? = null
+    var didMove = false
+
+    detectDragGesturesAfterLongPress(
+        onDragStart = { raw ->
+            scrollGestureActive.value = true
+            didMove = false
+            val key = lazyGridState.hitKeyAt(raw, padL)
+            currentIndex = key?.let(keys::indexOf)?.takeIf { it >= 0 }
+            if (currentIndex != null) {
+                haptics.performHapticFeedback(HapticFeedbackType.LongPress)
+            }
+        },
+        onDragCancel = {
+            scrollGestureActive.value = false
+            currentIndex = null
+            autoScrollSpeed.value = 0f
+        },
+        onDragEnd = {
+            scrollGestureActive.value = false
+            currentIndex = null
+            autoScrollSpeed.value = 0f
+            if (didMove) onFinished()
+        },
+        onDrag = { change, _ ->
+            val raw = change.position
+            if (currentIndex != null) {
+                val distB = lazyGridState.layoutInfo.viewportSize.height - raw.y
+                val distT = raw.y
+                autoScrollSpeed.value = when {
+                    distB < autoScrollThreshold -> autoScrollThreshold - distB
+                    distT < autoScrollThreshold -> -(autoScrollThreshold - distT)
+                    else -> 0f
+                }
+
+                val targetKey = lazyGridState.hitKeyAt(raw, padL)
+                val targetIndex = targetKey?.let(keys::indexOf) ?: -1
+                val fromIndex = currentIndex!!
+                if (targetIndex >= 0 && targetIndex != fromIndex) {
+                    val moved = keys.removeAt(fromIndex)
+                    keys.add(targetIndex, moved)
+                    onMove(fromIndex, targetIndex)
+                    currentIndex = targetIndex
+                    didMove = true
+                    haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                }
+            }
+        },
+    )
+}

@@ -145,6 +145,9 @@ fun <T : Media> GridPinchZoomScope.MediaGrid(
     animatedContentScope: AnimatedContentScope,
     allowSharedElements: Boolean = true,
     onRetry: (() -> Unit)? = null,
+    reorderEnabled: Boolean = false,
+    onReorderMedia: (fromIndex: Int, toIndex: Int) -> Unit = { _, _ -> },
+    onReorderFinished: () -> Unit = {},
     onMediaClick: @DisallowComposableCalls (media: T) -> Unit
 ) {
     LaunchedEffect(gridState.isScrollInProgress) {
@@ -226,7 +229,10 @@ fun <T : Media> GridPinchZoomScope.MediaGrid(
             sharedTransitionScope = sharedTransitionScope,
             animatedContentScope = animatedContentScope,
             allowSharedElements = allowSharedElements,
-            metadataState = metadataState
+            metadataState = metadataState,
+            reorderEnabled = reorderEnabled,
+            onReorderMedia = onReorderMedia,
+            onReorderFinished = onReorderFinished
         )
     }
 
@@ -481,6 +487,9 @@ private fun <T : Media> GridPinchZoomScope.MediaGridContent(
     sharedTransitionScope: SharedTransitionScope,
     animatedContentScope: AnimatedContentScope,
     allowSharedElements: Boolean = true,
+    reorderEnabled: Boolean = false,
+    onReorderMedia: (fromIndex: Int, toIndex: Int) -> Unit = { _, _ -> },
+    onReorderFinished: () -> Unit = {},
 ) {
     val feedbackManager = rememberFeedbackManager()
     val items by rememberedDerivedState(mediaState.value) {
@@ -556,17 +565,34 @@ private fun <T : Media> GridPinchZoomScope.MediaGridContent(
         state = gridState,
         modifier = modifier
             .fillMaxSize()
-            .photoGridDragHandler(
-                lazyGridState = gridState,
-                haptics = LocalHapticFeedback.current,
-                selectedIds = selectedMedia,
-                updateSelectedIds = selector::rawUpdateSelection,
-                autoScrollSpeed = autoScrollSpeed,
-                autoScrollThreshold = with(LocalDensity.current) { 40.dp.toPx() },
-                scrollGestureActive = scrollGestureActive,
-                layoutDirection = LocalLayoutDirection.current,
-                contentPadding = paddingValues,
-                allKeys = allKeys
+            .then(
+                if (reorderEnabled) {
+                    Modifier.mediaGridReorderHandler(
+                        lazyGridState = gridState,
+                        haptics = LocalHapticFeedback.current,
+                        autoScrollSpeed = autoScrollSpeed,
+                        autoScrollThreshold = with(LocalDensity.current) { 40.dp.toPx() },
+                        scrollGestureActive = scrollGestureActive,
+                        layoutDirection = LocalLayoutDirection.current,
+                        contentPadding = paddingValues,
+                        orderedGridKeys = allKeys,
+                        onMove = onReorderMedia,
+                        onFinished = onReorderFinished,
+                    )
+                } else {
+                    Modifier.photoGridDragHandler(
+                        lazyGridState = gridState,
+                        haptics = LocalHapticFeedback.current,
+                        selectedIds = selectedMedia,
+                        updateSelectedIds = selector::rawUpdateSelection,
+                        autoScrollSpeed = autoScrollSpeed,
+                        autoScrollThreshold = with(LocalDensity.current) { 40.dp.toPx() },
+                        scrollGestureActive = scrollGestureActive,
+                        layoutDirection = LocalLayoutDirection.current,
+                        contentPadding = paddingValues,
+                        allKeys = allKeys
+                    )
+                }
             ),
         columns = gridCells,
         contentPadding = paddingValues,
@@ -601,10 +627,10 @@ private fun <T : Media> GridPinchZoomScope.MediaGridContent(
                     .pinchItem(key = media.key),
                 media = media,
                 metadataState = metadataState,
-                canClick = { canScroll },
+                canClick = { canScroll && !reorderEnabled },
                 onMediaClick = { onMediaClick(it) },
                 onItemSelect = {
-                    if (allowSelection) {
+                    if (allowSelection && !reorderEnabled) {
                         feedbackManager.vibrate()
                         selector.toggleSelectionById(
                             mediaState = mediaState.value,

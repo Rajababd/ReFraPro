@@ -371,14 +371,10 @@ fun ProfileDrawerContent(onProfileSelected: () -> Unit) {
                             passwordError = passwordMismatchText
                         } else {
                             scope.launch {
-                                val biometricSaved = when {
-                                    useBiometric -> viewModel.setProfileBiometricEnabled(target.id, true)
-                                    viewModel.isProfileBiometricEnabled(target.id) ->
-                                        viewModel.setProfileBiometricEnabled(target.id, false)
-                                    else -> true
-                                }
-                                val passwordSaved = biometricSaved && viewModel.setProfilePassword(target.id, profilePassword)
-                                if (passwordSaved) {
+                                val passwordSaved = viewModel.setProfilePassword(target.id, profilePassword)
+                                val biometricSaved = passwordSaved &&
+                                    viewModel.setProfileBiometricEnabled(target.id, useBiometric)
+                                if (passwordSaved && biometricSaved) {
                                     passwordTarget = null
                                     profilePassword = ""
                                     confirmProfilePassword = ""
@@ -400,6 +396,7 @@ fun ProfileDrawerContent(onProfileSelected: () -> Unit) {
     unlockTarget?.let { target ->
         AlertDialog(
             onDismissRequest = {
+                biometricState.cancelAuthentication()
                 unlockTarget = null
                 unlockPassword = ""
                 passwordError = ""

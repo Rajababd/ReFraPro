@@ -97,6 +97,9 @@ fun <T : Media> GridPinchZoomScope.MediaGridView(
     animatedContentScope: AnimatedContentScope,
     allowSharedElements: Boolean = true,
     onRetry: (() -> Unit)? = null,
+    reorderEnabled: Boolean = false,
+    onReorderMedia: (fromIndex: Int, toIndex: Int) -> Unit = { _, _ -> },
+    onReorderFinished: () -> Unit = {},
     onMediaClick: @DisallowComposableCalls (media: T) -> Unit = {},
 ) {
     val mappedData by rememberedDerivedState(mediaState, groupMethod) {
@@ -258,6 +261,9 @@ fun <T : Media> GridPinchZoomScope.MediaGridView(
                 animatedContentScope = animatedContentScope,
                 allowSharedElements = allowSharedElements,
                 onRetry = onRetry,
+                reorderEnabled = reorderEnabled,
+                onReorderMedia = onReorderMedia,
+                onReorderFinished = onReorderFinished,
             )
             FloatingTopBarScrim(
                 barZoneHeight = searchBarPadding,
@@ -291,6 +297,9 @@ fun <T : Media> GridPinchZoomScope.MediaGridView(
                 animatedContentScope = animatedContentScope,
                 allowSharedElements = allowSharedElements,
                 onRetry = onRetry,
+                reorderEnabled = reorderEnabled,
+                onReorderMedia = onReorderMedia,
+                onReorderFinished = onReorderFinished,
             )
             FloatingTopBarScrim(
                 barZoneHeight = searchBarPadding,

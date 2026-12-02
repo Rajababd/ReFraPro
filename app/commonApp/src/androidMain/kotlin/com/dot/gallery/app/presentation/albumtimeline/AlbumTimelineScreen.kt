@@ -118,7 +118,6 @@ import com.dot.gallery.domain.util.getUri
 import com.dot.gallery.data.model.MediaMetadataState
 import com.dot.gallery.domain.model.MediaState
 import com.dot.gallery.app.presentation.albumtimeline.components.SlideshowOptionsSheet
-import com.dot.gallery.app.presentation.albumtimeline.components.CustomMediaOrderDialog
 import com.dot.gallery.core.presentation.components.MediaGridView
 import com.dot.gallery.core.presentation.components.MosaicPinchZoomLayout
 import com.dot.gallery.core.presentation.util.LocalHazeState
@@ -236,10 +235,43 @@ fun AlbumTimelineScreen(
         Settings.Album.getCustomMediaOrderFlow(context, albumId)
     }
     val customMediaOrder by customMediaOrderFlow.collectAsStateWithLifecycle(initialValue = emptyList())
-    var showCustomMediaOrderDialog by rememberSaveable(albumId) { mutableStateOf(false) }
+    var customOrderEditing by rememberSaveable(albumId) { mutableStateOf(false) }
+    val customOrderActive = albumMediaSort.kind == com.dot.gallery.core.presentation.components.FilterKind.CUSTOM
+    var orderedCustomMedia by remember(albumId) { mutableStateOf(emptyList<UriMedia>()) }
 
-    // Media state is already sorted by MediaDistributor based on albumMediaSort
+    LaunchedEffect(albumId, albumMediaState.value.media, customMediaOrder, customOrderActive) {
+        if (customOrderActive) {
+            val source = albumMediaState.value.media
+            val byUri = source.associateBy { it.uri.toString() }
+            val saved = customMediaOrder.mapNotNull(byUri::get).distinctBy { it.uri.toString() }
+            val savedUris = saved.mapTo(HashSet()) { it.uri.toString() }
+            orderedCustomMedia = source.filterNot { it.uri.toString() in savedUris } + saved
+        } else {
+            orderedCustomMedia = albumMediaState.value.media
+            customOrderEditing = false
+        }
+    }
+
     val mediaState = albumMediaState
+    val displayMediaState = remember { androidx.compose.runtime.mutableStateOf(albumMediaState.value) }
+    androidx.compose.runtime.LaunchedEffect(albumMediaState.value, orderedCustomMedia, customOrderActive) {
+        displayMediaState.value = if (!customOrderActive || orderedCustomMedia.isEmpty()) albumMediaState.value
+        else {
+            val orderIndex = orderedCustomMedia.mapIndexed { index, item -> item.id to index }.toMap()
+            val orderedMapped = albumMediaState.value.mappedMedia.sortedBy { item ->
+                if (item is MediaItem.MediaViewItem<*>) orderIndex[item.media.id] ?: Int.MAX_VALUE
+                else Int.MIN_VALUE
+            }
+            albumMediaState.value.copy(
+                media = orderedCustomMedia,
+                pagerMedia = orderedCustomMedia,
+                mappedMedia = orderedMapped,
+                mappedMediaWithMonthly = orderedMapped,
+                mappedMediaWithYearly = orderedMapped,
+                headers = emptyList(),
+            )
+        }
+    }
     val selectedMediaList by selectedMedia(
         media = mediaState.value.media,
         selectedSet = selectedMedia
@@ -275,10 +307,10 @@ fun AlbumTimelineScreen(
     }
 
     val albumGroupByDate by rememberAlbumGroupByDate()
-    val showDateHeaders = albumGroupByDate && albumMediaSort.kind != com.dot.gallery.core.presentation.components.FilterKind.CUSTOM
+    val showDateHeaders = albumGroupByDate && !customOrderActive
     val albumsGroupMethod by rememberAlbumsGroupMethod()
     val timelineLayoutType by rememberTimelineLayoutType()
-    val isMosaicLayout = timelineLayoutType == Settings.Misc.LAYOUT_MOSAIC
+    val isMosaicLayout = timelineLayoutType == Settings.Misc.LAYOUT_MOSAIC && !customOrderActive
     val hazeState = LocalHazeState.current
     val topBarHeight = galleryDetailTopBarHeight()
     val isSelectionActive by selector.isSelectionActive.collectAsStateWithLifecycle()
@@ -314,11 +346,23 @@ fun AlbumTimelineScreen(
                     }
                     AlbumSortPill(
                         currentSort = albumMediaSort,
-                        onSortChange = { newSort -> albumMediaSort = newSort },
+                        onSortChange = { newSort ->
+                            albumMediaSort = newSort
+                            if (newSort.kind != com.dot.gallery.core.presentation.components.FilterKind.CUSTOM) customOrderEditing = false
+                        },
                     )
-                    if (albumMediaSort.kind == com.dot.gallery.core.presentation.components.FilterKind.CUSTOM) {
-                        TextButton(onClick = { showCustomMediaOrderDialog = true }) {
-                            Text("Edit order")
+                    if (customOrderActive) {
+                        TextButton(
+                            onClick = {
+                                if (customOrderEditing) {
+                                    slideshowScope.launch {
+                                        Settings.Album.saveCustomMediaOrder(context, albumId, orderedCustomMedia.map { it.uri.toString() })
+                                    }
+                                }
+                                customOrderEditing = !customOrderEditing
+                            }
+                        ) {
+                            Text(if (customOrderEditing) "Done" else "Arrange photos")
                         }
                     }
                 },
@@ -441,20 +485,38 @@ fun AlbumTimelineScreen(
                     indicatorTopPadding = topBarHeight + 16.dp,
                 ) {
                     MediaGridView(
-                        mediaState = mediaState,
+                        mediaState = displayMediaState,
                         metadataState = metadataState,
-                        allowSelection = true,
+                        allowSelection = !customOrderEditing,
                         showSearchBar = false,
                         enableStickyHeaders = false,
                         groupMethod = if (showDateHeaders) albumsGroupMethod else Settings.Misc.GROUP_NORMAL,
                         paddingValues = gridPaddingValues,
                         canScroll = canScroll,
-                        allowHeaders = albumGroupByDate,
+                        allowHeaders = showDateHeaders,
                         aboveGridContent = headerContent,
                         isScrolling = isScrolling,
                         emptyContent = emptyContent,
                         sharedTransitionScope = sharedTransitionScope,
-                        animatedContentScope = animatedContentScope
+                        animatedContentScope = animatedContentScope,
+                        reorderEnabled = customOrderEditing,
+                        onReorderMedia = { fromIndex, toIndex ->
+                            val updated = orderedCustomMedia.toMutableList()
+                            if (fromIndex in updated.indices && toIndex in updated.indices) {
+                                val moved = updated.removeAt(fromIndex)
+                                updated.add(toIndex, moved)
+                                orderedCustomMedia = updated
+                            }
+                        },
+                        onReorderFinished = {
+                            slideshowScope.launch {
+                                Settings.Album.saveCustomMediaOrder(
+                                    context,
+                                    albumId,
+                                    orderedCustomMedia.map { it.uri.toString() }
+                                )
+                            }
+                        }
                     ) {
                         eventHandler.navigate(Screen.MediaViewScreen.idAndAlbum(it.id, albumId))
                     }
@@ -501,7 +563,10 @@ fun AlbumTimelineScreen(
                 add {
                     AlbumSortTopBarAction(
                         currentSort = albumMediaSort,
-                        onSortChange = { newSort -> albumMediaSort = newSort },
+                        onSortChange = { newSort ->
+                            albumMediaSort = newSort
+                            if (newSort.kind != com.dot.gallery.core.presentation.components.FilterKind.CUSTOM) customOrderEditing = false
+                        },
                     )
                 }
             },
@@ -556,19 +621,7 @@ fun AlbumTimelineScreen(
             }
         )
 
-        if (showCustomMediaOrderDialog) {
-            CustomMediaOrderDialog(
-                media = mediaState.value.media,
-                initialOrder = customMediaOrder,
-                onDismiss = { showCustomMediaOrderDialog = false },
-                onSave = { orderedUris ->
-                    slideshowScope.launch {
-                        Settings.Album.saveCustomMediaOrder(context, albumId, orderedUris)
-                        showCustomMediaOrderDialog = false
-                    }
-                }
-            )
-        }
+
     }
 }
 
