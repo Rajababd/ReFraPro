@@ -169,6 +169,11 @@ fun ProfileDrawerContent(onProfileSelected: () -> Unit) {
                             unlockPassword = ""
                             passwordError = ""
                         } else {
+                            biometricState.cancelAuthentication()
+                            unlockTarget = null
+                            unlockPassword = ""
+                            passwordError = ""
+                            openSettingsAfterUnlock = false
                             viewModel.selectProfile(Profile.ALL_PHOTOS_ID)
                             onProfileSelected()
                         }
@@ -210,6 +215,13 @@ fun ProfileDrawerContent(onProfileSelected: () -> Unit) {
                                 unlockPassword = ""
                                 passwordError = ""
                             } else {
+                                // Dismiss any stale biometric request left by a cancelled
+                                // prompt before navigating to an unlocked profile.
+                                biometricState.cancelAuthentication()
+                                unlockTarget = null
+                                unlockPassword = ""
+                                passwordError = ""
+                                openSettingsAfterUnlock = false
                                 viewModel.selectProfile(profile.id)
                                 onProfileSelected()
                             }
@@ -408,6 +420,17 @@ fun ProfileDrawerContent(onProfileSelected: () -> Unit) {
                         singleLine = true,
                         visualTransformation = androidx.compose.ui.text.input.PasswordVisualTransformation()
                     )
+                    if (viewModel.isProfileBiometricEnabled(target.id) && biometricState.isSupported) {
+                        TextButton(
+                            onClick = {
+                                passwordError = ""
+                                biometricState.authenticate()
+                            },
+                            modifier = Modifier.align(Alignment.Start)
+                        ) {
+                            Text(stringResource(Res.string.profile_use_biometric))
+                        }
+                    }
                     if (passwordError.isNotBlank()) {
                         Text(passwordError, color = MaterialTheme.colorScheme.error)
                     }
@@ -442,12 +465,13 @@ fun ProfileDrawerContent(onProfileSelected: () -> Unit) {
             },
             dismissButton = {
                 Row {
-                    if (viewModel.isProfileBiometricEnabled(target.id) && biometricState.isSupported) {
-                        TextButton(onClick = { biometricState.authenticate() }) {
-                            Text(stringResource(Res.string.profile_use_biometric))
-                        }
-                    }
-                    TextButton(onClick = { unlockTarget = null; openSettingsAfterUnlock = false }) {
+                    TextButton(onClick = {
+                        biometricState.cancelAuthentication()
+                        unlockTarget = null
+                        unlockPassword = ""
+                        passwordError = ""
+                        openSettingsAfterUnlock = false
+                    }) {
                         Text(stringResource(Res.string.profile_cancel))
                     }
                 }
