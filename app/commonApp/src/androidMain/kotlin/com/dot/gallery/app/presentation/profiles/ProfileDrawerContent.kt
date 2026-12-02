@@ -81,7 +81,7 @@ fun ProfileDrawerContent(onProfileSelected: () -> Unit) {
     val profiles by viewModel.profiles.collectAsStateWithLifecycle()
     val activeProfileId by viewModel.activeProfileId.collectAsStateWithLifecycle()
     val lockedProfileIds by viewModel.lockedProfileIds.collectAsStateWithLifecycle()
-    val unlockedProfileIds by ProfileAccessSession.unlockedProfileIds.collectAsState()
+    val unlockedProfileIds by ProfileAccessSession.unlockedProfileIds.collectAsStateWithLifecycle()
     val biometricProfileIds by viewModel.biometricProfileIds.collectAsStateWithLifecycle()
     val scope = rememberCoroutineScope()
     val activeAlbumsFlow = remember(activeProfileId) { viewModel.albumsInProfile(activeProfileId) }
