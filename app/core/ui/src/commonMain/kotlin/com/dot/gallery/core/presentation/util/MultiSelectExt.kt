@@ -252,6 +252,7 @@ fun Modifier.mediaGridReorderHandler(
     orderedGridKeys: List<String>,
     onMove: (fromIndex: Int, toIndex: Int) -> Unit,
     onFinished: () -> Unit,
+    onDragKeyChanged: (String?) -> Unit = {},
 ) = pointerInput(Unit) {
     val keys = orderedGridKeys.toMutableList()
     val padL = contentPadding.calculateLeftPadding(layoutDirection).toPx()
@@ -265,6 +266,7 @@ fun Modifier.mediaGridReorderHandler(
             val key = lazyGridState.hitKeyAt(raw, padL)
             currentIndex = key?.let(keys::indexOf)?.takeIf { it >= 0 }
             if (currentIndex != null) {
+                onDragKeyChanged(key)
                 haptics.performHapticFeedback(HapticFeedbackType.LongPress)
             }
         },
@@ -272,11 +274,13 @@ fun Modifier.mediaGridReorderHandler(
             scrollGestureActive.value = false
             currentIndex = null
             autoScrollSpeed.value = 0f
+            onDragKeyChanged(null)
         },
         onDragEnd = {
             scrollGestureActive.value = false
             currentIndex = null
             autoScrollSpeed.value = 0f
+            onDragKeyChanged(null)
             if (didMove) onFinished()
         },
         onDrag = { change, _ ->
