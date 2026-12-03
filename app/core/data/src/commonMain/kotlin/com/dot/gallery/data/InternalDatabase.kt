@@ -222,7 +222,6 @@ import com.dot.gallery.data.Converters
         AutoMigration(from = 54, to = 55), // collection_excluded_media
         AutoMigration(from = 55, to = 56), // categories.coverMediaId (user-picked category cover)
         AutoMigration(from = 56, to = 57), // profile membership and exclusion tables
-        AutoMigration(from = 57, to = 58), // profile-aware user media tags
     ]
 )
 @ColumnTypeConverters(Converters::class, CloudConverters::class, SmartScanConverters::class)
