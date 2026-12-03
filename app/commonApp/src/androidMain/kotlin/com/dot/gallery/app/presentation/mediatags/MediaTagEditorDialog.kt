@@ -40,8 +40,8 @@ fun MediaTagEditorDialog(
 ) {
     if (!visible || mediaIds.isEmpty() || profileId < Profile.ALL_PHOTOS_ID) return
     val tags by viewModel.tags(profileId).collectAsStateWithLifecycle(initialValue = emptyList())
-    val assigned by viewModel.tagsForMedia(mediaIds.first(), profileId)
-        .collectAsStateWithLifecycle(initialValue = emptyList())
+    val assignedTagIds by viewModel.commonTagIdsForMedia(mediaIds, profileId)
+        .collectAsStateWithLifecycle(initialValue = emptySet())
     var newName by remember(visible) { mutableStateOf("") }
     var createPrivate by remember(visible, profileId) {
         mutableStateOf(profileId != Profile.ALL_PHOTOS_ID)
@@ -60,7 +60,7 @@ fun MediaTagEditorDialog(
                     style = MaterialTheme.typography.bodyMedium
                 )
                 tags.forEach { tag ->
-                    val checked = assigned.any { it.id == tag.id }
+                    val checked = tag.id in assignedTagIds
                     Row(modifier = Modifier.fillMaxWidth()) {
                         Checkbox(
                             checked = checked,
