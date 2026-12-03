@@ -570,6 +570,15 @@ fun AlbumTimelineScreen(
             onBack = if (isSelectionActive) selector::clearSelection else null,
             navigationIcon = if (isSelectionActive) Icons.Outlined.Close else null,
             collapsedActions = buildList {
+                if (!isSelectionActive && (media.isNotEmpty() || selectedTagIds.isNotEmpty())) {
+                    add {
+                        GalleryPageTopBarAction(
+                            icon = Icons.Outlined.LocalOffer,
+                            contentDescription = "Filter by tags",
+                            onClick = { showMediaTagFilterDialog = true },
+                        )
+                    }
+                }
                 if (isSelectionActive && selectedMediaList.isNotEmpty()) {
                     add {
                         GalleryPageTopBarAction(
