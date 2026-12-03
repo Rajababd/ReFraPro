@@ -2070,9 +2070,18 @@ class MediaRepositoryImpl(
     }
 
     override suspend fun removeTagFromMedia(mediaId: Long, tagId: Long, profileId: Long) {
-        val tag = mediaTagDao.getTag(tagId) ?: return
-        if (tag.profileId == null || tag.profileId == profileId) {
-            mediaTagDao.removeAssignment(mediaId, tagId)
+        removeTagsFromMedia(listOf(mediaId), listOf(tagId), profileId)
+    }
+
+    override suspend fun removeTagsFromMedia(mediaIds: List<Long>, tagIds: List<Long>, profileId: Long) {
+        if (mediaIds.isEmpty() || tagIds.isEmpty()) return
+        val validTagIds = tagIds.distinct().filter { id ->
+            val tag = mediaTagDao.getTag(id)
+            tag != null && (tag.profileId == null || tag.profileId == profileId)
+        }
+        if (validTagIds.isEmpty()) return
+        database.withWriteTransaction {
+            mediaTagDao.removeAssignments(mediaIds.distinct(), validTagIds)
         }
     }
 
