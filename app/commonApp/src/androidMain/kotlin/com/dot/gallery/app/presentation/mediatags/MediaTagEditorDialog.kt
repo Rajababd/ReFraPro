@@ -27,8 +27,8 @@ import com.dot.gallery.domain.model.Profile
 
 /**
  * Assigns existing tags to the selected media and creates new global or profile-only tags.
- * Existing assignments are read from the first selected item; a toggle applies to the whole
- * current selection.
+ * A tag is checked only when every selected item has it; toggling applies the change to the
+ * entire current selection.
  */
 @Composable
 fun MediaTagEditorDialog(
