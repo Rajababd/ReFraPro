@@ -4,11 +4,20 @@ import androidx.room3.Entity
 import androidx.room3.Index
 import androidx.room3.ForeignKey
 import androidx.room3.PrimaryKey
+import com.dot.gallery.domain.model.Profile
 
 /** A user-defined media tag. A null profileId makes the tag global. */
 @Entity(
     tableName = "media_tags",
-    indices = [Index(value = ["profileId", "normalizedName"], unique = true)]
+    indices = [Index(value = ["profileId", "normalizedName"], unique = true)],
+    foreignKeys = [
+        ForeignKey(
+            entity = Profile::class,
+            parentColumns = ["id"],
+            childColumns = ["profileId"],
+            onDelete = ForeignKey.CASCADE,
+        ),
+    ],
 )
 data class MediaTagEntity(
     @PrimaryKey(autoGenerate = true) val id: Long = 0,

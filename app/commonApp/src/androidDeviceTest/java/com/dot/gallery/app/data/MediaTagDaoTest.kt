@@ -38,6 +38,8 @@ class MediaTagDaoTest {
     @Test
     fun tagVisibilityAndAssignmentsRespectProfileScope() = runBlocking {
         db.getMediaDao().addMediaList(listOf(testMedia()))
+        db.getProfileDao().insertProfile(com.dot.gallery.domain.model.Profile(id = 11L, name = "First"))
+        db.getProfileDao().insertProfile(com.dot.gallery.domain.model.Profile(id = 22L, name = "Second"))
         val dao = db.getMediaTagDao()
         val global = dao.insertTag(MediaTagEntity(name = "Travel", normalizedName = "travel"))
         val firstProfile = dao.insertTag(
