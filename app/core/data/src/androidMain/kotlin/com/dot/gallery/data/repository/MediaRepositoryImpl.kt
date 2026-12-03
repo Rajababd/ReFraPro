@@ -2105,7 +2105,13 @@ class MediaRepositoryImpl(
 
     override suspend fun deleteProfile(profileId: Long) {
         require(profileId != Profile.ALL_PHOTOS_ID) { "The built-in All Photos profile cannot be deleted" }
-        profileDao.deleteProfile(profileId)
+        database.withWriteTransaction {
+            mediaTagDao.getTagIdsForProfile(profileId).forEach { tagId ->
+                mediaTagDao.deleteAssignmentsForTag(tagId)
+                mediaTagDao.deleteTag(tagId)
+            }
+            profileDao.deleteProfile(profileId)
+        }
     }
 
     override fun getProfile(profileId: Long): Flow<Profile?> =
