@@ -2039,11 +2039,12 @@ class MediaRepositoryImpl(
             "A private tag requires a real profile"
         }
         val key = normalized.lowercase()
-        val existing = mediaTagDao.findTag(profileId, key)
-        if (existing != null) return existing.id
-        return mediaTagDao.insertTag(
-            MediaTagEntity(name = normalized, normalizedName = key, profileId = profileId)
-        )
+        return database.withWriteTransaction {
+            val existing = mediaTagDao.findTag(profileId, key)
+            existing?.id ?: mediaTagDao.insertTag(
+                MediaTagEntity(name = normalized, normalizedName = key, profileId = profileId)
+            )
+        }
     }
 
     override suspend fun deleteMediaTag(tagId: Long) {
