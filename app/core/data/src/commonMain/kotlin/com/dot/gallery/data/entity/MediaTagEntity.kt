@@ -1,6 +1,7 @@
 package com.dot.gallery.data.entity
 
 import androidx.room3.Entity
+import androidx.room3.ColumnInfo
 import androidx.room3.Index
 import androidx.room3.ForeignKey
 import androidx.room3.PrimaryKey
@@ -9,7 +10,10 @@ import com.dot.gallery.domain.model.Profile
 /** A user-defined media tag. A null profileId makes the tag global. */
 @Entity(
     tableName = "media_tags",
-    indices = [Index(value = ["profileId", "normalizedName"], unique = true)],
+    indices = [
+        Index(value = ["scopeId", "normalizedName"], unique = true),
+        Index(value = ["profileId"]),
+    ],
     foreignKeys = [
         ForeignKey(
             entity = Profile::class,
@@ -24,6 +28,8 @@ data class MediaTagEntity(
     val name: String,
     val normalizedName: String,
     val profileId: Long? = null,
+    @ColumnInfo(defaultValue = "0")
+    val scopeId: Long = profileId ?: 0L,
     val createdAt: Long = kotlin.time.Clock.System.now().toEpochMilliseconds()
 )
 

@@ -2040,9 +2040,15 @@ class MediaRepositoryImpl(
         }
         val key = normalized.lowercase()
         return database.withWriteTransaction {
-            val existing = mediaTagDao.findTag(profileId, key)
+            val scopeId = profileId ?: Profile.ALL_PHOTOS_ID
+            val existing = mediaTagDao.findTag(scopeId, key)
             existing?.id ?: mediaTagDao.insertTag(
-                MediaTagEntity(name = normalized, normalizedName = key, profileId = profileId)
+                MediaTagEntity(
+                    name = normalized,
+                    normalizedName = key,
+                    profileId = profileId,
+                    scopeId = scopeId,
+                )
             )
         }
     }

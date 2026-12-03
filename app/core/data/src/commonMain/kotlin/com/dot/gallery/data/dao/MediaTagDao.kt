@@ -31,8 +31,8 @@ interface MediaTagDao {
     @Query("SELECT * FROM media_tags WHERE id = :tagId LIMIT 1")
     suspend fun getTag(tagId: Long): MediaTagEntity?
 
-    @Query("SELECT * FROM media_tags WHERE profileId IS :profileId AND normalizedName = :normalizedName LIMIT 1")
-    suspend fun findTag(profileId: Long?, normalizedName: String): MediaTagEntity?
+    @Query("SELECT * FROM media_tags WHERE scopeId = :scopeId AND normalizedName = :normalizedName LIMIT 1")
+    suspend fun findTag(scopeId: Long, normalizedName: String): MediaTagEntity?
 
     @Insert(onConflict = OnConflictStrategy.IGNORE)
     suspend fun addAssignments(assignments: List<MediaTagAssignmentEntity>)
