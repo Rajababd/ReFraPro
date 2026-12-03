@@ -14,7 +14,7 @@ data class MediaTagEntity(
     val name: String,
     val normalizedName: String,
     val profileId: Long? = null,
-    val createdAt: Long = System.currentTimeMillis()
+    val createdAt: Long = kotlin.time.Clock.System.now().toEpochMilliseconds()
 )
 
 /** Associates a tag with a media item; scope is inherited from the tag. */
