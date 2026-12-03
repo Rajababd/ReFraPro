@@ -12,11 +12,14 @@ import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.MutableState
 import androidx.compose.runtime.State
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
@@ -40,6 +43,9 @@ import com.dot.gallery.feature.timeline.TimelineContent
 import com.dot.gallery.feature.timeline.storycards.StoryCardsViewModel
 import com.dot.gallery.app.presentation.storycards.components.StoryCardsRow
 import com.dot.gallery.app.presentation.main.MainScreenTopBar
+import com.dot.gallery.app.presentation.profiles.ProfileViewModel
+import com.dot.gallery.app.presentation.profiles.MediaTagViewModel
+import com.dot.gallery.injection.injectViewModel
 import com.dot.gallery.core.presentation.util.Screen
 import com.dot.gallery.core.presentation.util.rememberBottomBarInset
 import kotlinx.coroutines.flow.emitAll
@@ -110,6 +116,19 @@ fun TimelineScreen(
         }
     } else null
 
+    val profileViewModel = injectViewModel<ProfileViewModel> { profileViewModel }
+    val activeProfileId by profileViewModel.activeProfileId.collectAsStateWithLifecycle()
+    val mediaTagViewModel = injectViewModel<MediaTagViewModel> { mediaTagViewModel }
+    val tagFlow = remember(activeProfileId) { mediaTagViewModel.tags(activeProfileId) }
+    val availableTags by tagFlow.collectAsStateWithLifecycle(initialValue = emptyList())
+    var selectedTagIds by remember(activeProfileId) { mutableStateOf(emptySet<Long>()) }
+    var taggedMediaIds by remember(activeProfileId) { mutableStateOf(emptySet<Long>()) }
+
+    LaunchedEffect(selectedTagIds, activeProfileId) {
+        taggedMediaIds = if (selectedTagIds.isEmpty()) emptySet()
+        else mediaTagViewModel.mediaIdsWithAnyTag(selectedTagIds, activeProfileId)
+    }
+
     val refreshScope = rememberCoroutineScope()
     val lastCellIndex = rememberGridSize()
     val lastMosaicCellIndex = rememberMosaicGridSize()
@@ -150,6 +169,9 @@ fun TimelineScreen(
             eventHandler.navigate(Screen.MediaViewScreen.idAndAlbumSlideshow(month.firstMediaId, -1L))
         },
         fixedMediaTypeFilter = fixedMediaTypeFilter,
+        availableTags = availableTags,
+        taggedMediaIds = taggedMediaIds,
+        onTagFilterChanged = { selectedTagIds = it },
         selectionOverlay = { allMedia, selectedMediaList ->
             SelectionSheet(
                 modifier = Modifier.align(Alignment.BottomEnd),
