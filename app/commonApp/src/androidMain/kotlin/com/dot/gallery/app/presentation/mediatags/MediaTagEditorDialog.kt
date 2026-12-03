@@ -19,11 +19,13 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.dot.gallery.domain.model.Profile
+import kotlinx.coroutines.launch
 
 /**
  * Assigns existing tags to the selected media and creates new global or profile-only tags.
@@ -43,6 +45,7 @@ fun MediaTagEditorDialog(
     val assignedTagIds by viewModel.commonTagIdsForMedia(mediaIds, profileId)
         .collectAsStateWithLifecycle(initialValue = emptySet())
     var newName by remember(visible) { mutableStateOf("") }
+    val scope = rememberCoroutineScope()
     var createPrivate by remember(visible, profileId) {
         mutableStateOf(profileId != Profile.ALL_PHOTOS_ID)
     }
@@ -108,8 +111,12 @@ fun MediaTagEditorDialog(
             Button(
                 enabled = newName.trim().isNotEmpty(),
                 onClick = {
-                    val scope = if (profileId == Profile.ALL_PHOTOS_ID || !createPrivate) null else profileId
-                    viewModel.createTag(newName, scope)
+                    val tagScope = if (profileId == Profile.ALL_PHOTOS_ID || !createPrivate) null else profileId
+                    val name = newName
+                    scope.launch {
+                        val tagId = viewModel.createTag(name, tagScope)
+                        viewModel.addTags(mediaIds, listOf(tagId), profileId)
+                    }
                     newName = ""
                 }
             ) { Text("Create tag") }
