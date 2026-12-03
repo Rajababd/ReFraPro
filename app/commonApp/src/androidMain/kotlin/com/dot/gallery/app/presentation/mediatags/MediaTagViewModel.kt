@@ -17,6 +17,9 @@ class MediaTagViewModel @Inject constructor(
 ) : ViewModel() {
     fun tags(profileId: Long): Flow<List<MediaTagEntity>> = repository.getMediaTags(profileId)
 
+    suspend fun mediaIdsWithAnyTag(tagIds: Set<Long>, profileId: Long): Set<Long> =
+        repository.getMediaIdsWithAnyTag(tagIds.toList(), profileId).toSet()
+
     fun createTag(name: String, profileId: Long?) {
         viewModelScope.launch { repository.createMediaTag(name, profileId) }
     }
@@ -27,6 +30,10 @@ class MediaTagViewModel @Inject constructor(
 
     fun removeTag(mediaId: Long, tagId: Long, profileId: Long) {
         viewModelScope.launch { repository.removeTagFromMedia(mediaId, tagId, profileId) }
+    }
+
+    fun removeTags(mediaIds: List<Long>, tagIds: List<Long>, profileId: Long) {
+        viewModelScope.launch { repository.removeTagsFromMedia(mediaIds, tagIds, profileId) }
     }
 
     fun deleteTag(tagId: Long) {
