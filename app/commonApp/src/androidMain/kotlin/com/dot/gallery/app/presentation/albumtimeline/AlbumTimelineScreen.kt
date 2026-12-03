@@ -151,6 +151,7 @@ import com.dot.gallery.feature.albums.CloudAlbumManageViewModel
 import com.dot.gallery.app.presentation.profiles.ProfileViewModel
 import com.dot.gallery.app.presentation.profiles.ProfileTargetSheet
 import com.dot.gallery.app.presentation.mediatags.MediaTagEditorDialog
+import com.dot.gallery.app.presentation.mediatags.MediaTagFilterDialog
 import com.dot.gallery.app.presentation.mediatags.MediaTagViewModel
 import com.dot.gallery.app.presentation.profiles.ProfileTargetAction
 import com.dot.gallery.generated.resources.Res
@@ -226,6 +227,9 @@ fun AlbumTimelineScreen(
     val profileViewModel = injectViewModel<ProfileViewModel> { profileViewModel }
     val mediaTagViewModel = injectViewModel<MediaTagViewModel> { mediaTagViewModel }
     var showMediaTagDialog by rememberSaveable { mutableStateOf(false) }
+    var showMediaTagFilterDialog by rememberSaveable { mutableStateOf(false) }
+    var selectedTagIds by rememberSaveable(albumId, activeProfileId) { mutableStateOf(emptySet<Long>()) }
+    var taggedMediaIds by remember(albumId, activeProfileId) { mutableStateOf(emptySet<Long>()) }
     val profileItems by profileViewModel.profiles.collectAsStateWithLifecycle()
     val activeProfileId by profileViewModel.activeProfileId.collectAsStateWithLifecycle()
     var showProfileTargetSheet by rememberSaveable { mutableStateOf(false) }
@@ -257,10 +261,17 @@ fun AlbumTimelineScreen(
         }
     }
 
-    val mediaState = albumMediaState
+    LaunchedEffect(selectedTagIds, activeProfileId) {
+        taggedMediaIds = if (selectedTagIds.isEmpty()) emptySet()
+        else mediaTagViewModel.mediaIdsWithAnyTag(selectedTagIds, activeProfileId)
+    }
+
     val displayMediaState = remember { androidx.compose.runtime.mutableStateOf(albumMediaState.value) }
-    androidx.compose.runtime.LaunchedEffect(albumMediaState.value, orderedCustomMedia, customOrderActive) {
-        displayMediaState.value = if (!customOrderActive || orderedCustomMedia.isEmpty()) albumMediaState.value
+    val mediaState = displayMediaState
+    androidx.compose.runtime.LaunchedEffect(
+        albumMediaState.value, orderedCustomMedia, customOrderActive, taggedMediaIds, selectedTagIds
+    ) {
+        val base = if (!customOrderActive || orderedCustomMedia.isEmpty()) albumMediaState.value
         else {
             val orderIndex = orderedCustomMedia.mapIndexed { index, item -> item.id to index }.toMap()
             val orderedMapped = albumMediaState.value.mappedMedia.sortedBy { item ->
@@ -274,6 +285,29 @@ fun AlbumTimelineScreen(
                 mappedMediaWithMonthly = orderedMapped,
                 mappedMediaWithYearly = orderedMapped,
                 headers = emptyList(),
+            )
+        }
+        if (selectedTagIds.isEmpty()) {
+            displayMediaState.value = base
+        } else {
+            fun filterMapped(items: List<MediaItem<UriMedia>>): List<MediaItem<UriMedia>> =
+                items.filter { item ->
+                    when (item) {
+                        is MediaItem.MediaViewItem -> item.media.id in taggedMediaIds
+                        is MediaItem.Header -> item.data.any { it in taggedMediaIds }
+                    }
+                }
+            val visibleMedia = base.media.filter { it.id in taggedMediaIds }
+            displayMediaState.value = base.copy(
+                media = visibleMedia,
+                pagerMedia = base.pagerMedia.filter { it.id in taggedMediaIds },
+                mediaGroups = base.mediaGroups.mapValues { (_, items) -> items.filter { it.id in taggedMediaIds } }
+                    .filterValues { it.isNotEmpty() },
+                mappedMedia = filterMapped(base.mappedMedia),
+                mappedMediaWithMonthly = filterMapped(base.mappedMediaWithMonthly),
+                mappedMediaWithYearly = filterMapped(base.mappedMediaWithYearly),
+                headers = base.headers.filter { header -> header.data.any { it in taggedMediaIds } },
+                cloudBackups = base.cloudBackups.filterKeys { it in taggedMediaIds },
             )
         }
     }
