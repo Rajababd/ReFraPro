@@ -262,8 +262,10 @@ fun AlbumTimelineScreen(
     }
 
     LaunchedEffect(selectedTagIds, activeProfileId) {
-        taggedMediaIds = if (selectedTagIds.isEmpty()) emptySet()
-        else mediaTagViewModel.mediaIdsWithAnyTag(selectedTagIds, activeProfileId)
+        taggedMediaIds = emptySet()
+        if (selectedTagIds.isNotEmpty()) {
+            taggedMediaIds = mediaTagViewModel.mediaIdsWithAnyTag(selectedTagIds, activeProfileId)
+        }
     }
 
     val displayMediaState = remember { androidx.compose.runtime.mutableStateOf(albumMediaState.value) }

@@ -130,8 +130,10 @@ fun TimelineScreen(
     var taggedMediaIds by remember(activeProfileId) { mutableStateOf(emptySet<Long>()) }
 
     LaunchedEffect(selectedTagIds, activeProfileId) {
-        taggedMediaIds = if (selectedTagIds.isEmpty()) emptySet()
-        else mediaTagViewModel.mediaIdsWithAnyTag(selectedTagIds, activeProfileId)
+        taggedMediaIds = emptySet()
+        if (selectedTagIds.isNotEmpty()) {
+            taggedMediaIds = mediaTagViewModel.mediaIdsWithAnyTag(selectedTagIds, activeProfileId)
+        }
     }
 
     val refreshScope = rememberCoroutineScope()
