@@ -293,8 +293,8 @@ fun AlbumTimelineScreen(
             fun filterMapped(items: List<MediaItem<UriMedia>>): List<MediaItem<UriMedia>> =
                 items.filter { item ->
                     when (item) {
-                        is MediaItem.MediaViewItem -> item.media.id in taggedMediaIds
-                        is MediaItem.Header -> item.data.any { it in taggedMediaIds }
+                        is MediaItem.MediaViewItem<*> -> item.media.id in taggedMediaIds
+                        is MediaItem.Header<*> -> item.data.any { it in taggedMediaIds }
                     }
                 }
             val visibleMedia = base.media.filter { it.id in taggedMediaIds }
