@@ -326,6 +326,20 @@ fun TimelineContent(
         fixedMediaTypeFilter = fixedMediaTypeFilter,
         onApply = { newFilter, newSort ->
             val sortChanged = newSort != timelineSort
+            // Tear down reorder state synchronously when leaving manual ordering. Do not
+            // wait for the collection effect: the grid switches gesture handlers in the
+            // same composition pass as the sort selection.
+            if (newSort.kind != FilterKind.CUSTOM) {
+                manualReorderMode = false
+                manualOrderMedia = emptyList()
+            } else if (sortChanged) {
+                manualReorderMode = false
+                manualOrderMedia = applyManualMediaOrder(
+                    source = filteredMediaState.value.media,
+                    savedUris = customOrderUris,
+                    uriOf = { it.uri.toString() },
+                )
+            }
             timelineFilter = if (fixedMediaTypeFilter == null) newFilter else newFilter.copy(mediaType = fixedMediaTypeFilter)
             timelineSort = newSort
             if (sortChanged) scrollToTop.requestScrollToTop(scrollToTopRoute)
