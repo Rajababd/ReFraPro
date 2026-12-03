@@ -8,6 +8,8 @@ import androidx.lifecycle.viewModelScope
 import com.dot.gallery.data.entity.MediaTagEntity
 import com.dot.gallery.data.repository.MediaRepository
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.launch
 import me.tatarka.inject.annotations.Inject
 
@@ -42,4 +44,14 @@ class MediaTagViewModel @Inject constructor(
 
     fun tagsForMedia(mediaId: Long, profileId: Long): Flow<List<MediaTagEntity>> =
         repository.getTagsForMedia(mediaId, profileId)
+
+    /** Tags checked in the editor are those assigned to every selected media item. */
+    fun commonTagIdsForMedia(mediaIds: List<Long>, profileId: Long): Flow<Set<Long>> {
+        val ids = mediaIds.distinct()
+        if (ids.isEmpty()) return flowOf(emptySet())
+        return combine(ids.map { repository.getTagsForMedia(it, profileId) }) { assignments ->
+            assignments.map { tags -> tags.mapTo(hashSetOf()) { it.id } }
+                .reduce { common, next -> common intersect next }
+        }
+    }
 }
