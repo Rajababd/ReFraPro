@@ -28,6 +28,8 @@ import androidx.activity.result.IntentSenderRequest
 import androidx.datastore.preferences.core.Preferences
 import androidx.exifinterface.media.ExifInterface
 import androidx.room3.withWriteTransaction
+import com.dot.gallery.data.entity.MediaTagEntity
+import com.dot.gallery.data.entity.MediaTagAssignmentEntity
 import com.dot.gallery.data.entity.CloudMediaEntity
 import com.dot.gallery.data.entity.CloudServerConfigEntity
 import com.dot.gallery.cloud.util.CloudMediaDownloadHook
