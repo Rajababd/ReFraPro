@@ -33,7 +33,8 @@ fun MediaTagFilterDialog(
     onDismiss: () -> Unit,
 ) {
     if (!visible) return
-    val tags by viewModel.tags(profileId).collectAsStateWithLifecycle(initialValue = emptyList())
+    val tagFlow = remember(profileId) { viewModel.tags(profileId) }
+    val tags by tagFlow.collectAsStateWithLifecycle(initialValue = emptyList())
     var selected by remember(visible, selectedTagIds) { mutableStateOf(selectedTagIds) }
 
     AlertDialog(

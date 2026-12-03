@@ -41,9 +41,12 @@ fun MediaTagEditorDialog(
     onDismiss: () -> Unit,
 ) {
     if (!visible || mediaIds.isEmpty() || profileId < Profile.ALL_PHOTOS_ID) return
-    val tags by viewModel.tags(profileId).collectAsStateWithLifecycle(initialValue = emptyList())
-    val assignedTagIds by viewModel.commonTagIdsForMedia(mediaIds, profileId)
-        .collectAsStateWithLifecycle(initialValue = emptySet())
+    val tagFlow = remember(profileId) { viewModel.tags(profileId) }
+    val tags by tagFlow.collectAsStateWithLifecycle(initialValue = emptyList())
+    val assignmentFlow = remember(mediaIds, profileId) {
+        viewModel.commonTagIdsForMedia(mediaIds, profileId)
+    }
+    val assignedTagIds by assignmentFlow.collectAsStateWithLifecycle(initialValue = emptySet())
     var newName by remember(visible) { mutableStateOf("") }
     val scope = rememberCoroutineScope()
     var createPrivate by remember(visible, profileId) {
