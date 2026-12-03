@@ -29,8 +29,8 @@ import kotlinx.coroutines.launch
 
 /**
  * Assigns existing tags to the selected media and creates new global or profile-only tags.
- * A tag is checked only when every selected item has it; toggling applies the change to the
- * entire current selection.
+ * A tag is checked when at least one selected item has it; partial assignment counts are shown.
+ * Toggling applies the change to the entire current selection.
  */
 @Composable
 fun MediaTagEditorDialog(
