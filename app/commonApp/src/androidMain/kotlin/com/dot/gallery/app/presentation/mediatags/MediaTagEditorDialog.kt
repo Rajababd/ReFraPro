@@ -66,7 +66,7 @@ fun MediaTagEditorDialog(
                             checked = checked,
                             onCheckedChange = { enabled ->
                                 if (enabled) viewModel.addTags(mediaIds, listOf(tag.id), profileId)
-                                else mediaIds.forEach { viewModel.removeTag(it, tag.id, profileId) }
+                                else viewModel.removeTags(mediaIds, listOf(tag.id), profileId)
                             }
                         )
                         Column(modifier = Modifier.padding(top = 10.dp)) {
