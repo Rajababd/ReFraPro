@@ -44,7 +44,7 @@ import com.dot.gallery.feature.timeline.storycards.StoryCardsViewModel
 import com.dot.gallery.app.presentation.storycards.components.StoryCardsRow
 import com.dot.gallery.app.presentation.main.MainScreenTopBar
 import com.dot.gallery.app.presentation.profiles.ProfileViewModel
-import com.dot.gallery.app.presentation.profiles.MediaTagViewModel
+import com.dot.gallery.app.presentation.mediatags.MediaTagViewModel
 import com.dot.gallery.injection.injectViewModel
 import com.dot.gallery.core.presentation.util.Screen
 import com.dot.gallery.core.presentation.util.rememberBottomBarInset
