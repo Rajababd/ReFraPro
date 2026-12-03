@@ -83,6 +83,23 @@ class MediaTagDaoTest {
     }
 
     @Test
+    fun deletingProfileCascadesItsPrivateTagsAndAssignments() = runBlocking {
+        db.getMediaDao().addMediaList(listOf(testMedia()))
+        db.getProfileDao().insertProfile(
+            com.dot.gallery.domain.model.Profile(id = 33L, name = "Temporary")
+        )
+        val dao = db.getMediaTagDao()
+        val tagId = dao.insertTag(
+            MediaTagEntity(name = "Private", normalizedName = "private", profileId = 33L)
+        )
+        dao.addAssignments(listOf(MediaTagAssignmentEntity(mediaId, tagId)))
+
+        db.getProfileDao().deleteProfile(33L)
+
+        assertEquals(emptyList<Long>(), dao.getMediaIdsWithAnyTag(listOf(tagId), 33L))
+    }
+
+    @Test
     fun deletingTagCascadesItsAssignments() = runBlocking {
         db.getMediaDao().addMediaList(listOf(testMedia()))
         val dao = db.getMediaTagDao()
