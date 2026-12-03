@@ -59,6 +59,7 @@ import com.dot.gallery.generated.resources.profile_biometric
 import com.dot.gallery.generated.resources.profile_remove_lock
 import com.dot.gallery.generated.resources.profile_password_save_error
 import com.dot.gallery.generated.resources.profile_biometric_save_error
+import com.dot.gallery.generated.resources.profile_lock_error
 import com.dot.gallery.generated.resources.profile_use_biometric
 import com.dot.gallery.generated.resources.Res
 import com.dot.gallery.generated.resources.profile_add
@@ -108,6 +109,7 @@ fun ProfileDrawerContent(onProfileSelected: () -> Unit) {
     val passwordMismatchText = stringResource(Res.string.profile_password_mismatch)
     val profilePasswordSaveErrorText = stringResource(Res.string.profile_password_save_error)
     val profileBiometricSaveErrorText = stringResource(Res.string.profile_biometric_save_error)
+    val profileLockErrorText = stringResource(Res.string.profile_lock_error)
     val biometricState = rememberBiometricState(
         title = stringResource(Res.string.profile_unlock),
         subtitle = stringResource(Res.string.profile_use_biometric),
