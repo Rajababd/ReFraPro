@@ -172,6 +172,7 @@ fun TimelineScreen(
         availableTags = availableTags,
         taggedMediaIds = taggedMediaIds,
         onTagFilterChanged = { selectedTagIds = it },
+        filterProfileId = activeProfileId,
         selectionOverlay = { allMedia, selectedMediaList ->
             SelectionSheet(
                 modifier = Modifier.align(Alignment.BottomEnd),
