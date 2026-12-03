@@ -2022,6 +2022,65 @@ class MediaRepositoryImpl(
     override fun getExcludedMediaIdsInCollection(collectionId: Long): Flow<List<Long>> =
         collectionDao.getExcludedMediaIds(collectionId)
 
+    // ============ User Media Tags ============
+
+    private val mediaTagDao get() = database.getMediaTagDao()
+
+    override fun getMediaTags(profileId: Long): Flow<List<MediaTagEntity>> =
+        if (profileId == Profile.ALL_PHOTOS_ID) mediaTagDao.observeGlobalTags()
+        else mediaTagDao.observeTags(profileId)
+
+    override suspend fun createMediaTag(name: String, profileId: Long?): Long {
+        val normalized = name.trim().replace(Regex("\\s+"), " ")
+        require(normalized.isNotEmpty()) { "Tag name cannot be empty" }
+        require(profileId == null || profileId != Profile.ALL_PHOTOS_ID) {
+            "A private tag requires a real profile"
+        }
+        val key = normalized.lowercase()
+        val existing = mediaTagDao.findTag(profileId, key)
+        if (existing != null) return existing.id
+        return mediaTagDao.insertTag(
+            MediaTagEntity(name = normalized, normalizedName = key, profileId = profileId)
+        )
+    }
+
+    override suspend fun deleteMediaTag(tagId: Long) {
+        database.withWriteTransaction {
+            mediaTagDao.deleteAssignmentsForTag(tagId)
+            mediaTagDao.deleteTag(tagId)
+        }
+    }
+
+    override suspend fun addTagsToMedia(mediaIds: List<Long>, tagIds: List<Long>, profileId: Long) {
+        if (mediaIds.isEmpty() || tagIds.isEmpty()) return
+        val validTagIds = tagIds.distinct().filter { id ->
+            val tag = mediaTagDao.getTag(id)
+            tag != null && (tag.profileId == null || tag.profileId == profileId)
+        }
+        if (validTagIds.isEmpty()) return
+        database.withWriteTransaction {
+            mediaIds.distinct().forEach { mediaId ->
+                mediaTagDao.addAssignments(
+                    validTagIds.map { com.dot.gallery.data.entity.MediaTagAssignmentEntity(mediaId, it) }
+                )
+            }
+        }
+    }
+
+    override suspend fun removeTagFromMedia(mediaId: Long, tagId: Long, profileId: Long) {
+        val tag = mediaTagDao.getTag(tagId) ?: return
+        if (tag.profileId == null || tag.profileId == profileId) {
+            mediaTagDao.removeAssignment(mediaId, tagId)
+        }
+    }
+
+    override fun getTagsForMedia(mediaId: Long, profileId: Long): Flow<List<MediaTagEntity>> =
+        mediaTagDao.observeTagsForMedia(mediaId, profileId)
+
+    override suspend fun getMediaIdsWithAnyTag(tagIds: List<Long>, profileId: Long): List<Long> =
+        if (tagIds.isEmpty()) emptyList()
+        else mediaTagDao.getMediaIdsWithAnyTag(tagIds.distinct(), profileId)
+
     // ============ Profiles ============
 
     private val profileDao get() = database.getProfileDao()
