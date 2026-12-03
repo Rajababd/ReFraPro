@@ -80,6 +80,7 @@ fun rememberFilteredTimelineState(
     groupByYear: Boolean,
     groupSimilarMedia: Boolean,
     enabledGroupTypes: Set<MediaGroupType>,
+    taggedMediaIds: Set<Long> = emptySet(),
 ): State<MediaState<UriMedia>> = produceState(
     initialValue = if (timelineFilter.isActive) {
         MediaState(
@@ -95,6 +96,7 @@ fun rememberFilteredTimelineState(
     groupByYear,
     groupSimilarMedia,
     enabledGroupTypes,
+    taggedMediaIds,
 ) {
     val source = mediaState.value
     if (!timelineFilter.isActive) {
@@ -106,7 +108,9 @@ fun rememberFilteredTimelineState(
         sourceIdsByAlbumId = albumSourceIdsById,
     )
     val filtered = filterTimelineItems(
-        items = source.media,
+        items = source.media.filter { media ->
+            timelineFilter.selectedTagIds.isEmpty() || media.id in taggedMediaIds
+        },
         filter = timelineFilter,
         selectedAlbumSourceIds = selectedAlbumSourceIds,
         isImage = { it.isImage },
