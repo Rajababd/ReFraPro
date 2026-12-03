@@ -31,7 +31,6 @@ import com.dot.gallery.core.work.WorkSignals
 import dev.brewkits.kmpworkmanager.background.domain.TaskState
 import com.dot.gallery.core.LocalEventHandler
 import com.dot.gallery.core.LocalMediaDistributor
-import com.dot.gallery.core.LocalMediaSelector
 import com.dot.gallery.core.Settings.Misc.rememberGridSize
 import com.dot.gallery.core.Settings.Misc.rememberMosaicGridSize
 import com.dot.gallery.core.navigate

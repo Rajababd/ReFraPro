@@ -146,6 +146,15 @@ fun TimelineContent(
         }
     }
 
+    LaunchedEffect(availableTags) {
+        val supportedTagIds = availableTags.mapTo(hashSetOf()) { it.id }
+        val supportedSelection = timelineFilter.selectedTagIds.intersect(supportedTagIds)
+        if (supportedSelection != timelineFilter.selectedTagIds) {
+            timelineFilter = timelineFilter.copy(selectedTagIds = supportedSelection)
+            onTagFilterChanged(supportedSelection)
+        }
+    }
+
     val availableYears = rememberAvailableTimelineYears(mediaState)
 
     val albumSourceIdsById = remember(availableAlbums) {
