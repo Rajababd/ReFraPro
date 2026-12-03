@@ -81,13 +81,13 @@ class MediaTagDaoTest {
     }
 
     @Test
-    fun deletingMediaCascadesItsTagAssignments() = runBlocking {
+    fun deletingTagCascadesItsAssignments() = runBlocking {
         db.getMediaDao().addMediaList(listOf(testMedia()))
         val dao = db.getMediaTagDao()
         val tagId = dao.insertTag(MediaTagEntity(name = "Keep", normalizedName = "keep"))
         dao.addAssignments(listOf(MediaTagAssignmentEntity(mediaId, tagId)))
 
-        db.getMediaDao().deleteMediaByIds(listOf(mediaId))
+        dao.deleteTag(tagId)
 
         assertEquals(emptyList<Long>(), dao.getMediaIdsWithAnyTag(listOf(tagId), 0L))
     }
