@@ -104,6 +104,7 @@ import com.dot.gallery.core.presentation.components.rememberDetailHeaderCollapse
 import com.dot.gallery.feature.albums.ui.components.AlbumSortPill
 import com.dot.gallery.feature.albums.ui.components.AlbumSortTopBarAction
 import com.dot.gallery.feature.albums.ui.components.LockedAlbumThumbnail
+import androidx.compose.material.icons.outlined.LocalOffer
 import androidx.compose.material.icons.outlined.PhotoAlbum
 import androidx.compose.material.icons.outlined.PhotoLibrary
 import com.dot.gallery.generated.resources.more_options
@@ -149,6 +150,8 @@ import com.dot.gallery.core.presentation.components.rememberMosaicPinchZoomState
 import com.dot.gallery.feature.albums.CloudAlbumManageViewModel
 import com.dot.gallery.app.presentation.profiles.ProfileViewModel
 import com.dot.gallery.app.presentation.profiles.ProfileTargetSheet
+import com.dot.gallery.app.presentation.mediatags.MediaTagEditorDialog
+import com.dot.gallery.app.presentation.mediatags.MediaTagViewModel
 import com.dot.gallery.app.presentation.profiles.ProfileTargetAction
 import com.dot.gallery.generated.resources.Res
 import com.dot.gallery.generated.resources.album_name
@@ -221,6 +224,8 @@ fun AlbumTimelineScreen(
     val selectedMedia = selector.selectedMedia.collectAsStateWithLifecycle()
     val cloudAlbumManageViewModel = injectViewModel<CloudAlbumManageViewModel> {cloudAlbumManageViewModel}
     val profileViewModel = injectViewModel<ProfileViewModel> { profileViewModel }
+    val mediaTagViewModel = injectViewModel<MediaTagViewModel> { mediaTagViewModel }
+    var showMediaTagDialog by rememberSaveable { mutableStateOf(false) }
     val profileItems by profileViewModel.profiles.collectAsStateWithLifecycle()
     val activeProfileId by profileViewModel.activeProfileId.collectAsStateWithLifecycle()
     var showProfileTargetSheet by rememberSaveable { mutableStateOf(false) }
@@ -531,6 +536,15 @@ fun AlbumTimelineScreen(
             onBack = if (isSelectionActive) selector::clearSelection else null,
             navigationIcon = if (isSelectionActive) Icons.Outlined.Close else null,
             collapsedActions = buildList {
+                if (isSelectionActive && selectedMediaList.isNotEmpty()) {
+                    add {
+                        GalleryPageTopBarAction(
+                            icon = Icons.Outlined.LocalOffer,
+                            contentDescription = "Manage tags",
+                            onClick = { showMediaTagDialog = true },
+                        )
+                    }
+                }
                 if (media.isNotEmpty()) {
                     add {
                         GalleryPageTopBarAction(
@@ -596,6 +610,13 @@ fun AlbumTimelineScreen(
                 .align(Alignment.BottomEnd),
             allMedia = mediaState.value,
             selectedMedia = selectedMediaList
+        )
+        MediaTagEditorDialog(
+            visible = showMediaTagDialog,
+            mediaIds = selectedMediaList.map { it.id },
+            profileId = activeProfileId,
+            viewModel = mediaTagViewModel,
+            onDismiss = { showMediaTagDialog = false },
         )
         ProfileTargetSheet(
             visible = showProfileTargetSheet,
