@@ -27,6 +27,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.MutableState
 import androidx.compose.runtime.State
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.remember
@@ -281,6 +282,7 @@ fun TimelineContent(
                 ) {
                     // Inside pull-to-refresh, so a pull at the top opens backup progress first.
                     Box(Modifier.nestedScroll(headerReveal.nestedScrollConnection)) {
+                        key(customOrderActive) {
                         TimelineMediaContent(
                             mediaState = displayedMediaState,
                             metadataState = metadataState,
@@ -305,6 +307,7 @@ fun TimelineContent(
                             onOpenPlace = onOpenPlace,
                             onPlayMonth = onPlayMonth,
                         )
+                        }
                     }
                 }
             }
