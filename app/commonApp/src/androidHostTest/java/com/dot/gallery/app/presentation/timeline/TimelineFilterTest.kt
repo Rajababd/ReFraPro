@@ -41,6 +41,18 @@ class TimelineFilterTest {
     }
 
     @Test
+    fun selectingTagsActivatesTheTimelineFilter() {
+        assertEquals(
+            true,
+            TimelineFilter(selectedTagIds = setOf(12L)).isActive
+        )
+        assertEquals(
+            false,
+            TimelineFilter().isActive
+        )
+    }
+
+    @Test
     fun selectedTagsUseAnyMatchAndEmptySelectionLeavesMediaUnfiltered() {
         val items = listOf(TestMedia(1L, 10L), TestMedia(2L, 10L), TestMedia(3L, 10L))
         assertEquals(
