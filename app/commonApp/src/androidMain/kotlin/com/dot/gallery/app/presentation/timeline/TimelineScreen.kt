@@ -121,8 +121,6 @@ fun TimelineScreen(
         }
     } else null
 
-    val selector = LocalMediaSelector.current
-    val selectedMediaIds by selector.selectedMedia.collectAsStateWithLifecycle()
     var showMediaTagDialog by remember { mutableStateOf(false) }
     val profileViewModel = injectViewModel<ProfileViewModel> { profileViewModel }
     val activeProfileId by profileViewModel.activeProfileId.collectAsStateWithLifecycle()
@@ -194,6 +192,13 @@ fun TimelineScreen(
                     )
                 }
             )
+            MediaTagEditorDialog(
+                visible = showMediaTagDialog,
+                mediaIds = selectedMediaList.map { it.id },
+                profileId = activeProfileId,
+                viewModel = mediaTagViewModel,
+                onDismiss = { showMediaTagDialog = false },
+            )
         },
         topBar = { trailingIcon ->
             MainScreenTopBar(
@@ -201,13 +206,5 @@ fun TimelineScreen(
                 filter = trailingIcon,
             )
         },
-    )
-
-    MediaTagEditorDialog(
-        visible = showMediaTagDialog,
-        mediaIds = mediaState.value.media.filter { it.id in selectedMediaIds }.map { it.id },
-        profileId = activeProfileId,
-        viewModel = mediaTagViewModel,
-        onDismiss = { showMediaTagDialog = false },
     )
 }
