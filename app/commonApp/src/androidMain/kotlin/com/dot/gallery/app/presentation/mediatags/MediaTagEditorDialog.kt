@@ -44,9 +44,9 @@ fun MediaTagEditorDialog(
     val tagFlow = remember(profileId) { viewModel.tags(profileId) }
     val tags by tagFlow.collectAsStateWithLifecycle(initialValue = emptyList())
     val assignmentFlow = remember(mediaIds, profileId) {
-        viewModel.commonTagIdsForMedia(mediaIds, profileId)
+        viewModel.tagAssignmentCountsForMedia(mediaIds, profileId)
     }
-    val assignedTagIds by assignmentFlow.collectAsStateWithLifecycle(initialValue = emptySet())
+    val assignmentCounts by assignmentFlow.collectAsStateWithLifecycle(initialValue = emptyMap())
     var newName by remember(visible) { mutableStateOf("") }
     val scope = rememberCoroutineScope()
     var createPrivate by remember(visible, profileId) {
@@ -66,7 +66,8 @@ fun MediaTagEditorDialog(
                     style = MaterialTheme.typography.bodyMedium
                 )
                 tags.forEach { tag ->
-                    val checked = tag.id in assignedTagIds
+                    val assignedCount = assignmentCounts[tag.id] ?: 0
+                    val checked = assignedCount > 0
                     Row(modifier = Modifier.fillMaxWidth()) {
                         Checkbox(
                             checked = checked,
@@ -78,7 +79,13 @@ fun MediaTagEditorDialog(
                         Column(modifier = Modifier.padding(top = 10.dp)) {
                             Text(tag.name)
                             Text(
-                                if (tag.profileId == null) "Global" else "This profile only",
+                                buildString {
+                                    append(if (tag.profileId == null) "Global" else "This profile only")
+                                    if (assignedCount in 1 until mediaIds.distinct().size) {
+                                        append(" · ")
+                                        append("${assignedCount} of ${mediaIds.distinct().size} selected")
+                                    }
+                                },
                                 style = MaterialTheme.typography.labelSmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant
                             )

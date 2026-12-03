@@ -44,13 +44,15 @@ class MediaTagViewModel @Inject constructor(
     fun tagsForMedia(mediaId: Long, profileId: Long): Flow<List<MediaTagEntity>> =
         repository.getTagsForMedia(mediaId, profileId)
 
-    /** Tags checked in the editor are those assigned to every selected media item. */
-    fun commonTagIdsForMedia(mediaIds: List<Long>, profileId: Long): Flow<Set<Long>> {
+    /** Number of selected media items carrying each tag, including partial assignments. */
+    fun tagAssignmentCountsForMedia(mediaIds: List<Long>, profileId: Long): Flow<Map<Long, Int>> {
         val ids = mediaIds.distinct()
-        if (ids.isEmpty()) return flowOf(emptySet())
+        if (ids.isEmpty()) return flowOf(emptyMap())
         return combine(ids.map { repository.getTagsForMedia(it, profileId) }) { assignments ->
-            assignments.map { tags -> tags.mapTo(hashSetOf()) { it.id } }
-                .reduce { common, next -> common intersect next }
+            assignments.asSequence()
+                .flatten()
+                .groupingBy { it.id }
+                .eachCount()
         }
     }
 }
