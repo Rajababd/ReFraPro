@@ -60,4 +60,7 @@ interface MediaTagDao {
 
     @Query("DELETE FROM media_tag_assignments WHERE tagId = :tagId")
     suspend fun deleteAssignmentsForTag(tagId: Long)
+
+    @Query("SELECT id FROM media_tags WHERE profileId = :profileId")
+    suspend fun getTagIdsForProfile(profileId: Long): List<Long>
 }
