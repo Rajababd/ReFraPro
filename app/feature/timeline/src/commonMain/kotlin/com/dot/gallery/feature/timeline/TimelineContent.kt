@@ -114,13 +114,14 @@ fun TimelineContent(
     availableTags: List<MediaTagEntity> = emptyList(),
     taggedMediaIds: Set<Long> = emptySet(),
     onTagFilterChanged: (Set<Long>) -> Unit = {},
+    filterProfileId: Long? = null,
 ) {
     val scrollToTop = LocalScrollToTop.current
     val refreshScope = rememberCoroutineScope()
     val paneChrome = LocalGalleryPaneChrome.current
     val headerReveal = rememberGalleryHeaderRevealState()
 
-    var timelineFilter by remember(fixedMediaTypeFilter) { mutableStateOf(TimelineFilter(mediaType = fixedMediaTypeFilter ?: MediaTypeFilter.ALL)) }
+    var timelineFilter by remember(fixedMediaTypeFilter, filterProfileId) { mutableStateOf(TimelineFilter(mediaType = fixedMediaTypeFilter ?: MediaTypeFilter.ALL)) }
     var timelineSort by rememberPreference(SettingsKeys.timelineSort)
     val customOrderKey = if (fixedMediaTypeFilter == MediaTypeFilter.VIDEOS) {
         SettingsKeys.videoTimelineCustomMediaOrder
