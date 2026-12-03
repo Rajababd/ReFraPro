@@ -55,6 +55,7 @@ import com.dot.gallery.core.ui.settings.rememberPreference
 import com.dot.gallery.core.ui.util.rememberAppBottomSheetState
 import com.dot.gallery.core.ui.util.rememberedDerivedState
 import com.dot.gallery.data.model.MediaMetadataState
+import com.dot.gallery.data.entity.MediaTagEntity
 import com.dot.gallery.domain.model.Album
 import com.dot.gallery.domain.model.MediaState
 import com.dot.gallery.domain.model.MediaItem
@@ -110,6 +111,9 @@ fun TimelineContent(
     /** Starts a slideshow from a month highlight card. */
     onPlayMonth: ((TimelineMonth) -> Unit)? = null,
     fixedMediaTypeFilter: MediaTypeFilter? = null,
+    availableTags: List<MediaTagEntity> = emptyList(),
+    taggedMediaIds: Set<Long> = emptySet(),
+    onTagFilterChanged: (Set<Long>) -> Unit = {},
 ) {
     val scrollToTop = LocalScrollToTop.current
     val refreshScope = rememberCoroutineScope()
@@ -155,6 +159,7 @@ fun TimelineContent(
         groupByYear = groupByYear,
         groupSimilarMedia = groupSimilarMedia,
         enabledGroupTypes = enabledGroupTypes,
+        taggedMediaIds = taggedMediaIds,
     )
 
     LaunchedEffect(filteredMediaState.value.media, customOrderUris, customOrderActive, manualReorderMode) {
@@ -326,6 +331,7 @@ fun TimelineContent(
         availableYears = availableYears,
         availableAlbums = availableAlbums,
         indexProgress = indexProgress,
+        availableTags = availableTags,
         fixedMediaTypeFilter = fixedMediaTypeFilter,
         onApply = { newFilter, newSort ->
             val sortChanged = newSort != timelineSort
@@ -344,6 +350,7 @@ fun TimelineContent(
                 )
             }
             timelineFilter = if (fixedMediaTypeFilter == null) newFilter else newFilter.copy(mediaType = fixedMediaTypeFilter)
+            onTagFilterChanged(newFilter.selectedTagIds)
             timelineSort = newSort
             if (sortChanged) scrollToTop.requestScrollToTop(scrollToTopRoute)
         }
