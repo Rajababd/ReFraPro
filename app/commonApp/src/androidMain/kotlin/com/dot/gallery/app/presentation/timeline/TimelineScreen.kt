@@ -11,6 +11,8 @@ import androidx.compose.animation.SharedTransitionScope
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.LocalOffer
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.MutableState
@@ -29,10 +31,12 @@ import com.dot.gallery.core.work.WorkSignals
 import dev.brewkits.kmpworkmanager.background.domain.TaskState
 import com.dot.gallery.core.LocalEventHandler
 import com.dot.gallery.core.LocalMediaDistributor
+import com.dot.gallery.core.LocalMediaSelector
 import com.dot.gallery.core.Settings.Misc.rememberGridSize
 import com.dot.gallery.core.Settings.Misc.rememberMosaicGridSize
 import com.dot.gallery.core.navigate
 import com.dot.gallery.core.presentation.components.SelectionSheet
+import com.dot.gallery.core.presentation.components.SelectionBarColumn
 import com.dot.gallery.core.startup.LocalStartupWorkGate
 import com.dot.gallery.core.startup.StartupContentEffect
 import com.dot.gallery.data.model.MediaMetadataState
@@ -45,6 +49,7 @@ import com.dot.gallery.app.presentation.storycards.components.StoryCardsRow
 import com.dot.gallery.app.presentation.main.MainScreenTopBar
 import com.dot.gallery.app.presentation.profiles.ProfileViewModel
 import com.dot.gallery.app.presentation.mediatags.MediaTagViewModel
+import com.dot.gallery.app.presentation.mediatags.MediaTagEditorDialog
 import com.dot.gallery.injection.injectViewModel
 import com.dot.gallery.core.presentation.util.Screen
 import com.dot.gallery.core.presentation.util.rememberBottomBarInset
@@ -116,6 +121,9 @@ fun TimelineScreen(
         }
     } else null
 
+    val selector = LocalMediaSelector.current
+    val selectedMediaIds by selector.selectedMedia.collectAsStateWithLifecycle()
+    var showMediaTagDialog by remember { mutableStateOf(false) }
     val profileViewModel = injectViewModel<ProfileViewModel> { profileViewModel }
     val activeProfileId by profileViewModel.activeProfileId.collectAsStateWithLifecycle()
     val mediaTagViewModel = injectViewModel<MediaTagViewModel> { mediaTagViewModel }
@@ -177,7 +185,14 @@ fun TimelineScreen(
             SelectionSheet(
                 modifier = Modifier.align(Alignment.BottomEnd),
                 allMedia = allMedia,
-                selectedMedia = selectedMediaList
+                selectedMedia = selectedMediaList,
+                extraBottomActions = {
+                    SelectionBarColumn(
+                        imageVector = Icons.Outlined.LocalOffer,
+                        title = "Tags",
+                        onItemClick = { showMediaTagDialog = true },
+                    )
+                }
             )
         },
         topBar = { trailingIcon ->
@@ -186,5 +201,13 @@ fun TimelineScreen(
                 filter = trailingIcon,
             )
         },
+    )
+
+    MediaTagEditorDialog(
+        visible = showMediaTagDialog,
+        mediaIds = mediaState.value.media.filter { it.id in selectedMediaIds }.map { it.id },
+        profileId = activeProfileId,
+        viewModel = mediaTagViewModel,
+        onDismiss = { showMediaTagDialog = false },
     )
 }
