@@ -1,0 +1,38 @@
+/*
+ * SPDX-License-Identifier: Apache-2.0
+ */
+package com.dot.gallery.app.presentation.mediatags
+
+import androidx.lifecycle.ViewModel
+import androidx.lifecycle.viewModelScope
+import com.dot.gallery.data.entity.MediaTagEntity
+import com.dot.gallery.data.repository.MediaRepository
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.launch
+import me.tatarka.inject.annotations.Inject
+
+/** Coordinates profile-scoped user tags; repository validation remains authoritative. */
+class MediaTagViewModel @Inject constructor(
+    private val repository: MediaRepository
+) : ViewModel() {
+    fun tags(profileId: Long): Flow<List<MediaTagEntity>> = repository.getMediaTags(profileId)
+
+    fun createTag(name: String, profileId: Long?) {
+        viewModelScope.launch { repository.createMediaTag(name, profileId) }
+    }
+
+    fun addTags(mediaIds: List<Long>, tagIds: List<Long>, profileId: Long) {
+        viewModelScope.launch { repository.addTagsToMedia(mediaIds, tagIds, profileId) }
+    }
+
+    fun removeTag(mediaId: Long, tagId: Long, profileId: Long) {
+        viewModelScope.launch { repository.removeTagFromMedia(mediaId, tagId, profileId) }
+    }
+
+    fun deleteTag(tagId: Long) {
+        viewModelScope.launch { repository.deleteMediaTag(tagId) }
+    }
+
+    fun tagsForMedia(mediaId: Long, profileId: Long): Flow<List<MediaTagEntity>> =
+        repository.getTagsForMedia(mediaId, profileId)
+}
