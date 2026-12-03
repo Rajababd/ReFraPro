@@ -230,8 +230,6 @@ fun AlbumTimelineScreen(
     var showMediaTagFilterDialog by rememberSaveable { mutableStateOf(false) }
     val profileItems by profileViewModel.profiles.collectAsStateWithLifecycle()
     val activeProfileId by profileViewModel.activeProfileId.collectAsStateWithLifecycle()
-    val availableTagFlow = remember(activeProfileId) { mediaTagViewModel.tags(activeProfileId) }
-    val availableTags by availableTagFlow.collectAsStateWithLifecycle(initialValue = emptyList())
     var selectedTagIds by rememberSaveable(albumId, activeProfileId) { mutableStateOf(emptySet<Long>()) }
     var taggedMediaIds by remember(albumId, activeProfileId) { mutableStateOf(emptySet<Long>()) }
     var showProfileTargetSheet by rememberSaveable { mutableStateOf(false) }
