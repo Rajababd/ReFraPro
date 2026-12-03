@@ -115,6 +115,20 @@ fun ColumnScope.TimelineFilterSheetContent(
 ) {
     SheetHeader(title = stringResource(Res.string.timeline_controls), modifier = Modifier.padding(bottom = 0.dp))
 
+    SheetActions {
+        SheetButton(
+            text = stringResource(Res.string.filter_reset),
+            onClick = onReset,
+            style = SheetButtonStyle.Tonal,
+            modifier = Modifier.weight(1f),
+        )
+        SheetButton(
+            text = stringResource(Res.string.filter_apply),
+            onClick = onApply,
+            modifier = Modifier.weight(1f),
+        )
+    }
+
     SheetSectionLabel(stringResource(Res.string.order_by))
     TimelineSortOption(
         title = stringResource(Res.string.capture_time),
@@ -227,19 +241,6 @@ fun ColumnScope.TimelineFilterSheetContent(
         }
     }
 
-    SheetActions {
-        SheetButton(
-            text = stringResource(Res.string.filter_reset),
-            onClick = onReset,
-            style = SheetButtonStyle.Tonal,
-            modifier = Modifier.weight(1f),
-        )
-        SheetButton(
-            text = stringResource(Res.string.filter_apply),
-            onClick = onApply,
-            modifier = Modifier.weight(1f),
-        )
-    }
 }
 
 @OptIn(ExperimentalLayoutApi::class)
