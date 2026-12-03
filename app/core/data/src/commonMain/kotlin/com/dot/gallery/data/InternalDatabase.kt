@@ -21,6 +21,7 @@ import com.dot.gallery.data.dao.CloudOfflinePinDao
 import com.dot.gallery.data.dao.CloudServerConfigDao
 import com.dot.gallery.data.dao.DetectedFaceDao
 import com.dot.gallery.data.dao.CloudTagDao
+import com.dot.gallery.data.dao.MediaTagDao
 import com.dot.gallery.data.dao.CloudUploadPrefDao
 import com.dot.gallery.data.dao.PersonDao
 import com.dot.gallery.data.dao.SyncStateDao
@@ -28,6 +29,8 @@ import com.dot.gallery.data.entity.CloudAlbumSyncEntity
 import com.dot.gallery.data.entity.CloudBackupRevisionEntity
 import com.dot.gallery.data.entity.CloudMediaEntity
 import com.dot.gallery.data.entity.CloudMediaTagEntity
+import com.dot.gallery.data.entity.MediaTagEntity
+import com.dot.gallery.data.entity.MediaTagAssignmentEntity
 import com.dot.gallery.data.entity.CloudOfflinePinEntity
 import com.dot.gallery.data.entity.CloudServerConfigEntity
 import com.dot.gallery.data.entity.CloudTagEntity
@@ -152,9 +155,11 @@ import com.dot.gallery.data.Converters
         MediaFeatureStateEntity::class,
         MediaCaptureTimeEntity::class,
         CloudTagEntity::class,
-        CloudMediaTagEntity::class
+        CloudMediaTagEntity::class,
+        MediaTagEntity::class,
+        MediaTagAssignmentEntity::class
     ],
-    version = 57,
+    version = 58,
     exportSchema = true,
     autoMigrations = [
         AutoMigration(from = 1, to = 2),
@@ -217,6 +222,7 @@ import com.dot.gallery.data.Converters
         AutoMigration(from = 54, to = 55), // collection_excluded_media
         AutoMigration(from = 55, to = 56), // categories.coverMediaId (user-picked category cover)
         AutoMigration(from = 56, to = 57), // profile membership and exclusion tables
+        AutoMigration(from = 57, to = 58), // profile-aware user media tags
     ]
 )
 @ColumnTypeConverters(Converters::class, CloudConverters::class, SmartScanConverters::class)
@@ -282,6 +288,8 @@ abstract class InternalDatabase : RoomDatabase() {
     abstract fun getAlbumSectionDao(): AlbumSectionDao
 
     abstract fun getCloudTagDao(): CloudTagDao
+
+    abstract fun getMediaTagDao(): MediaTagDao
 
     companion object {
         const val NAME = "internal_db"
