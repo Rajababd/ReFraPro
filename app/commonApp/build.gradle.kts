@@ -247,10 +247,10 @@ if (includeMaps) {
 // implementation-specific tests must be excluded when those providers are not packaged.
 val androidHostTestSources = kotlin.sourceSets.getByName("androidHostTest").kotlin
 if (!(includeImmich || includeOwncloud || includeNextcloud || includeWebdav || includeSmb || includeNfs)) {
-    androidHostTestSources.exclude("**/cloud/**")
+    androidHostTestSources.exclude("com/dot/gallery/cloud/**")
 }
 if (!includeMaps) {
-    androidHostTestSources.exclude("**/MapPhotoClustererTest.kt")
+    androidHostTestSources.exclude("com/dot/gallery/location/MapPhotoClustererTest.kt")
 }
 
 // Room migration tests read schema JSONs from the test APK's assets via
