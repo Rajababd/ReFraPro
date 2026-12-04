@@ -242,6 +242,17 @@ if (includeMaps) {
     kotlin.sourceSets.getByName("androidHostTest").kotlin.srcDir("src/mapsTest/kotlin")
 }
 
+// Keep host-test compilation aligned with the feature set selected in app.properties.
+// Provider implementation sources are conditionally added to androidMain above; their
+// implementation-specific tests must be excluded when those providers are not packaged.
+val androidHostTestSources = kotlin.sourceSets.getByName("androidHostTest").kotlin
+if (!(includeImmich || includeOwncloud || includeNextcloud || includeWebdav || includeSmb || includeNfs)) {
+    androidHostTestSources.exclude("**/cloud/**")
+}
+if (!includeMaps) {
+    androidHostTestSources.exclude("**/MapPhotoClustererTest.kt")
+}
+
 // Room migration tests read schema JSONs from the test APK's assets via
 // MigrationTestHelper. The KMP deviceTest exposes no assets srcDir API, so the
 // schemas live in :app:core:data/schemas and are synced into the conventional
