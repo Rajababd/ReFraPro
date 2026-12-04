@@ -346,17 +346,10 @@ val isOffline: Boolean
         }
     }
 
+// Cloud integrations and interactive maps are intentionally removed from this app build.
+// Keep these flags hard-disabled so no provider implementation or map SDK can enter the APK.
 val includeMaps: Boolean
-    get() {
-        val fl = rootProject.file("app.properties")
-        return try {
-            val properties = Properties()
-            properties.load(FileInputStream(fl))
-            properties.getProperty("INCLUDE_MAPS", (!isOffline).toString()).toBoolean()
-        } catch (_: Exception) {
-            !isOffline
-        }
-    }
+    get() = false
 
 // The CARTO basemap key is a public client-side token: it ships inside the APK and is
 // sent in tile URL queries. Keeping a copy in the repo (app.properties) makes the
@@ -375,79 +368,19 @@ val committedCartoBasemapKey: String
     }
 
 val includeImmich: Boolean
-    get() {
-        if (isOffline) return false
-        val fl = rootProject.file("app.properties")
-        return try {
-            val properties = Properties()
-            properties.load(FileInputStream(fl))
-            properties.getProperty("INCLUDE_IMMICH", "false").toBoolean()
-        } catch (_: Exception) {
-            false
-        }
-    }
+    get() = false
 
 val includeOwncloud: Boolean
-    get() {
-        if (isOffline) return false
-        val fl = rootProject.file("app.properties")
-        return try {
-            val properties = Properties()
-            properties.load(FileInputStream(fl))
-            properties.getProperty("INCLUDE_OWNCLOUD", "false").toBoolean()
-        } catch (_: Exception) {
-            false
-        }
-    }
+    get() = false
 
 val includeNextcloud: Boolean
-    get() {
-        if (isOffline) return false
-        val fl = rootProject.file("app.properties")
-        return try {
-            val properties = Properties()
-            properties.load(FileInputStream(fl))
-            properties.getProperty("INCLUDE_NEXTCLOUD", "false").toBoolean()
-        } catch (_: Exception) {
-            false
-        }
-    }
+    get() = false
 
 val includeWebdav: Boolean
-    get() {
-        if (isOffline) return false
-        val fl = rootProject.file("app.properties")
-        return try {
-            val properties = Properties()
-            properties.load(FileInputStream(fl))
-            properties.getProperty("INCLUDE_WEBDAV", "false").toBoolean()
-        } catch (_: Exception) {
-            false
-        }
-    }
+    get() = false
 
 val includeSmb: Boolean
-    get() {
-        if (isOffline) return false
-        val fl = rootProject.file("app.properties")
-        return try {
-            val properties = Properties()
-            properties.load(FileInputStream(fl))
-            properties.getProperty("INCLUDE_SMB", "false").toBoolean()
-        } catch (_: Exception) {
-            false
-        }
-    }
+    get() = false
 
 val includeNfs: Boolean
-    get() {
-        if (isOffline) return false
-        val fl = rootProject.file("app.properties")
-        return try {
-            val properties = Properties()
-            properties.load(FileInputStream(fl))
-            properties.getProperty("INCLUDE_NFS", "false").toBoolean()
-        } catch (_: Exception) {
-            false
-        }
-    }
+    get() = false
