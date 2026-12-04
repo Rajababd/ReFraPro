@@ -221,7 +221,7 @@ import com.dot.gallery.data.Converters
         // (selectable search engines: purge foreign-dimension embeddings, normalize thresholds)
         AutoMigration(from = 54, to = 55), // collection_excluded_media
         AutoMigration(from = 55, to = 56), // categories.coverMediaId (user-picked category cover)
-        AutoMigration(from = 56, to = 57), // profile membership and exclusion tables
+        // Migration 56 to 57 is handled manually in ProfileMigration.kt
     ]
 )
 @ColumnTypeConverters(Converters::class, CloudConverters::class, SmartScanConverters::class)
