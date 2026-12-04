@@ -243,14 +243,15 @@ if (includeMaps) {
 }
 
 // Keep host-test compilation aligned with the feature set selected in app.properties.
-// Provider implementation sources are conditionally added to androidMain above; their
-// implementation-specific tests must be excluded when those providers are not packaged.
-val androidHostTestSources = kotlin.sourceSets.getByName("androidHostTest").kotlin
+// withJava() exposes the Android host-test Java/Kotlin source directory through the
+// Android source-set model. Exclude optional-provider tests there (not only on the
+// Kotlin MPP source set), so files under src/androidHostTest/java are actually filtered.
+val androidHostTestAndroidSources = android.sourceSets.getByName("hostTest").kotlin
 if (!(includeImmich || includeOwncloud || includeNextcloud || includeWebdav || includeSmb || includeNfs)) {
-    androidHostTestSources.exclude("com/dot/gallery/cloud/**")
+    androidHostTestAndroidSources.exclude("com/dot/gallery/cloud/**")
 }
 if (!includeMaps) {
-    androidHostTestSources.exclude("com/dot/gallery/location/MapPhotoClustererTest.kt")
+    androidHostTestAndroidSources.exclude("com/dot/gallery/location/MapPhotoClustererTest.kt")
 }
 
 // Room migration tests read schema JSONs from the test APK's assets via
