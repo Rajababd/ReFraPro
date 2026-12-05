@@ -42,13 +42,9 @@ jobs:
         run: chmod +x ./gradlew
       - name: Run profile, timeline, and tag regression tests
         run: ./gradlew --no-daemon :app:commonApp:testAndroidHostTest :app:feature:timeline:testAndroidHostTest :app:feature:vault:testAndroidHostTest
-      # Temporarily disabled while the requested feature batch is still in development.
-      # Restore this step together with verification/upload for the single final APK run.
       - name: Build optimized ARM64 NoML APK
-        if: false
         run: ./gradlew --no-daemon :app:androidApp:assembleArm64-v8aNoMLOptimized
       - name: Verify optimized APK output
-        if: false
         run: |
           set -euo pipefail
           APK_DIR="app/androidApp/build/outputs/apk-renamed/arm64-v8aNoML/optimized"
@@ -59,7 +55,6 @@ jobs:
           echo "Optimized APK: $APK_PATH"
           ls -lh "$APK_PATH"
       - name: Upload optimized APK only
-        if: false
         uses: actions/upload-artifact@v4
         with:
           name: ReFraPro-ARM64-NoML-Optimized
