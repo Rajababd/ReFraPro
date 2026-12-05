@@ -123,11 +123,14 @@ object VaultPasswordManager {
         val stored = withContext(Dispatchers.Default) {
             createCredentialValue(secret, type, salt)
         }
-        context.activeDataStore.edit { prefs -> prefs[key] = stored }
-        // A newly configured/replaced secret must not inherit failures or a cooldown
-        // from the previous credential. Otherwise the correct new password can be
-        // rejected until an old lockout expires.
-        resetAttempts(context, vaultUuid)
+        // Persist the new credential and clear the previous credential's lockout in
+        // one DataStore transaction. A second write could fail after the password was
+        // already committed, making setup report failure despite a saved credential.
+        context.activeDataStore.edit { prefs ->
+            prefs[key] = stored
+            prefs.remove(attemptsKeyFor(vaultUuid))
+            prefs.remove(lockoutKeyFor(vaultUuid))
+        }
     }
 
     /** Removes custom auth, reverting to device security. */

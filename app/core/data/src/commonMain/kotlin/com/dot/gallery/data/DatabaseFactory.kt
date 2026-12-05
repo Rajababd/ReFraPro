@@ -20,6 +20,8 @@ import com.dot.gallery.data.migration.MIGRATION_44_45
 import com.dot.gallery.data.migration.MIGRATION_45_46
 import com.dot.gallery.data.migration.MIGRATION_46_47
 import com.dot.gallery.data.migration.MIGRATION_53_54
+import com.dot.gallery.data.migration.MIGRATION_56_57
+import com.dot.gallery.data.migration.MIGRATION_57_58
 import kotlinx.coroutines.Dispatchers
 
 val DATABASE_MIGRATIONS: List<Migration> = listOf(
@@ -36,6 +38,8 @@ val DATABASE_MIGRATIONS: List<Migration> = listOf(
     MIGRATION_45_46,
     MIGRATION_46_47,
     MIGRATION_53_54,
+    MIGRATION_56_57,
+    MIGRATION_57_58,
 )
 
 /**

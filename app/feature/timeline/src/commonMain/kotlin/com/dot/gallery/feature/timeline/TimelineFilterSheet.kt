@@ -30,6 +30,7 @@ import com.dot.gallery.domain.model.Album
 import com.dot.gallery.domain.model.LastSort
 import com.dot.gallery.domain.model.MediaTypeFilter
 import com.dot.gallery.domain.model.TimelineFilter
+import com.dot.gallery.data.entity.MediaTagEntity
 import com.dot.gallery.domain.util.OrderType
 import com.dot.gallery.feature.timeline.generated.resources.Res
 import com.dot.gallery.feature.timeline.generated.resources.capture_time
@@ -66,6 +67,7 @@ fun TimelineFilterSheet(
     availableYears: List<Int>,
     availableAlbums: List<Album>,
     indexProgress: Int?,
+    availableTags: List<MediaTagEntity> = emptyList(),
     onApply: (TimelineFilter, LastSort) -> Unit,
     fixedMediaTypeFilter: MediaTypeFilter? = null,
 ) {
@@ -80,6 +82,7 @@ fun TimelineFilterSheet(
             availableYears = availableYears,
             availableAlbums = availableAlbums.map { it.id to it.label },
             indexProgress = indexProgress,
+            availableTags = availableTags,
             fixedMediaTypeFilter = fixedMediaTypeFilter,
             onFilterChange = { filter = it },
             onSortChange = { sort = it },
@@ -107,6 +110,7 @@ fun ColumnScope.TimelineFilterSheetContent(
     availableYears: List<Int>,
     availableAlbums: List<Pair<Long, String>>,
     indexProgress: Int?,
+    availableTags: List<MediaTagEntity> = emptyList(),
     onFilterChange: (TimelineFilter) -> Unit,
     fixedMediaTypeFilter: MediaTypeFilter? = null,
     onSortChange: (LastSort) -> Unit,
@@ -114,6 +118,20 @@ fun ColumnScope.TimelineFilterSheetContent(
     onApply: () -> Unit,
 ) {
     SheetHeader(title = stringResource(Res.string.timeline_controls), modifier = Modifier.padding(bottom = 0.dp))
+
+    SheetActions {
+        SheetButton(
+            text = stringResource(Res.string.filter_reset),
+            onClick = onReset,
+            style = SheetButtonStyle.Tonal,
+            modifier = Modifier.weight(1f),
+        )
+        SheetButton(
+            text = stringResource(Res.string.filter_apply),
+            onClick = onApply,
+            modifier = Modifier.weight(1f),
+        )
+    }
 
     SheetSectionLabel(stringResource(Res.string.order_by))
     TimelineSortOption(
@@ -210,6 +228,29 @@ fun ColumnScope.TimelineFilterSheetContent(
         }
     }
 
+    if (availableTags.isNotEmpty()) {
+        SheetSectionLabel("Tags")
+        Text(
+            text = "Matches media with any selected tag",
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier.padding(start = 8.dp, bottom = 6.dp)
+        )
+        ChipRow {
+            availableTags.forEach { tag ->
+                TimelineFilterChip(
+                    label = tag.name,
+                    selected = tag.id in filter.selectedTagIds,
+                    onClick = {
+                        val ids = filter.selectedTagIds.toMutableSet()
+                        if (tag.id in ids) ids.remove(tag.id) else ids.add(tag.id)
+                        onFilterChange(filter.copy(selectedTagIds = ids))
+                    }
+                )
+            }
+        }
+    }
+
     if (availableAlbums.isNotEmpty()) {
         SheetSectionLabel(stringResource(Res.string.filter_source))
         ChipRow {
@@ -227,19 +268,6 @@ fun ColumnScope.TimelineFilterSheetContent(
         }
     }
 
-    SheetActions {
-        SheetButton(
-            text = stringResource(Res.string.filter_reset),
-            onClick = onReset,
-            style = SheetButtonStyle.Tonal,
-            modifier = Modifier.weight(1f),
-        )
-        SheetButton(
-            text = stringResource(Res.string.filter_apply),
-            onClick = onApply,
-            modifier = Modifier.weight(1f),
-        )
-    }
 }
 
 @OptIn(ExperimentalLayoutApi::class)

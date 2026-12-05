@@ -49,6 +49,18 @@ fun <T> filterTimelineItems(
     typeMatch && favoriteMatch && yearMatch && albumMatch
 }
 
+/**
+ * Keeps media carrying at least one of the selected tags. The repository supplies the union
+ * of matching media IDs, so multiple selected tags have OR semantics.
+ */
+fun <T> filterMediaByAnySelectedTag(
+    items: List<T>,
+    selectedTagIds: Set<Long>,
+    mediaIdsMatchingAnyTag: Set<Long>,
+    mediaId: (T) -> Long,
+): List<T> = if (selectedTagIds.isEmpty()) items
+else items.filter { mediaId(it) in mediaIdsMatchingAnyTag }
+
 fun List<Album>.filterableOnTimeline(): List<Album> = filterNot { album ->
     album.isLocked || album.relativePath.startsWith("cloud/")
 }
@@ -80,6 +92,7 @@ fun rememberFilteredTimelineState(
     groupByYear: Boolean,
     groupSimilarMedia: Boolean,
     enabledGroupTypes: Set<MediaGroupType>,
+    taggedMediaIds: Set<Long> = emptySet(),
 ): State<MediaState<UriMedia>> = produceState(
     initialValue = if (timelineFilter.isActive) {
         MediaState(
@@ -95,6 +108,7 @@ fun rememberFilteredTimelineState(
     groupByYear,
     groupSimilarMedia,
     enabledGroupTypes,
+    taggedMediaIds,
 ) {
     val source = mediaState.value
     if (!timelineFilter.isActive) {
@@ -105,8 +119,14 @@ fun rememberFilteredTimelineState(
         selectedAlbumIds = timelineFilter.selectedAlbumIds,
         sourceIdsByAlbumId = albumSourceIdsById,
     )
-    val filtered = filterTimelineItems(
+    val tagFilteredMedia = filterMediaByAnySelectedTag(
         items = source.media,
+        selectedTagIds = timelineFilter.selectedTagIds,
+        mediaIdsMatchingAnyTag = taggedMediaIds,
+        mediaId = { it.id },
+    )
+    val filtered = filterTimelineItems(
+        items = tagFilteredMedia,
         filter = timelineFilter,
         selectedAlbumSourceIds = selectedAlbumSourceIds,
         isImage = { it.isImage },

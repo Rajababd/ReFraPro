@@ -14,6 +14,7 @@ import com.dot.gallery.core.metadata.SanitizationCapability
 import com.dot.gallery.core.metadata.SanitizationResult
 import com.dot.gallery.data.dao.CategoryWithMediaCount
 import com.dot.gallery.data.dao.ImageEmbeddingHeader
+import com.dot.gallery.data.entity.MediaTagEntity
 import com.dot.gallery.domain.model.Album
 import com.dot.gallery.domain.model.AlbumGroup
 import com.dot.gallery.domain.model.AlbumGroupMember
@@ -397,6 +398,17 @@ interface CoreMediaRepository {
     fun getAlbumIdsInCollection(collectionId: Long): Flow<List<Long>>
 
     fun getExcludedMediaIdsInCollection(collectionId: Long): Flow<List<Long>>
+
+    // ============ User Media Tags ============
+
+    fun getMediaTags(profileId: Long): Flow<List<MediaTagEntity>>
+    suspend fun createMediaTag(name: String, profileId: Long? = null): Long
+    suspend fun deleteMediaTag(tagId: Long)
+    suspend fun addTagsToMedia(mediaIds: List<Long>, tagIds: List<Long>, profileId: Long)
+    suspend fun removeTagFromMedia(mediaId: Long, tagId: Long, profileId: Long)
+    suspend fun removeTagsFromMedia(mediaIds: List<Long>, tagIds: List<Long>, profileId: Long)
+    fun getTagsForMedia(mediaId: Long, profileId: Long): Flow<List<MediaTagEntity>>
+    suspend fun getMediaIdsWithAnyTag(tagIds: List<Long>, profileId: Long): List<Long>
 
     // ============ Profiles ============
 
