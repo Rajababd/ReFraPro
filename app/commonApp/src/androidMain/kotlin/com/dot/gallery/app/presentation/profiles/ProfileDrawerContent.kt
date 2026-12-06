@@ -390,17 +390,13 @@ fun ProfileDrawerContent(onProfileSelected: () -> Unit) {
                             passwordError = passwordMismatchText
                         } else {
                             scope.launch {
-                                val passwordSaved = viewModel.setProfilePassword(target.id, profilePassword)
-                                val biometricSaved = passwordSaved && when {
-                                    useBiometric && !viewModel.isProfileBiometricEnabled(target.id) ->
-                                        viewModel.setProfileBiometricEnabled(target.id, true)
-                                    !useBiometric && viewModel.isProfileBiometricEnabled(target.id) ->
-                                        viewModel.setProfileBiometricEnabled(target.id, false)
-                                    else -> true
-                                }
+                                val passwordSaved = viewModel.setProfilePassword(
+                                    profileId = target.id,
+                                    password = profilePassword,
+                                    enableBiometric = useBiometric,
+                                )
                                 when {
                                     !passwordSaved -> passwordError = profilePasswordSaveErrorText
-                                    !biometricSaved -> passwordError = profileBiometricSaveErrorText
                                     else -> {
                                         passwordTarget = null
                                         profilePassword = ""
