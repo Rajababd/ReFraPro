@@ -131,6 +131,10 @@ fun TimelineContent(
     var customOrderUris by rememberPreference(customOrderKey)
     var manualReorderMode by remember(fixedMediaTypeFilter) { mutableStateOf(false) }
     var manualOrderMedia by remember(fixedMediaTypeFilter) { mutableStateOf<List<UriMedia>>(emptyList()) }
+    // Keep the grid in reorder mode until DataStore confirms the exact order written by Done.
+    // Otherwise the collection effect can re-apply the previous order before the async write
+    // reaches the preference flow, making the UI appear to discard the user's arrangement.
+    var pendingCustomOrderUris by remember(fixedMediaTypeFilter) { mutableStateOf<List<String>?>(null) }
     val customOrderActive = timelineSort.kind == FilterKind.CUSTOM
     val filterSheetState = rememberAppBottomSheetState()
 
@@ -180,7 +184,16 @@ fun TimelineContent(
                 uriOf = { it.uri.toString() },
             )
         } else if (!customOrderActive) {
+            pendingCustomOrderUris = null
             manualOrderMedia = emptyList()
+            manualReorderMode = false
+        }
+    }
+
+    LaunchedEffect(customOrderUris, pendingCustomOrderUris) {
+        val pending = pendingCustomOrderUris ?: return@LaunchedEffect
+        if (customOrderUris == pending) {
+            pendingCustomOrderUris = null
             manualReorderMode = false
         }
     }
@@ -245,8 +258,9 @@ fun TimelineContent(
                                                 )
                                                 manualReorderMode = true
                                             } else {
-                                                customOrderUris = manualOrderMedia.map { it.uri.toString() }
-                                                manualReorderMode = false
+                                                val orderedUris = manualOrderMedia.map { it.uri.toString() }
+                                                pendingCustomOrderUris = orderedUris
+                                                customOrderUris = orderedUris
                                             }
                                         }) {
                                             Text(if (manualReorderMode) "Done" else "Arrange")
@@ -349,9 +363,11 @@ fun TimelineContent(
             // wait for the collection effect: the grid switches gesture handlers in the
             // same composition pass as the sort selection.
             if (newSort.kind != FilterKind.CUSTOM) {
+                pendingCustomOrderUris = null
                 manualReorderMode = false
                 manualOrderMedia = emptyList()
             } else if (sortChanged) {
+                pendingCustomOrderUris = null
                 manualReorderMode = false
                 manualOrderMedia = applyManualMediaOrder(
                     source = filteredMediaState.value.media,
