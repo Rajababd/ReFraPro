@@ -18,4 +18,9 @@ object ProfileAccessSession {
     fun lock(profileId: Long) {
         _unlockedProfileIds.value = _unlockedProfileIds.value - profileId
     }
+
+    /** A profile switch ends every previous unlock session. */
+    fun lockAllExcept(profileId: Long) {
+        _unlockedProfileIds.value = _unlockedProfileIds.value.intersect(setOf(profileId))
+    }
 }
