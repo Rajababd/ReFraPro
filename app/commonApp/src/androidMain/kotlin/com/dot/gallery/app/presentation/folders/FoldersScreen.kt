@@ -223,6 +223,7 @@ fun FoldersScreen() {
                                 Text(album?.label ?: "Album ID: ${reference.albumId}")
                                 if (currentFolder?.includeDescendantMedia != true) {
                                     FolderLiveAlbumMedia(
+                                        folderId = parentFolderId!!,
                                         albumId = reference.albumId ?: return@forEach,
                                         folderViewModel = folderViewModel
                                     )
@@ -406,15 +407,24 @@ fun FoldersScreen() {
 
 @Composable
 private fun FolderLiveAlbumMedia(
+    folderId: Long,
     albumId: Long,
     folderViewModel: FolderViewModel
 ) {
-    val media by remember(albumId) {
-        folderViewModel.observeAlbumMedia(albumId)
+    val media by remember(folderId, albumId) {
+        folderViewModel.observeAlbumMedia(folderId, albumId)
     }.collectAsStateWithLifecycle(initialValue = emptyList())
     Text("Live contents: ${media.size} items", style = MaterialTheme.typography.bodySmall)
     media.take(5).forEach { item ->
-        Text(item.label, style = MaterialTheme.typography.bodySmall)
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceBetween
+        ) {
+            Text(item.label, style = MaterialTheme.typography.bodySmall)
+            TextButton(onClick = {
+                folderViewModel.excludeMediaFromFolder(folderId, item.id)
+            }) { Text("Hide") }
+        }
     }
     if (media.size > 5) {
         Text("${media.size - 5} more items", style = MaterialTheme.typography.bodySmall)

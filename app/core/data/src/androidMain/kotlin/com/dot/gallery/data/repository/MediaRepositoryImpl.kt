@@ -2104,6 +2104,12 @@ class MediaRepositoryImpl(
     override fun getFolderAlbumReferences(folderId: Long) =
         folderEntryDao.observeAlbumReferences(folderId)
 
+    override fun getFolderExcludedMedia(folderId: Long) =
+        folderEntryDao.observeExcludedMedia(folderId)
+
+    override suspend fun setFolderMediaExcluded(folderId: Long, mediaId: Long, excluded: Boolean) =
+        folderEntryDao.setMediaExcluded(folderId, mediaId, excluded)
+
     override suspend fun addAlbumToFolder(folderId: Long, profileId: Long, albumId: Long): Boolean {
         if (!folderEntryDao.belongsToProfile(folderId, profileId)) return false
         if (profileId != Profile.ALL_PHOTOS_ID &&

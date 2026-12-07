@@ -434,6 +434,10 @@ interface CoreMediaRepository {
 
     fun getFolderAlbumReferences(folderId: Long): Flow<List<FolderEntry>>
 
+    fun getFolderExcludedMedia(folderId: Long): Flow<List<FolderEntry>>
+
+    suspend fun setFolderMediaExcluded(folderId: Long, mediaId: Long, excluded: Boolean)
+
     suspend fun addAlbumToFolder(folderId: Long, profileId: Long, albumId: Long): Boolean
 
     suspend fun removeAlbumFromFolder(folderId: Long, entryId: Long)

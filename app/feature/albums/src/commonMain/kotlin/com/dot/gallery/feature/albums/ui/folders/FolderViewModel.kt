@@ -50,8 +50,19 @@ class FolderViewModel @Inject constructor(
         }
     }
 
-    fun observeAlbumMedia(albumId: Long): Flow<List<UriMedia>> =
-        repository.getMediaByAlbumId(albumId).map { it.data.orEmpty() }
+    fun observeAlbumMedia(folderId: Long, albumId: Long): Flow<List<UriMedia>> =
+        kotlinx.coroutines.flow.combine(
+            repository.getMediaByAlbumId(albumId).map { it.data.orEmpty() },
+            repository.getFolderExcludedMedia(folderId).map { rows -> rows.mapNotNull { it.mediaId }.toSet() }
+        ) { media, excludedIds ->
+            media.filterNot { it.id in excludedIds }
+        }
+
+    fun excludeMediaFromFolder(folderId: Long, mediaId: Long) {
+        viewModelScope.launch(IODispatcher) {
+            repository.setFolderMediaExcluded(folderId, mediaId, true)
+        }
+    }
 
     fun createFolder(
         name: String,
