@@ -155,8 +155,11 @@ class FolderViewModel @Inject constructor(
         }
     }
 
-    suspend fun getExistingPlacements(folderId: Long, mediaId: Long): List<FolderEntry> =
-        repository.getFolderMediaPlacements(folderId, mediaId)
+    suspend fun getExistingPlacements(
+        folderId: Long,
+        profileId: Long,
+        mediaId: Long
+    ): List<FolderEntry> = repository.getFolderMediaPlacementsForMedia(folderId, profileId, mediaId)
 
     suspend fun getExistingLocations(
         folderId: Long,

@@ -424,7 +424,7 @@ interface CoreMediaRepository {
 
     suspend fun deleteFolderTree(folderId: Long, profileId: Long): Boolean
 
-    suspend fun getFolderMediaPlacements(folderId: Long, mediaId: Long): List<FolderEntry>
+    suspend fun getFolderMediaPlacementsForMedia(folderId: Long, profileId: Long, mediaId: Long): List<FolderEntry>
 
     suspend fun getFolderMediaOccurrences(folderId: Long, profileId: Long, mediaId: Long): List<FolderEntry>
 

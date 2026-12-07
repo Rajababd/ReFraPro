@@ -2084,8 +2084,11 @@ class MediaRepositoryImpl(
     override suspend fun deleteFolderTree(folderId: Long, profileId: Long): Boolean =
         folderEntryDao.deleteFolderTree(folderId, profileId)
 
-    override suspend fun getFolderMediaPlacements(folderId: Long, mediaId: Long): List<FolderEntry> =
-        folderEntryDao.findMediaPlacements(folderId, mediaId)
+    override suspend fun getFolderMediaPlacementsForMedia(
+        folderId: Long,
+        profileId: Long,
+        mediaId: Long
+    ): List<FolderEntry> = folderEntryDao.findMediaPlacements(folderId, profileId, mediaId)
 
     override suspend fun getFolderMediaOccurrences(folderId: Long, profileId: Long, mediaId: Long): List<FolderEntry> =
         folderEntryDao.findFolderMediaOccurrences(folderId, profileId, mediaId)

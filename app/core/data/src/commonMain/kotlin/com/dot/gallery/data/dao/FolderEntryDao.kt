@@ -220,9 +220,17 @@ interface FolderEntryDao {
     @Query("""
         SELECT * FROM folder_entries
         WHERE folderId = :folderId AND mediaId = :mediaId AND entryType = 'MEDIA'
+          AND EXISTS (
+              SELECT 1 FROM folder_entries owner
+              WHERE owner.id = :folderId AND owner.entryType = 'FOLDER' AND owner.profileId = :profileId
+          )
         ORDER BY addedAt ASC, id ASC
     """)
-    suspend fun findMediaPlacements(folderId: Long, mediaId: Long): List<FolderEntry>
+    suspend fun findMediaPlacements(
+        folderId: Long,
+        profileId: Long,
+        mediaId: Long
+    ): List<FolderEntry>
 
     /**
      * Finds every existing occurrence in the current folder tree, including
