@@ -294,20 +294,22 @@ fun FoldersScreen() {
                         }
                     }
                     }
-                    Text("Media from linked albums", style = MaterialTheme.typography.titleSmall)
-                    if (albumReferences.isEmpty()) {
-                        Text("Link albums from the Groups tab to include their current media here.")
-                    } else {
-                        albumReferences.forEach { reference ->
-                            val albumId = reference.albumId ?: return@forEach
-                            FolderLiveAlbumMedia(
-                                folderId = parentFolderId!!,
-                                profileId = profileId,
-                                albumId = albumId,
-                                folderViewModel = folderViewModel,
-                                metadataState = emptyMetadataState,
-                                eventHandler = eventHandler
-                            )
+                    if (currentFolder?.includeDescendantMedia != true) {
+                        Text("Media from linked albums", style = MaterialTheme.typography.titleSmall)
+                        if (albumReferences.isEmpty()) {
+                            Text("Link albums from the Groups tab to include their current media here.")
+                        } else {
+                            albumReferences.forEach { reference ->
+                                val albumId = reference.albumId ?: return@forEach
+                                FolderLiveAlbumMedia(
+                                    folderId = parentFolderId!!,
+                                    profileId = profileId,
+                                    albumId = albumId,
+                                    folderViewModel = folderViewModel,
+                                    metadataState = emptyMetadataState,
+                                    eventHandler = eventHandler
+                                )
+                            }
                         }
                     }
                     Text("Excluded from linked albums", style = MaterialTheme.typography.titleSmall)
