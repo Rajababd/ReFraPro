@@ -2038,6 +2038,17 @@ class MediaRepositoryImpl(
     override fun getDirectFolderMedia(folderId: Long) =
         folderEntryDao.observeDirectFolderMedia(folderId)
 
+    override fun getRecursiveFolderMedia(folderId: Long, profileId: Long) =
+        folderEntryDao.observeRecursiveFolderMedia(folderId, profileId)
+
+    override fun getFolder(folderId: Long, profileId: Long) =
+        folderEntryDao.observeFolder(folderId, profileId)
+
+    override suspend fun setFolderRecursiveMedia(folderId: Long, profileId: Long, include: Boolean): Boolean =
+        folderEntryDao.setIncludeDescendantMedia(
+            folderId, profileId, include, kotlin.time.Clock.System.now().toEpochMilliseconds()
+        ) > 0
+
     override suspend fun createFolder(name: String, profileId: Long, parentFolderId: Long?): Long {
         require(name.isNotBlank()) { "Folder name cannot be blank" }
         if (parentFolderId != null) {

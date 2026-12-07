@@ -408,6 +408,12 @@ interface CoreMediaRepository {
 
     fun getDirectFolderMedia(folderId: Long): Flow<List<UriMedia>>
 
+    fun getRecursiveFolderMedia(folderId: Long, profileId: Long): Flow<List<UriMedia>>
+
+    fun getFolder(folderId: Long, profileId: Long): Flow<FolderEntry?>
+
+    suspend fun setFolderRecursiveMedia(folderId: Long, profileId: Long, include: Boolean): Boolean
+
     suspend fun createFolder(name: String, profileId: Long, parentFolderId: Long? = null): Long
 
     suspend fun renameFolder(folderId: Long, profileId: Long, name: String): Boolean

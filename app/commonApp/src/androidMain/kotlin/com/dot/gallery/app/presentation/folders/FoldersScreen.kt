@@ -25,6 +25,7 @@ import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Tab
 import androidx.compose.material3.TabRow
+import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
@@ -84,6 +85,14 @@ fun FoldersScreen() {
 
     val folders by remember(profileId, parentFolderId) {
         folderViewModel.observeFolders(profileId, parentFolderId)
+    }.collectAsStateWithLifecycle(initialValue = emptyList())
+    val currentFolder by remember(parentFolderId, profileId) {
+        parentFolderId?.let { folderViewModel.observeFolder(it, profileId) }
+            ?: kotlinx.coroutines.flow.flowOf(null)
+    }.collectAsStateWithLifecycle(initialValue = null)
+    val recursiveMedia by remember(parentFolderId, profileId) {
+        if (parentFolderId != null) folderViewModel.observeRecursiveMedia(parentFolderId!!, profileId)
+        else kotlinx.coroutines.flow.flowOf(emptyList())
     }.collectAsStateWithLifecycle(initialValue = emptyList())
     val directMedia by remember(parentFolderId) {
         parentFolderId?.let(folderViewModel::observeDirectMedia)
@@ -153,7 +162,37 @@ fun FoldersScreen() {
                     Tab(selected = selectedTab == 1, onClick = { selectedTab = 1 }, text = { Text("Groups") })
                 }
                 if (selectedTab == 0) {
-                    Text("Direct media placements", style = MaterialTheme.typography.titleSmall)
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween
+                    ) {
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text("Include subfolder contents", style = MaterialTheme.typography.titleSmall)
+                            Text(
+                                "When enabled, media from every nested folder is included.",
+                                style = MaterialTheme.typography.bodySmall
+                            )
+                        }
+                        Switch(
+                            checked = currentFolder?.includeDescendantMedia ?: true,
+                            onCheckedChange = { include ->
+                                parentFolderId?.let {
+                                    folderViewModel.setIncludeDescendantMedia(it, profileId, include)
+                                }
+                            }
+                        )
+                    }
+                    if (currentFolder?.includeDescendantMedia == true) {
+                        Text("Recursive media contents", style = MaterialTheme.typography.titleSmall)
+                        if (recursiveMedia.isEmpty()) {
+                            Text("No media in this folder tree.")
+                        } else {
+                            recursiveMedia.forEachIndexed { index, media ->
+                                Text("${media.label}  •  Occurrence ${index + 1}")
+                            }
+                        }
+                    } else {
+                        Text("Direct media placements", style = MaterialTheme.typography.titleSmall)
                     if (placements.isEmpty()) {
                         Text("No directly added photos or videos.")
                     } else {
@@ -171,6 +210,7 @@ fun FoldersScreen() {
                                 }
                             }
                         }
+                    }
                     }
                     Text("Live album references", style = MaterialTheme.typography.titleSmall)
                     if (albumReferences.isEmpty()) {

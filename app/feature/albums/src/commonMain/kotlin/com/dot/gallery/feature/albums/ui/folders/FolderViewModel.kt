@@ -31,6 +31,18 @@ class FolderViewModel @Inject constructor(
     fun observeDirectMedia(folderId: Long): Flow<List<UriMedia>> =
         repository.getDirectFolderMedia(folderId)
 
+    fun observeRecursiveMedia(folderId: Long, profileId: Long): Flow<List<UriMedia>> =
+        repository.getRecursiveFolderMedia(folderId, profileId)
+
+    fun observeFolder(folderId: Long, profileId: Long): Flow<FolderEntry?> =
+        repository.getFolder(folderId, profileId)
+
+    fun setIncludeDescendantMedia(folderId: Long, profileId: Long, include: Boolean) {
+        viewModelScope.launch(IODispatcher) {
+            repository.setFolderRecursiveMedia(folderId, profileId, include)
+        }
+    }
+
     fun observeAlbumMedia(albumId: Long): Flow<List<UriMedia>> =
         repository.getMediaByAlbumId(albumId).map { it.data.orEmpty() }
 

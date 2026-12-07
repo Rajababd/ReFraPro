@@ -44,6 +44,24 @@ interface FolderEntryDao {
     """)
     suspend fun removeAlbumReference(folderId: Long, entryId: Long)
 
+    @Query("""
+        SELECT * FROM folder_entries
+        WHERE id = :folderId AND entryType = 'FOLDER' AND profileId = :profileId
+    """)
+    fun observeFolder(folderId: Long, profileId: Long): Flow<FolderEntry?>
+
+    @Query("""
+        UPDATE folder_entries
+        SET includeDescendantMedia = :include, updatedAt = :updatedAt
+        WHERE id = :folderId AND entryType = 'FOLDER' AND profileId = :profileId
+    """)
+    suspend fun setIncludeDescendantMedia(
+        folderId: Long,
+        profileId: Long,
+        include: Boolean,
+        updatedAt: Long
+    ): Int
+
     @Query("SELECT * FROM folder_entries WHERE id = :folderId AND entryType = 'FOLDER'")
     fun observeFolder(folderId: Long): Flow<FolderEntry?>
 
@@ -87,6 +105,40 @@ interface FolderEntryDao {
         ORDER BY placement.sortOrder ASC, placement.addedAt DESC, placement.id DESC
     """)
     fun observeDirectFolderMedia(folderId: Long): Flow<List<UriMedia>>
+
+    /**
+     * Recursive Collections View. UNION ALL intentionally preserves separate
+     * occurrences from direct placements and from album references on each path.
+     */
+    @Query("""
+        WITH RECURSIVE folder_tree(id) AS (
+            SELECT id FROM folder_entries
+            WHERE id = :folderId
+              AND entryType = 'FOLDER'
+              AND profileId = :profileId
+            UNION ALL
+            SELECT child.id FROM folder_entries child
+            INNER JOIN folder_tree parent ON child.parentFolderId = parent.id
+            WHERE child.entryType = 'FOLDER'
+              AND child.profileId = :profileId
+        )
+        SELECT media.* FROM media
+        INNER JOIN folder_entries placement
+            ON placement.mediaId = media.id AND placement.entryType = 'MEDIA'
+        WHERE placement.folderId IN (SELECT id FROM folder_tree)
+        UNION ALL
+        SELECT media.* FROM media
+        INNER JOIN folder_entries album_ref
+            ON album_ref.albumId = media.albumID AND album_ref.entryType = 'ALBUM'
+        WHERE album_ref.folderId IN (SELECT id FROM folder_tree)
+          AND NOT EXISTS (
+              SELECT 1 FROM folder_entries excluded
+              WHERE excluded.folderId = album_ref.folderId
+                AND excluded.mediaId = media.id
+                AND excluded.entryType = 'EXCLUDED_MEDIA'
+          )
+    """)
+    fun observeRecursiveFolderMedia(folderId: Long, profileId: Long): Flow<List<UriMedia>>
 
     @Query("""
         SELECT * FROM folder_entries
