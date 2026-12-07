@@ -234,9 +234,6 @@ fun AlbumsScreen(
         },
         onMultiSelectModeChange = onMultiSelectModeChange,
         onAddAlbumsToCollection = null,
-            pendingAlbumIds = ids
-            showAddToCollectionSheet = true
-        },
     )
     ProfileTargetSheet(
         visible = showProfileTargetSheet,
