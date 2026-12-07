@@ -1,13 +1,6 @@
 name: ReFraPro Optimized ARM64 APK
 
 on:
-  push:
-    branches:
-      - refrapro/profiles-phase1-2
-      - refrapro/sort-transition-profile-security-fix
-  pull_request:
-    branches:
-      - refrapro/profiles-phase1-2
   workflow_dispatch:
 
 permissions:
