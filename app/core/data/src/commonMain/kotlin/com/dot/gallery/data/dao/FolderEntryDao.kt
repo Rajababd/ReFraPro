@@ -23,6 +23,26 @@ interface FolderEntryDao {
     @Update
     suspend fun update(entry: FolderEntry)
 
+    @Query("""
+        UPDATE folder_entries
+        SET name = :name, updatedAt = :updatedAt
+        WHERE id = :folderId AND entryType = 'FOLDER' AND profileId = :profileId
+    """)
+    suspend fun renameFolder(folderId: Long, profileId: Long, name: String, updatedAt: Long): Int
+
+    @Query("""
+        UPDATE folder_entries
+        SET parentFolderId = :parentFolderId, updatedAt = :updatedAt
+        WHERE id = :folderId AND entryType = 'FOLDER' AND profileId = :profileId
+    """)
+    suspend fun updateFolderParent(folderId: Long, profileId: Long, parentFolderId: Long?, updatedAt: Long): Int
+
+    @Query("""
+        DELETE FROM folder_entries
+        WHERE id = :entryId AND folderId = :folderId AND entryType = 'ALBUM'
+    """)
+    suspend fun removeAlbumReference(folderId: Long, entryId: Long)
+
     @Query("SELECT * FROM folder_entries WHERE id = :folderId AND entryType = 'FOLDER'")
     fun observeFolder(folderId: Long): Flow<FolderEntry?>
 

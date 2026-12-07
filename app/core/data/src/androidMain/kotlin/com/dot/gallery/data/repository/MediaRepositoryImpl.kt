@@ -151,6 +151,7 @@ import com.dot.gallery.domain.model.EncryptedMedia2
 import com.dot.gallery.cloud.core.ProviderType
 import com.dot.gallery.domain.model.CollectionAlbum
 import com.dot.gallery.domain.model.Profile
+import com.dot.gallery.domain.model.FolderEntry
 import com.dot.gallery.domain.model.ProfileAlbum
 import com.dot.gallery.domain.model.ProfileExcludedMedia
 import com.dot.gallery.domain.model.ProfileMedia
@@ -2023,6 +2024,67 @@ class MediaRepositoryImpl(
 
     override fun getExcludedMediaIdsInCollection(collectionId: Long): Flow<List<Long>> =
         collectionDao.getExcludedMediaIds(collectionId)
+
+    // ============ Folders ============
+
+    private val folderEntryDao get() = database.getFolderEntryDao()
+
+    override fun getFolders(profileId: Long, parentFolderId: Long?) =
+        folderEntryDao.observeFolders(profileId, parentFolderId)
+
+    override suspend fun createFolder(name: String, profileId: Long, parentFolderId: Long?): Long {
+        require(name.isNotBlank()) { "Folder name cannot be blank" }
+        if (parentFolderId != null) {
+            require(folderEntryDao.belongsToProfile(parentFolderId, profileId)) {
+                "Parent folder does not belong to the active profile"
+            }
+        }
+        return folderEntryDao.insert(FolderEntry.folder(name.trim(), profileId, parentFolderId))
+    }
+
+    override suspend fun renameFolder(folderId: Long, profileId: Long, name: String): Boolean {
+        if (name.isBlank()) return false
+        return folderEntryDao.renameFolder(folderId, profileId, name.trim(), kotlin.time.Clock.System.now().toEpochMilliseconds()) > 0
+    }
+
+    override suspend fun moveFolder(folderId: Long, profileId: Long, parentFolderId: Long?): Boolean {
+        if (!folderEntryDao.belongsToProfile(folderId, profileId)) return false
+        if (parentFolderId != null) {
+            if (!folderEntryDao.belongsToProfile(parentFolderId, profileId)) return false
+            if (folderId == parentFolderId || folderEntryDao.wouldCreateCycle(folderId, parentFolderId)) return false
+        }
+        return folderEntryDao.updateFolderParent(
+            folderId,
+            profileId,
+            parentFolderId,
+            kotlin.time.Clock.System.now().toEpochMilliseconds()
+        ) > 0
+    }
+
+    override suspend fun deleteFolderTree(folderId: Long, profileId: Long): Boolean =
+        folderEntryDao.deleteFolderTree(folderId, profileId)
+
+    override suspend fun getFolderMediaPlacements(folderId: Long, mediaId: Long): List<FolderEntry> =
+        folderEntryDao.findMediaPlacements(folderId, mediaId)
+
+    override suspend fun addMediaPlacementToFolder(folderId: Long, profileId: Long, mediaId: Long): Long? {
+        if (!folderEntryDao.belongsToProfile(folderId, profileId)) return null
+        return folderEntryDao.insert(FolderEntry.mediaPlacement(folderId, mediaId))
+    }
+
+    override suspend fun removeMediaPlacementFromFolder(folderId: Long, placementId: Long) =
+        folderEntryDao.removeMediaPlacement(folderId, placementId)
+
+    override fun getFolderAlbumReferences(folderId: Long) =
+        folderEntryDao.observeAlbumReferences(folderId)
+
+    override suspend fun addAlbumToFolder(folderId: Long, profileId: Long, albumId: Long): Boolean {
+        if (!folderEntryDao.belongsToProfile(folderId, profileId)) return false
+        return folderEntryDao.addAlbumReference(folderId, albumId)
+    }
+
+    override suspend fun removeAlbumFromFolder(folderId: Long, entryId: Long) =
+        folderEntryDao.removeAlbumReference(folderId, entryId)
 
     // ============ User Media Tags ============
 

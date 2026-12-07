@@ -25,6 +25,7 @@ import com.dot.gallery.domain.model.Category
 import com.dot.gallery.domain.model.Collection
 import com.dot.gallery.domain.model.CollectionWithCount
 import com.dot.gallery.domain.model.Profile
+import com.dot.gallery.domain.model.FolderEntry
 import com.dot.gallery.domain.model.IgnoredAlbum
 import com.dot.gallery.domain.model.ImageEmbedding
 import com.dot.gallery.domain.model.Media
@@ -398,6 +399,30 @@ interface CoreMediaRepository {
     fun getAlbumIdsInCollection(collectionId: Long): Flow<List<Long>>
 
     fun getExcludedMediaIdsInCollection(collectionId: Long): Flow<List<Long>>
+
+    // ============ Folders ============
+
+    fun getFolders(profileId: Long, parentFolderId: Long? = null): Flow<List<FolderEntry>>
+
+    suspend fun createFolder(name: String, profileId: Long, parentFolderId: Long? = null): Long
+
+    suspend fun renameFolder(folderId: Long, profileId: Long, name: String): Boolean
+
+    suspend fun moveFolder(folderId: Long, profileId: Long, parentFolderId: Long?): Boolean
+
+    suspend fun deleteFolderTree(folderId: Long, profileId: Long): Boolean
+
+    suspend fun getFolderMediaPlacements(folderId: Long, mediaId: Long): List<FolderEntry>
+
+    suspend fun addMediaPlacementToFolder(folderId: Long, profileId: Long, mediaId: Long): Long?
+
+    suspend fun removeMediaPlacementFromFolder(folderId: Long, placementId: Long)
+
+    fun getFolderAlbumReferences(folderId: Long): Flow<List<FolderEntry>>
+
+    suspend fun addAlbumToFolder(folderId: Long, profileId: Long, albumId: Long): Boolean
+
+    suspend fun removeAlbumFromFolder(folderId: Long, entryId: Long)
 
     // ============ User Media Tags ============
 
