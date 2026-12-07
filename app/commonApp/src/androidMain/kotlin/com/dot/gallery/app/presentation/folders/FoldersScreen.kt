@@ -220,10 +220,12 @@ fun FoldersScreen() {
                             val album = visibleAlbums.firstOrNull { it.id == reference.albumId }
                             Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
                                 Text(album?.label ?: "Album ID: ${reference.albumId}")
-                                FolderLiveAlbumMedia(
-                                    albumId = reference.albumId ?: return@forEach,
-                                    folderViewModel = folderViewModel
-                                )
+                                if (currentFolder?.includeDescendantMedia != true) {
+                                    FolderLiveAlbumMedia(
+                                        albumId = reference.albumId ?: return@forEach,
+                                        folderViewModel = folderViewModel
+                                    )
+                                }
                                 TextButton(onClick = {
                                     folderViewModel.removeAlbum(parentFolderId!!, reference.id)
                                 }) { Text("Remove album") }
@@ -247,8 +249,15 @@ fun FoldersScreen() {
                     Text("Linked device albums", style = MaterialTheme.typography.titleSmall)
                     if (albumReferences.isEmpty()) Text("No linked albums.")
                     albumReferences.forEach { reference ->
-                        val album = deviceAlbums.firstOrNull { it.id == reference.albumId }
-                        Text(album?.label ?: "Album ID: ${reference.albumId}")
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween
+                        ) {
+                            Text(visibleAlbums.firstOrNull { it.id == reference.albumId }?.label ?: "Album ID: ${reference.albumId}")
+                            TextButton(onClick = {
+                                folderViewModel.removeAlbum(parentFolderId!!, reference.id)
+                            }) { Text("Remove") }
+                        }
                     }
                 }
             }
