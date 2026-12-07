@@ -107,6 +107,11 @@ fun FoldersScreen() {
         parentFolderId?.let { folderViewModel.observeAlbumReferences(it, profileId) }
             ?: kotlinx.coroutines.flow.flowOf(emptyList())
     }.collectAsStateWithLifecycle(initialValue = emptyList())
+
+    val excludedMedia by remember(parentFolderId, profileId) {
+        parentFolderId?.let { folderViewModel.observeExcludedMedia(it, profileId) }
+            ?: kotlinx.coroutines.flow.flowOf(emptyList())
+    }.collectAsStateWithLifecycle(initialValue = emptyList())
     val childFolders by remember(profileId, parentFolderId) {
         parentFolderId?.let { folderViewModel.observeFolders(profileId, it) }
             ?: kotlinx.coroutines.flow.flowOf(emptyList())
@@ -232,6 +237,22 @@ fun FoldersScreen() {
                                 TextButton(onClick = {
                                     folderViewModel.removeAlbum(parentFolderId!!, profileId, reference.id)
                                 }) { Text("Remove album") }
+                            }
+                        }
+                    }
+                    Text("Excluded from linked albums", style = MaterialTheme.typography.titleSmall)
+                    if (excludedMedia.isEmpty()) {
+                        Text("No excluded media.")
+                    } else {
+                        excludedMedia.forEach { item ->
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.SpaceBetween
+                            ) {
+                                Text(item.label, style = MaterialTheme.typography.bodySmall)
+                                TextButton(onClick = {
+                                    folderViewModel.includeMediaInFolder(parentFolderId!!, profileId, item.id)
+                                }) { Text("Restore") }
                             }
                         }
                     }

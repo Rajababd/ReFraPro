@@ -64,6 +64,15 @@ class FolderViewModel @Inject constructor(
         }
     }
 
+    fun observeExcludedMedia(folderId: Long, profileId: Long): Flow<List<UriMedia>> =
+        repository.getFolderExcludedMediaItems(folderId, profileId)
+
+    fun includeMediaInFolder(folderId: Long, profileId: Long, mediaId: Long) {
+        viewModelScope.launch(IODispatcher) {
+            repository.setFolderMediaExcluded(folderId, profileId, mediaId, false)
+        }
+    }
+
     fun createFolder(
         name: String,
         profileId: Long,

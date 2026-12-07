@@ -2107,6 +2107,9 @@ class MediaRepositoryImpl(
     override fun getFolderExcludedMedia(folderId: Long, profileId: Long) =
         folderEntryDao.observeExcludedMedia(folderId, profileId)
 
+    override fun getFolderExcludedMediaItems(folderId: Long, profileId: Long) =
+        folderEntryDao.observeExcludedFolderMedia(folderId, profileId)
+
     override suspend fun setFolderMediaExcluded(folderId: Long, profileId: Long, mediaId: Long, excluded: Boolean) =
         folderEntryDao.setMediaExcluded(folderId, profileId, mediaId, excluded)
 

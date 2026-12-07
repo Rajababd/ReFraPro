@@ -252,6 +252,19 @@ interface FolderEntryDao {
     fun observeExcludedMedia(folderId: Long, profileId: Long): Flow<List<FolderEntry>>
 
     @Query("""
+        SELECT media.* FROM media
+        INNER JOIN folder_entries excluded
+            ON excluded.mediaId = media.id AND excluded.entryType = 'EXCLUDED_MEDIA'
+        WHERE excluded.folderId = :folderId
+          AND EXISTS (
+              SELECT 1 FROM folder_entries owner
+              WHERE owner.id = :folderId AND owner.entryType = 'FOLDER' AND owner.profileId = :profileId
+          )
+        ORDER BY excluded.addedAt DESC, excluded.id DESC
+    """)
+    fun observeExcludedFolderMedia(folderId: Long, profileId: Long): Flow<List<UriMedia>>
+
+    @Query("""
         SELECT EXISTS(
             SELECT 1 FROM folder_entries
             WHERE folderId = :folderId AND mediaId = :mediaId AND entryType = 'EXCLUDED_MEDIA'
