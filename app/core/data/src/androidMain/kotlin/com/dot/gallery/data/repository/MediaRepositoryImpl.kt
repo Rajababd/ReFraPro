@@ -2035,6 +2035,9 @@ class MediaRepositoryImpl(
     override fun getFolderMediaPlacements(folderId: Long) =
         folderEntryDao.observeMediaPlacements(folderId)
 
+    override fun getDirectFolderMedia(folderId: Long) =
+        folderEntryDao.observeDirectFolderMedia(folderId)
+
     override suspend fun createFolder(name: String, profileId: Long, parentFolderId: Long?): Long {
         require(name.isNotBlank()) { "Folder name cannot be blank" }
         if (parentFolderId != null) {

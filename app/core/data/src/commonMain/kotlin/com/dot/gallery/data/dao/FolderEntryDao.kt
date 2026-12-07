@@ -10,6 +10,7 @@ import androidx.room3.Query
 import androidx.room3.Transaction
 import androidx.room3.Update
 import com.dot.gallery.domain.model.FolderEntry
+import com.dot.gallery.domain.model.UriMedia
 import kotlinx.coroutines.flow.Flow
 
 @Dao
@@ -73,6 +74,19 @@ interface FolderEntryDao {
         ORDER BY sortOrder ASC, addedAt DESC, id DESC
     """)
     fun observeMediaPlacements(folderId: Long): Flow<List<FolderEntry>>
+
+    /**
+     * Joins each placement to the current MediaStore mirror. The join deliberately
+     * preserves duplicate placements: one media row may be returned once per occurrence.
+     */
+    @Query("""
+        SELECT media.* FROM media
+        INNER JOIN folder_entries placement ON placement.mediaId = media.id
+        WHERE placement.folderId = :folderId
+          AND placement.entryType = 'MEDIA'
+        ORDER BY placement.sortOrder ASC, placement.addedAt DESC, placement.id DESC
+    """)
+    fun observeDirectFolderMedia(folderId: Long): Flow<List<UriMedia>>
 
     @Query("""
         SELECT * FROM folder_entries

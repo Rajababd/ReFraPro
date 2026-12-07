@@ -7,8 +7,10 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.dot.gallery.data.repository.CoreMediaRepository
 import com.dot.gallery.domain.model.FolderEntry
+import com.dot.gallery.domain.model.UriMedia
 import com.dot.gallery.domain.util.IODispatcher
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 import me.tatarka.inject.annotations.Inject
 
@@ -25,6 +27,12 @@ class FolderViewModel @Inject constructor(
 
     fun observeMediaPlacements(folderId: Long): Flow<List<FolderEntry>> =
         repository.getFolderMediaPlacements(folderId)
+
+    fun observeDirectMedia(folderId: Long): Flow<List<UriMedia>> =
+        repository.getDirectFolderMedia(folderId)
+
+    fun observeAlbumMedia(albumId: Long): Flow<List<UriMedia>> =
+        repository.getMediaByAlbumId(albumId).map { it.data.orEmpty() }
 
     fun createFolder(
         name: String,

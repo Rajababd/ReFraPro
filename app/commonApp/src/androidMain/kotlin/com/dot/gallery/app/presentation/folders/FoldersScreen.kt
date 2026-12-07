@@ -13,7 +13,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
@@ -36,7 +35,6 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.dot.gallery.app.presentation.profiles.ProfileViewModel
 import com.dot.gallery.domain.model.FolderEntry
-import com.dot.gallery.domain.model.FolderEntryType
 import com.dot.gallery.feature.albums.ui.folders.FolderViewModel
 import com.dot.gallery.injection.injectViewModel
 
@@ -57,6 +55,10 @@ fun FoldersScreen() {
 
     val folders by remember(profileId, parentFolderId) {
         folderViewModel.observeFolders(profileId, parentFolderId)
+    }.collectAsStateWithLifecycle(initialValue = emptyList())
+    val directMedia by remember(parentFolderId) {
+        parentFolderId?.let(folderViewModel::observeDirectMedia)
+            ?: kotlinx.coroutines.flow.flowOf(emptyList())
     }.collectAsStateWithLifecycle(initialValue = emptyList())
     val placements by remember(parentFolderId) {
         parentFolderId?.let(folderViewModel::observeMediaPlacements)
@@ -125,8 +127,8 @@ fun FoldersScreen() {
                     if (placements.isEmpty()) {
                         Text("No directly added photos or videos.")
                     } else {
-                        placements.forEachIndexed { index, placement ->
-                            Text("Media ID: ${placement.mediaId}  •  Placement ${index + 1}")
+                        directMedia.forEachIndexed { index, media ->
+                            Text("${media.label}  •  Occurrence ${index + 1}")
                         }
                     }
                     Text("Live album references", style = MaterialTheme.typography.titleSmall)
@@ -135,7 +137,13 @@ fun FoldersScreen() {
                     } else {
                         albumReferences.forEach { reference ->
                             val album = deviceAlbums.firstOrNull { it.id == reference.albumId }
-                            Text(album?.label ?: "Album ID: ${reference.albumId}")
+                            Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                                Text(album?.label ?: "Album ID: ${reference.albumId}")
+                                FolderLiveAlbumMedia(
+                                    albumId = reference.albumId ?: return@forEach,
+                                    folderViewModel = folderViewModel
+                                )
+                            }
                         }
                     }
                 } else {
@@ -163,20 +171,18 @@ fun FoldersScreen() {
 
             if (parentFolderId == null) {
                 Text("Your folders", style = MaterialTheme.typography.titleMedium)
-            } else {
-                Text("Subfolders", style = MaterialTheme.typography.titleMedium)
-            }
-            LazyColumn(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                items(folders, key = { it.id }) { folder ->
-                    FolderRow(
-                        folder = folder,
-                        onOpen = {
-                            parentFolderId = folder.id
-                            parentFolderName = folder.name
-                            selectedTab = 0
-                        },
-                        onDelete = { showDeleteDialog = folder }
-                    )
+                LazyColumn(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    items(folders, key = { it.id }) { folder ->
+                        FolderRow(
+                            folder = folder,
+                            onOpen = {
+                                parentFolderId = folder.id
+                                parentFolderName = folder.name
+                                selectedTab = 0
+                            },
+                            onDelete = { showDeleteDialog = folder }
+                        )
+                    }
                 }
             }
         }
@@ -266,6 +272,24 @@ fun FoldersScreen() {
                 TextButton(onClick = { showAlbumDialog = false }) { Text("Close") }
             }
         )
+    }
+}
+
+
+@Composable
+private fun FolderLiveAlbumMedia(
+    albumId: Long,
+    folderViewModel: FolderViewModel
+) {
+    val media by remember(albumId) {
+        folderViewModel.observeAlbumMedia(albumId)
+    }.collectAsStateWithLifecycle(initialValue = emptyList())
+    if (media.isEmpty()) {
+        Text("No media currently in this album.", style = MaterialTheme.typography.bodySmall)
+    } else {
+        media.forEach { item ->
+            Text(item.label, style = MaterialTheme.typography.bodySmall)
+        }
     }
 }
 
