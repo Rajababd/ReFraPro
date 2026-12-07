@@ -113,6 +113,8 @@ class FolderEntryDaoTest {
         db.getProfileDao().insertProfile(Profile(id = 22L, name = "Other"))
         db.getMediaDao().addMediaList(listOf(testMedia(firstMediaId, 10L)))
         val dao = db.getFolderEntryDao()
+        assertTrue(dao.isMediaAvailableToProfile(profileId, firstMediaId))
+        assertFalse(dao.isMediaAvailableToProfile(22L, firstMediaId))
         val otherFolderId = dao.insert(FolderEntry.folder("Other profile", 22L))
         dao.insert(FolderEntry.mediaPlacement(otherFolderId, firstMediaId))
 
