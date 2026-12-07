@@ -158,6 +158,18 @@ interface FolderEntryDao {
     suspend fun deleteContentsForFolders(folderIds: List<Long>)
 
     @Query("""
+        SELECT id FROM folder_entries
+        WHERE entryType = 'FOLDER' AND profileId = :profileId
+    """)
+    suspend fun getAllFolderIdsForProfile(profileId: Long): List<Long>
+
+    @Query("""
+        DELETE FROM folder_entries
+        WHERE id IN (:folderIds) OR folderId IN (:folderIds)
+    """)
+    suspend fun deleteAllEntriesForFolders(folderIds: List<Long>)
+
+    @Query("""
         DELETE FROM folder_entries
         WHERE id IN (:folderIds)
           AND entryType = 'FOLDER'

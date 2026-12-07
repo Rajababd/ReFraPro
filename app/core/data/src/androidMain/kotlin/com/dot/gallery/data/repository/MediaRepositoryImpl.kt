@@ -2184,6 +2184,10 @@ class MediaRepositoryImpl(
                 mediaTagDao.deleteAssignmentsForTag(tagId)
                 mediaTagDao.deleteTag(tagId)
             }
+            val ownedFolderIds = folderEntryDao.getAllFolderIdsForProfile(profileId)
+            if (ownedFolderIds.isNotEmpty()) {
+                folderEntryDao.deleteAllEntriesForFolders(ownedFolderIds)
+            }
             profileDao.deleteProfile(profileId)
         }
     }
