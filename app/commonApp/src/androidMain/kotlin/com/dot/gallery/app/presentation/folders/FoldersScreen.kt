@@ -96,15 +96,15 @@ fun FoldersScreen() {
         else kotlinx.coroutines.flow.flowOf(emptyList())
     }.collectAsStateWithLifecycle(initialValue = emptyList())
     val directMedia by remember(parentFolderId) {
-        parentFolderId?.let(folderViewModel::observeDirectMedia)
+        parentFolderId?.let { folderViewModel.observeDirectMedia(it, profileId) }
             ?: kotlinx.coroutines.flow.flowOf(emptyList())
     }.collectAsStateWithLifecycle(initialValue = emptyList())
     val placements by remember(parentFolderId) {
-        parentFolderId?.let(folderViewModel::observeMediaPlacements)
+        parentFolderId?.let { folderViewModel.observeMediaPlacements(it, profileId) }
             ?: kotlinx.coroutines.flow.flowOf(emptyList())
     }.collectAsStateWithLifecycle(initialValue = emptyList())
     val albumReferences by remember(parentFolderId) {
-        parentFolderId?.let(folderViewModel::observeAlbumReferences)
+        parentFolderId?.let { folderViewModel.observeAlbumReferences(it, profileId) }
             ?: kotlinx.coroutines.flow.flowOf(emptyList())
     }.collectAsStateWithLifecycle(initialValue = emptyList())
     val childFolders by remember(profileId, parentFolderId) {
@@ -258,7 +258,7 @@ fun FoldersScreen() {
                         ) {
                             Text(visibleAlbums.firstOrNull { it.id == reference.albumId }?.label ?: "Album ID: ${reference.albumId}")
                             TextButton(onClick = {
-                                folderViewModel.removeAlbum(parentFolderId!!, reference.id)
+                                folderViewModel.removeAlbum(parentFolderId!!, profileId, reference.id)
                             }) { Text("Remove") }
                         }
                     }
