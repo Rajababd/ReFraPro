@@ -215,9 +215,24 @@ fun FoldersScreen() {
                         if (recursiveMedia.isEmpty()) {
                             Text("No media in this folder tree.")
                         } else {
-                            recursiveMedia.forEachIndexed { index, media ->
-                                FolderMediaThumbnail(media, emptyMetadataState, eventHandler)
-                                Text("${media.label}  •  Occurrence ${index + 1}")
+                            recursiveMedia.forEach { occurrence ->
+                                val media = occurrence.media
+                                val sourceLabel = occurrence.sourceAlbumId?.let { albumId ->
+                                    visibleAlbums.firstOrNull { it.id == albumId }?.label ?: "Album $albumId"
+                                } ?: "Direct placement"
+                                Row(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    verticalAlignment = androidx.compose.ui.Alignment.CenterVertically
+                                ) {
+                                    FolderMediaThumbnail(media, emptyMetadataState, eventHandler)
+                                    Column {
+                                        Text(media.label)
+                                        Text(
+                                            "${occurrence.folderPath} · $sourceLabel",
+                                            style = MaterialTheme.typography.bodySmall
+                                        )
+                                    }
+                                }
                             }
                         }
                     } else {

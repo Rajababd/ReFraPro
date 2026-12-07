@@ -26,6 +26,7 @@ import com.dot.gallery.domain.model.Collection
 import com.dot.gallery.domain.model.CollectionWithCount
 import com.dot.gallery.domain.model.Profile
 import com.dot.gallery.domain.model.FolderEntry
+import com.dot.gallery.domain.model.FolderMediaOccurrence
 import com.dot.gallery.domain.model.IgnoredAlbum
 import com.dot.gallery.domain.model.ImageEmbedding
 import com.dot.gallery.domain.model.Media
@@ -409,7 +410,7 @@ interface CoreMediaRepository {
 
     fun getDirectFolderMedia(folderId: Long, profileId: Long): Flow<List<UriMedia>>
 
-    fun getRecursiveFolderMedia(folderId: Long, profileId: Long): Flow<List<UriMedia>>
+    fun getRecursiveFolderMedia(folderId: Long, profileId: Long): Flow<List<FolderMediaOccurrence>>
 
     fun getFolder(folderId: Long, profileId: Long): Flow<FolderEntry?>
 

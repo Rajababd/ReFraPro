@@ -7,6 +7,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.dot.gallery.data.repository.CoreMediaRepository
 import com.dot.gallery.domain.model.FolderEntry
+import com.dot.gallery.domain.model.FolderMediaOccurrence
 import com.dot.gallery.domain.model.FolderEntryType
 import com.dot.gallery.domain.model.UriMedia
 import com.dot.gallery.domain.util.IODispatcher
@@ -43,8 +44,17 @@ class FolderViewModel @Inject constructor(
     fun observeDirectMedia(folderId: Long, profileId: Long): Flow<List<UriMedia>> =
         repository.getDirectFolderMedia(folderId, profileId)
 
-    fun observeRecursiveMedia(folderId: Long, profileId: Long): Flow<List<UriMedia>> =
-        repository.getRecursiveFolderMedia(folderId, profileId)
+    fun observeRecursiveMedia(folderId: Long, profileId: Long): Flow<List<FolderMediaOccurrence>> =
+        repository.getRecursiveFolderMedia(folderId, profileId).map { occurrences ->
+            val pathCache = mutableMapOf<Long, String>()
+            occurrences.map { occurrence ->
+                val path = pathCache[occurrence.folderId] ?: repository
+                    .getFolderPath(occurrence.folderId, profileId)
+                    .joinToString(" > ")
+                    .also { pathCache[occurrence.folderId] = it }
+                occurrence.copy(folderPath = path)
+            }
+        }
 
     fun observeFolder(folderId: Long, profileId: Long): Flow<FolderEntry?> =
         repository.getFolder(folderId, profileId)

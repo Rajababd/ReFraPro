@@ -10,6 +10,7 @@ import androidx.room3.Query
 import androidx.room3.Transaction
 import androidx.room3.Update
 import com.dot.gallery.domain.model.FolderEntry
+import com.dot.gallery.domain.model.FolderMediaOccurrence
 import com.dot.gallery.domain.model.UriMedia
 import kotlinx.coroutines.flow.Flow
 
@@ -164,7 +165,12 @@ interface FolderEntryDao {
             INNER JOIN profile_albums pa
                 ON pa.profileId = :profileId AND m.albumID = pa.albumId
         )
-        SELECT media.* FROM media
+        SELECT media.*,
+               placement.folderId AS folderId,
+               placement.id AS entryId,
+               'DIRECT' AS sourceType,
+               NULL AS sourceAlbumId
+        FROM media
         INNER JOIN folder_entries placement
             ON placement.mediaId = media.id AND placement.entryType = 'MEDIA'
         WHERE placement.folderId IN (SELECT id FROM folder_tree)
@@ -176,7 +182,12 @@ interface FolderEntryDao {
               )
           )
         UNION ALL
-        SELECT media.* FROM media
+        SELECT media.*,
+               album_ref.folderId AS folderId,
+               album_ref.id AS entryId,
+               'ALBUM' AS sourceType,
+               album_ref.albumId AS sourceAlbumId
+        FROM media
         INNER JOIN folder_entries album_ref
             ON album_ref.albumId = media.albumID AND album_ref.entryType = 'ALBUM'
         WHERE album_ref.folderId IN (SELECT id FROM folder_tree)
@@ -193,8 +204,12 @@ interface FolderEntryDao {
                 AND excluded.mediaId = media.id
                 AND excluded.entryType = 'EXCLUDED_MEDIA'
           )
+        ORDER BY folderId ASC, sourceType ASC, entryId ASC
     """)
-    fun observeRecursiveFolderMedia(folderId: Long, profileId: Long): Flow<List<UriMedia>>
+    fun observeRecursiveFolderMedia(
+        folderId: Long,
+        profileId: Long
+    ): Flow<List<FolderMediaOccurrence>>
 
     @Query("""
         SELECT * FROM folder_entries
