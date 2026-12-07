@@ -58,6 +58,11 @@ import com.dot.gallery.domain.model.ProfileAlbum
 import com.dot.gallery.domain.model.ProfileMedia
 import com.dot.gallery.domain.model.ProfileExcludedMedia
 import com.dot.gallery.domain.model.CollectionMedia
+import com.dot.gallery.domain.model.Folder
+import com.dot.gallery.domain.model.FolderAlbum
+import com.dot.gallery.domain.model.FolderExcludedMedia
+import com.dot.gallery.domain.model.FolderMedia
+import com.dot.gallery.data.dao.FolderDao
 import com.dot.gallery.domain.model.EditedMedia
 import com.dot.gallery.domain.model.IgnoredAlbum
 import com.dot.gallery.domain.model.LockedAlbum
@@ -128,6 +133,10 @@ import com.dot.gallery.data.Converters
         CollectionMedia::class,
         CollectionAlbum::class,
         CollectionExcludedMedia::class,
+        Folder::class,
+        FolderMedia::class,
+        FolderAlbum::class,
+        FolderExcludedMedia::class,
         Profile::class,
         ProfileMedia::class,
         ProfileAlbum::class,
@@ -159,7 +168,7 @@ import com.dot.gallery.data.Converters
         MediaTagEntity::class,
         MediaTagAssignmentEntity::class
     ],
-    version = 58,
+    version = 59,
     exportSchema = true,
     autoMigrations = [
         AutoMigration(from = 1, to = 2),
@@ -259,6 +268,8 @@ abstract class InternalDatabase : RoomDatabase() {
     abstract fun getMergedSubfolderDao(): MergedSubfolderDao
 
     abstract fun getCollectionDao(): CollectionDao
+
+    abstract fun getFolderDao(): FolderDao
 
     abstract fun getProfileDao(): ProfileDao
 
