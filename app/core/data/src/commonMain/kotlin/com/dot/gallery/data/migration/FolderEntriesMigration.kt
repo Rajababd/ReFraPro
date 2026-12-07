@@ -85,7 +85,7 @@ val MIGRATION_58_59 = object : Migration(58, 59) {
         connection.executeSQL(
             """
             INSERT INTO folder_entries (
-                entryType, folderId, mediaId, sortOrder, mediaSortMode,
+                entryType, folderId, mediaId, isPinned, sortOrder, mediaSortMode,
                 includeDescendantMedia, addedAt, createdAt, updatedAt
             )
             SELECT
@@ -115,7 +115,7 @@ val MIGRATION_58_59 = object : Migration(58, 59) {
         connection.executeSQL(
             """
             INSERT INTO folder_entries (
-                entryType, folderId, albumId, sortOrder, mediaSortMode,
+                entryType, folderId, albumId, isPinned, sortOrder, mediaSortMode,
                 includeDescendantMedia, addedAt, createdAt, updatedAt
             )
             SELECT
