@@ -1,0 +1,173 @@
+/*
+ * SPDX-License-Identifier: Apache-2.0
+ */
+package com.dot.gallery.data.dao
+
+import androidx.room3.Dao
+import androidx.room3.Insert
+import androidx.room3.OnConflictStrategy
+import androidx.room3.Query
+import androidx.room3.Transaction
+import androidx.room3.Update
+import com.dot.gallery.domain.model.FolderEntry
+import com.dot.gallery.domain.model.FolderEntryType
+import kotlinx.coroutines.flow.Flow
+
+@Dao
+interface FolderEntryDao {
+    @Insert(onConflict = OnConflictStrategy.ABORT)
+    suspend fun insert(entry: FolderEntry): Long
+
+    @Insert(onConflict = OnConflictStrategy.ABORT)
+    suspend fun insertAll(entries: List<FolderEntry>): List<Long>
+
+    @Update
+    suspend fun update(entry: FolderEntry)
+
+    @Query("SELECT * FROM folder_entries WHERE id = :folderId AND entryType = 'FOLDER'")
+    fun observeFolder(folderId: Long): Flow<FolderEntry?>
+
+    @Query("SELECT * FROM folder_entries WHERE id = :folderId AND entryType = 'FOLDER'")
+    suspend fun getFolder(folderId: Long): FolderEntry?
+
+    @Query("""
+        SELECT * FROM folder_entries
+        WHERE entryType = 'FOLDER'
+          AND profileId = :profileId
+          AND parentFolderId IS :parentFolderId
+        ORDER BY isPinned DESC, sortOrder ASC, updatedAt DESC, id DESC
+    """)
+    fun observeFolders(profileId: Long, parentFolderId: Long?): Flow<List<FolderEntry>>
+
+    @Query("""
+        SELECT * FROM folder_entries
+        WHERE entryType = 'FOLDER'
+          AND profileId = :profileId
+          AND parentFolderId IS :parentFolderId
+        ORDER BY isPinned DESC, sortOrder ASC, updatedAt DESC, id DESC
+    """)
+    suspend fun getFolders(profileId: Long, parentFolderId: Long?): List<FolderEntry>
+
+    @Query("""
+        SELECT * FROM folder_entries
+        WHERE folderId = :folderId AND entryType = 'MEDIA'
+        ORDER BY sortOrder ASC, addedAt DESC, id DESC
+    """)
+    fun observeMediaPlacements(folderId: Long): Flow<List<FolderEntry>>
+
+    @Query("""
+        SELECT * FROM folder_entries
+        WHERE folderId = :folderId AND mediaId = :mediaId AND entryType = 'MEDIA'
+        ORDER BY addedAt ASC, id ASC
+    """)
+    suspend fun findMediaPlacements(folderId: Long, mediaId: Long): List<FolderEntry>
+
+    @Query("DELETE FROM folder_entries WHERE id = :placementId AND folderId = :folderId AND entryType = 'MEDIA'")
+    suspend fun removeMediaPlacement(folderId: Long, placementId: Long)
+
+    @Query("""
+        SELECT * FROM folder_entries
+        WHERE folderId = :folderId AND entryType = 'ALBUM'
+        ORDER BY sortOrder ASC, addedAt ASC, id ASC
+    """)
+    fun observeAlbumReferences(folderId: Long): Flow<List<FolderEntry>>
+
+    @Query("""
+        SELECT EXISTS(
+            SELECT 1 FROM folder_entries
+            WHERE folderId = :folderId AND albumId = :albumId AND entryType = 'ALBUM'
+        )
+    """)
+    suspend fun hasAlbumReference(folderId: Long, albumId: Long): Boolean
+
+    @Query("""
+        SELECT * FROM folder_entries
+        WHERE folderId = :folderId AND entryType = 'EXCLUDED_MEDIA'
+    """)
+    fun observeExcludedMedia(folderId: Long): Flow<List<FolderEntry>>
+
+    @Query("""
+        SELECT EXISTS(
+            SELECT 1 FROM folder_entries
+            WHERE folderId = :folderId AND mediaId = :mediaId AND entryType = 'EXCLUDED_MEDIA'
+        )
+    """)
+    suspend fun isMediaExcluded(folderId: Long, mediaId: Long): Boolean
+
+    @Query("""
+        SELECT id FROM folder_entries
+        WHERE entryType = 'FOLDER' AND parentFolderId = :folderId AND profileId = :profileId
+        ORDER BY sortOrder ASC, id ASC
+    """)
+    fun observeChildFolderIds(folderId: Long, profileId: Long): Flow<List<Long>>
+
+    @Query("""
+        SELECT COUNT(*) FROM folder_entries
+        WHERE entryType = 'FOLDER' AND parentFolderId = :folderId AND profileId = :profileId
+    """)
+    suspend fun countChildFolders(folderId: Long, profileId: Long): Int
+
+    @Query("""
+        SELECT EXISTS(
+            SELECT 1 FROM folder_entries
+            WHERE id = :folderId AND entryType = 'FOLDER' AND profileId = :profileId
+        )
+    """)
+    suspend fun belongsToProfile(folderId: Long, profileId: Long): Boolean
+
+    @Query("""
+        WITH RECURSIVE descendants(id) AS (
+            SELECT id FROM folder_entries
+            WHERE entryType = 'FOLDER' AND parentFolderId = :folderId
+            UNION ALL
+            SELECT child.id FROM folder_entries child
+            INNER JOIN descendants parent ON child.parentFolderId = parent.id
+            WHERE child.entryType = 'FOLDER'
+        )
+        SELECT EXISTS(SELECT 1 FROM descendants WHERE id = :candidateParentId)
+    """)
+    suspend fun wouldCreateCycle(folderId: Long, candidateParentId: Long): Boolean
+
+    @Query("DELETE FROM folder_entries WHERE folderId = :folderId AND entryType != 'FOLDER'")
+    suspend fun deleteFolderContents(folderId: Long)
+
+    @Query("DELETE FROM folder_entries WHERE id = :folderId AND entryType = 'FOLDER'")
+    suspend fun deleteFolderRow(folderId: Long)
+
+    @Transaction
+    suspend fun deleteEmptyFolder(folderId: Long, profileId: Long): Boolean {
+        if (!belongsToProfile(folderId, profileId)) return false
+        if (countChildFolders(folderId, profileId) > 0) return false
+        deleteFolderContents(folderId)
+        deleteFolderRow(folderId)
+        return true
+    }
+
+    @Transaction
+    suspend fun addAlbumReference(folderId: Long, albumId: Long, sortOrder: Int = 0): Boolean {
+        if (hasAlbumReference(folderId, albumId)) return false
+        insert(FolderEntry.albumReference(folderId, albumId, sortOrder))
+        return true
+    }
+
+    @Transaction
+    suspend fun addMediaPlacements(folderId: Long, mediaIds: List<Long>, addedAt: Long): List<Long> =
+        insertAll(mediaIds.mapIndexed { index, mediaId ->
+            FolderEntry.mediaPlacement(folderId, mediaId, index, addedAt)
+        })
+
+    @Transaction
+    suspend fun setMediaExcluded(folderId: Long, mediaId: Long, excluded: Boolean) {
+        if (excluded) {
+            if (!isMediaExcluded(folderId, mediaId)) insert(FolderEntry.excludedMedia(folderId, mediaId))
+        } else {
+            removeExcludedMedia(folderId, mediaId)
+        }
+    }
+
+    @Query("""
+        DELETE FROM folder_entries
+        WHERE folderId = :folderId AND mediaId = :mediaId AND entryType = 'EXCLUDED_MEDIA'
+    """)
+    suspend fun removeExcludedMedia(folderId: Long, mediaId: Long)
+}

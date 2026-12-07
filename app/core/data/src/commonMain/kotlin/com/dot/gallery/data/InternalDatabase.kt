@@ -22,6 +22,7 @@ import com.dot.gallery.data.dao.CloudServerConfigDao
 import com.dot.gallery.data.dao.DetectedFaceDao
 import com.dot.gallery.data.dao.CloudTagDao
 import com.dot.gallery.data.dao.MediaTagDao
+import com.dot.gallery.data.dao.FolderEntryDao
 import com.dot.gallery.data.dao.CloudUploadPrefDao
 import com.dot.gallery.data.dao.PersonDao
 import com.dot.gallery.data.dao.SyncStateDao
@@ -58,6 +59,7 @@ import com.dot.gallery.domain.model.ProfileAlbum
 import com.dot.gallery.domain.model.ProfileMedia
 import com.dot.gallery.domain.model.ProfileExcludedMedia
 import com.dot.gallery.domain.model.CollectionMedia
+import com.dot.gallery.domain.model.FolderEntry
 import com.dot.gallery.domain.model.EditedMedia
 import com.dot.gallery.domain.model.IgnoredAlbum
 import com.dot.gallery.domain.model.LockedAlbum
@@ -157,9 +159,10 @@ import com.dot.gallery.data.Converters
         CloudTagEntity::class,
         CloudMediaTagEntity::class,
         MediaTagEntity::class,
-        MediaTagAssignmentEntity::class
+        MediaTagAssignmentEntity::class,
+        FolderEntry::class
     ],
-    version = 58,
+    version = 59,
     exportSchema = true,
     autoMigrations = [
         AutoMigration(from = 1, to = 2),
@@ -290,6 +293,8 @@ abstract class InternalDatabase : RoomDatabase() {
     abstract fun getCloudTagDao(): CloudTagDao
 
     abstract fun getMediaTagDao(): MediaTagDao
+
+    abstract fun getFolderEntryDao(): FolderEntryDao
 
     companion object {
         const val NAME = "internal_db"
