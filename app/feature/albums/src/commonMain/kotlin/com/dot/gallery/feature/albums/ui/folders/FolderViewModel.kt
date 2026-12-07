@@ -1,0 +1,118 @@
+/*
+ * SPDX-License-Identifier: Apache-2.0
+ */
+package com.dot.gallery.feature.albums.ui.folders
+
+import androidx.lifecycle.ViewModel
+import androidx.lifecycle.viewModelScope
+import com.dot.gallery.data.repository.CoreMediaRepository
+import com.dot.gallery.domain.model.FolderEntry
+import com.dot.gallery.domain.util.IODispatcher
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.launch
+import me.tatarka.inject.annotations.Inject
+
+/**
+ * Coordinates profile-scoped folder operations. Destructive calls are exposed
+ * as explicit actions so the UI can require confirmation before invoking them.
+ */
+class FolderViewModel @Inject constructor(
+    private val repository: CoreMediaRepository
+) : ViewModel() {
+
+    fun observeFolders(profileId: Long, parentFolderId: Long?): Flow<List<FolderEntry>> =
+        repository.getFolders(profileId, parentFolderId)
+
+    fun createFolder(
+        name: String,
+        profileId: Long,
+        parentFolderId: Long? = null,
+        onCreated: ((Long) -> Unit)? = null,
+        onFailed: ((Throwable) -> Unit)? = null
+    ) {
+        viewModelScope.launch(IODispatcher) {
+            runCatching {
+                repository.createFolder(name, profileId, parentFolderId)
+            }.onSuccess { id ->
+                onCreated?.invoke(id)
+            }.onFailure { error ->
+                onFailed?.invoke(error)
+            }
+        }
+    }
+
+    fun renameFolder(
+        folderId: Long,
+        profileId: Long,
+        name: String,
+        onComplete: ((Boolean) -> Unit)? = null
+    ) {
+        viewModelScope.launch(IODispatcher) {
+            onComplete?.invoke(repository.renameFolder(folderId, profileId, name))
+        }
+    }
+
+    fun moveFolder(
+        folderId: Long,
+        profileId: Long,
+        parentFolderId: Long?,
+        onComplete: ((Boolean) -> Unit)? = null
+    ) {
+        viewModelScope.launch(IODispatcher) {
+            onComplete?.invoke(repository.moveFolder(folderId, profileId, parentFolderId))
+        }
+    }
+
+    /**
+     * Call only after the destructive-action confirmation has been accepted.
+     */
+    fun deleteFolderTree(
+        folderId: Long,
+        profileId: Long,
+        onComplete: ((Boolean) -> Unit)? = null
+    ) {
+        viewModelScope.launch(IODispatcher) {
+            onComplete?.invoke(repository.deleteFolderTree(folderId, profileId))
+        }
+    }
+
+    suspend fun getExistingPlacements(folderId: Long, mediaId: Long): List<FolderEntry> =
+        repository.getFolderMediaPlacements(folderId, mediaId)
+
+    fun addMediaPlacement(
+        folderId: Long,
+        profileId: Long,
+        mediaId: Long,
+        onComplete: ((Long?) -> Unit)? = null
+    ) {
+        viewModelScope.launch(IODispatcher) {
+            onComplete?.invoke(repository.addMediaPlacementToFolder(folderId, profileId, mediaId))
+        }
+    }
+
+    fun removeMediaPlacement(folderId: Long, placementId: Long) {
+        viewModelScope.launch(IODispatcher) {
+            repository.removeMediaPlacementFromFolder(folderId, placementId)
+        }
+    }
+
+    fun observeAlbumReferences(folderId: Long): Flow<List<FolderEntry>> =
+        repository.getFolderAlbumReferences(folderId)
+
+    fun addAlbum(
+        folderId: Long,
+        profileId: Long,
+        albumId: Long,
+        onComplete: ((Boolean) -> Unit)? = null
+    ) {
+        viewModelScope.launch(IODispatcher) {
+            onComplete?.invoke(repository.addAlbumToFolder(folderId, profileId, albumId))
+        }
+    }
+
+    fun removeAlbum(folderId: Long, entryId: Long) {
+        viewModelScope.launch(IODispatcher) {
+            repository.removeAlbumFromFolder(folderId, entryId)
+        }
+    }
+}
