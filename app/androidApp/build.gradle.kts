@@ -155,9 +155,8 @@ tasks.configureEach {
     }
 }
 
-// Every build type is signed with the release key when its secrets are available. The
-// fallbacks below only apply on machines that do not export them, so local builds keep
-// working; CI exports the secrets and never takes the fallback path.
+// Use the stable release key whenever the keystore and credentials are available.
+// Local/CI builds without configured signing secrets fall back to the generated debug key.
 val releaseSigningAvailable = file("release_key.jks").exists() && listOf(
     "SIGNING_STORE_PASSWORD",
     "SIGNING_KEY_ALIAS",
