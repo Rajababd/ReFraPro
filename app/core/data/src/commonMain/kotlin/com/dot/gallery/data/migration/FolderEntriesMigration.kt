@@ -61,11 +61,11 @@ val MIGRATION_58_59 = object : Migration(58, 59) {
         connection.executeSQL(
             """
             INSERT INTO folder_entries (
-                entryType, folderId, mediaId, sortOrder, mediaSortMode,
+                entryType, folderId, mediaId, isPinned, sortOrder, mediaSortMode,
                 includeDescendantMedia, addedAt, createdAt, updatedAt
             )
             SELECT
-                'MEDIA', collectionId, mediaId, 0, 'ADDED_DESC',
+                'MEDIA', collectionId, mediaId, 0, 0, 'ADDED_DESC',
                 1, addedAt, addedAt, addedAt
             FROM collection_media
             """.trimIndent()
@@ -73,11 +73,11 @@ val MIGRATION_58_59 = object : Migration(58, 59) {
         connection.executeSQL(
             """
             INSERT INTO folder_entries (
-                entryType, folderId, albumId, sortOrder, mediaSortMode,
+                entryType, folderId, albumId, isPinned, sortOrder, mediaSortMode,
                 includeDescendantMedia, addedAt, createdAt, updatedAt
             )
             SELECT
-                'ALBUM', collectionId, albumId, 0, 'ADDED_DESC',
+                'ALBUM', collectionId, albumId, 0, 0, 'ADDED_DESC',
                 1, addedAt, addedAt, addedAt
             FROM collection_albums
             """.trimIndent()
@@ -89,7 +89,7 @@ val MIGRATION_58_59 = object : Migration(58, 59) {
                 includeDescendantMedia, addedAt, createdAt, updatedAt
             )
             SELECT
-                'EXCLUDED_MEDIA', collectionId, mediaId, 0, 'ADDED_DESC',
+                'EXCLUDED_MEDIA', collectionId, mediaId, 0, 0, 'ADDED_DESC',
                 1, 0, 0, 0
             FROM collection_excluded_media
             """.trimIndent()
@@ -121,7 +121,7 @@ val MIGRATION_58_59 = object : Migration(58, 59) {
             SELECT
                 'ALBUM',
                 (SELECT COALESCE(MAX(id), 0) FROM collections) + groupId,
-                albumId, 0, 'ADDED_DESC', 1,
+                albumId, 0, 0, 'ADDED_DESC', 1,
                 (SELECT timestamp FROM album_groups WHERE id = groupId),
                 (SELECT timestamp FROM album_groups WHERE id = groupId),
                 (SELECT timestamp FROM album_groups WHERE id = groupId)
