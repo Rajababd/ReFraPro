@@ -10,7 +10,6 @@ import androidx.room3.Query
 import androidx.room3.Transaction
 import androidx.room3.Update
 import com.dot.gallery.domain.model.FolderEntry
-import com.dot.gallery.domain.model.FolderEntryType
 import kotlinx.coroutines.flow.Flow
 
 @Dao
@@ -115,6 +114,37 @@ interface FolderEntryDao {
     """)
     suspend fun belongsToProfile(folderId: Long, profileId: Long): Boolean
 
+    /**
+     * Returns the requested folder and every descendant in the same profile.
+     * Profile scoping at every recursion step prevents crossing profile trees.
+     */
+    @Query("""
+        WITH RECURSIVE folder_tree(id) AS (
+            SELECT id FROM folder_entries
+            WHERE id = :folderId
+              AND entryType = 'FOLDER'
+              AND profileId = :profileId
+            UNION ALL
+            SELECT child.id FROM folder_entries child
+            INNER JOIN folder_tree parent ON child.parentFolderId = parent.id
+            WHERE child.entryType = 'FOLDER'
+              AND child.profileId = :profileId
+        )
+        SELECT id FROM folder_tree
+    """)
+    suspend fun getFolderTreeIds(folderId: Long, profileId: Long): List<Long>
+
+    @Query("DELETE FROM folder_entries WHERE folderId IN (:folderIds)")
+    suspend fun deleteContentsForFolders(folderIds: List<Long>)
+
+    @Query("""
+        DELETE FROM folder_entries
+        WHERE id IN (:folderIds)
+          AND entryType = 'FOLDER'
+          AND profileId = :profileId
+    """)
+    suspend fun deleteFolderRows(folderIds: List<Long>, profileId: Long): Int
+
     @Query("""
         WITH RECURSIVE descendants(id) AS (
             SELECT id FROM folder_entries
@@ -134,13 +164,19 @@ interface FolderEntryDao {
     @Query("DELETE FROM folder_entries WHERE id = :folderId AND entryType = 'FOLDER'")
     suspend fun deleteFolderRow(folderId: Long)
 
+    /**
+     * Deletes a folder subtree from the organizational model only.
+     *
+     * MediaStore files and source albums are never modified. All folder-owned
+     * placements, album links and exclusions are removed for the root and its
+     * descendants in one database transaction.
+     */
     @Transaction
-    suspend fun deleteEmptyFolder(folderId: Long, profileId: Long): Boolean {
-        if (!belongsToProfile(folderId, profileId)) return false
-        if (countChildFolders(folderId, profileId) > 0) return false
-        deleteFolderContents(folderId)
-        deleteFolderRow(folderId)
-        return true
+    suspend fun deleteFolderTree(folderId: Long, profileId: Long): Boolean {
+        val folderIds = getFolderTreeIds(folderId, profileId)
+        if (folderIds.isEmpty()) return false
+        deleteContentsForFolders(folderIds)
+        return deleteFolderRows(folderIds, profileId) == folderIds.size
     }
 
     @Transaction
