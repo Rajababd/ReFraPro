@@ -164,10 +164,16 @@ class FolderViewModel @Inject constructor(
     suspend fun getExistingLocations(
         folderId: Long,
         profileId: Long,
-        mediaId: Long
+        mediaId: Long,
+        visibleAlbumIds: Set<Long>? = null
     ): List<FolderDuplicateLocation> {
         val occurrenceCounts = mutableMapOf<Pair<Long, String>, Int>()
-        return repository.getFolderMediaOccurrences(folderId, profileId, mediaId).mapNotNull { entry ->
+        return repository.getFolderMediaOccurrences(folderId, profileId, mediaId)
+            .filter { entry ->
+                entry.entryType != FolderEntryType.ALBUM ||
+                    visibleAlbumIds == null || entry.albumId in visibleAlbumIds
+            }
+            .mapNotNull { entry ->
             val sourceFolderId = entry.folderId ?: return@mapNotNull null
             val path = repository.getFolderPath(sourceFolderId, profileId).joinToString(" > ")
             val key = sourceFolderId to entry.entryType
