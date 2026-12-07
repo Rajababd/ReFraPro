@@ -42,7 +42,7 @@ interface FolderDao {
     @Insert(onConflict = OnConflictStrategy.ABORT)
     suspend fun addMediaPlacement(placement: FolderMedia): Long
 
-    @Query("SELECT * FROM folder_media WHERE folderId = :folderId ORDER BY sortOrder ASC, addedAt ASC, id ASC")
+    @Query("SELECT * FROM folder_media WHERE folderId = :folderId ORDER BY sortOrder ASC, addedAt DESC, id DESC")
     fun getMediaPlacements(folderId: Long): Flow<List<FolderMedia>>
 
     @Query("SELECT * FROM folder_media WHERE folderId = :folderId AND mediaId = :mediaId ORDER BY addedAt ASC, id ASC")
