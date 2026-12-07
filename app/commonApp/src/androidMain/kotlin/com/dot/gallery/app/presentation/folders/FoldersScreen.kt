@@ -492,9 +492,13 @@ fun FoldersScreen() {
             },
             confirmButton = {
                 TextButton(onClick = {
-                    parentFolderId?.let { folderId ->
-                        folderViewModel.addMediaPlacement(folderId, profileId, mediaId) { addedId ->
-                            if (addedId == null) scope.launch { showMediaProfileError = true }
+                    if (mediaId !in visibleMediaIds) {
+                        showMediaProfileError = true
+                    } else {
+                        parentFolderId?.let { folderId ->
+                            folderViewModel.addMediaPlacement(folderId, profileId, mediaId) { addedId ->
+                                if (addedId == null) scope.launch { showMediaProfileError = true }
+                            }
                         }
                     }
                     duplicateMediaId = null
