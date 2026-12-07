@@ -180,8 +180,10 @@ fun FoldersScreen() {
                 },
                 actions = {
                     TextButton(onClick = { showCreateDialog = true }) { Text("New folder") }
-                    if (parentFolderId != null) {
+                    if (parentFolderId != null && selectedTab == 0) {
                         TextButton(onClick = { mediaPicker.launch(null) }) { Text("Add media") }
+                    }
+                    if (parentFolderId != null && selectedTab == 1) {
                         TextButton(onClick = { showAlbumDialog = true }) { Text("Add album") }
                     }
                 }
@@ -292,28 +294,20 @@ fun FoldersScreen() {
                         }
                     }
                     }
-                    Text("Live album references", style = MaterialTheme.typography.titleSmall)
+                    Text("Media from linked albums", style = MaterialTheme.typography.titleSmall)
                     if (albumReferences.isEmpty()) {
-                        Text("No albums linked to this folder.")
+                        Text("Link albums from the Groups tab to include their current media here.")
                     } else {
                         albumReferences.forEach { reference ->
-                            val album = visibleAlbums.firstOrNull { it.id == reference.albumId }
-                            Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                                Text(album?.label ?: "Album ID: ${reference.albumId}")
-                                if (currentFolder?.includeDescendantMedia != true) {
-                                    FolderLiveAlbumMedia(
-                                        folderId = parentFolderId!!,
-                                        profileId = profileId,
-                                        albumId = reference.albumId ?: return@forEach,
-                                        folderViewModel = folderViewModel,
-                                        metadataState = emptyMetadataState,
-                                        eventHandler = eventHandler
-                                    )
-                                }
-                                TextButton(onClick = {
-                                    folderViewModel.removeAlbum(parentFolderId!!, profileId, reference.id)
-                                }) { Text("Remove album") }
-                            }
+                            val albumId = reference.albumId ?: return@forEach
+                            FolderLiveAlbumMedia(
+                                folderId = parentFolderId!!,
+                                profileId = profileId,
+                                albumId = albumId,
+                                folderViewModel = folderViewModel,
+                                metadataState = emptyMetadataState,
+                                eventHandler = eventHandler
+                            )
                         }
                     }
                     Text("Excluded from linked albums", style = MaterialTheme.typography.titleSmall)
