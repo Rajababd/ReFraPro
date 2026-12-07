@@ -155,7 +155,7 @@ fun FoldersScreen() {
         occurrence.media.id in visibleMediaIds &&
             (occurrence.sourceAlbumId == null || occurrence.sourceAlbumId in visibleAlbumIds)
     }
-    val visibleAlbumReferences = albumReferences.filter { it.albumId in visibleAlbumIds }
+    val visibleAlbumReferences = albumReferences.filter { it.albumId?.let { albumId -> albumId in visibleAlbumIds } == true }
     val visibleExcludedMedia = excludedMedia.filter { it.id in visibleMediaIds }
     val visibleDirectPlacements = placements.zip(directMedia)
         .filter { (_, media) -> media.id in visibleMediaIds }
