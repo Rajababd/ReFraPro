@@ -216,7 +216,7 @@ fun FoldersScreen() {
                             Text("No media in this folder tree.")
                         } else {
                             recursiveMedia.forEachIndexed { index, media ->
-                                FolderMediaThumbnail(media, emptyMetadataState.value, eventHandler)
+                                FolderMediaThumbnail(media, emptyMetadataState, eventHandler)
                                 Text("${media.label}  •  Occurrence ${index + 1}")
                             }
                         }
@@ -232,7 +232,7 @@ fun FoldersScreen() {
                                 horizontalArrangement = Arrangement.SpaceBetween
                             ) {
                                 Row(verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
-                                    FolderMediaThumbnail(media, emptyMetadataState.value, eventHandler)
+                                    FolderMediaThumbnail(media, emptyMetadataState, eventHandler)
                                     Text("${media.label}  •  Occurrence ${index + 1}")
                                 }
                                 if (placement != null) {
@@ -278,7 +278,7 @@ fun FoldersScreen() {
                                 horizontalArrangement = Arrangement.SpaceBetween
                             ) {
                                 Row(verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
-                                    FolderMediaThumbnail(item, emptyMetadataState.value, eventHandler)
+                                    FolderMediaThumbnail(item, emptyMetadataState, eventHandler)
                                     Text(item.label, style = MaterialTheme.typography.bodySmall)
                                 }
                                 TextButton(onClick = {
