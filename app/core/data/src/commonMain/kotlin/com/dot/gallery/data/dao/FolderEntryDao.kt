@@ -416,6 +416,20 @@ interface FolderEntryDao {
     """)
     suspend fun belongsToProfile(folderId: Long, profileId: Long): Boolean
 
+    @Query("""
+        SELECT EXISTS(
+            SELECT 1 FROM profile_media
+            WHERE profileId = :profileId AND mediaId = :mediaId
+        ) OR EXISTS(
+            SELECT 1 FROM media
+            INNER JOIN profile_albums
+                ON profile_albums.profileId = :profileId
+               AND profile_albums.albumId = media.albumID
+            WHERE media.id = :mediaId
+        )
+    """)
+    suspend fun isMediaAvailableToProfile(profileId: Long, mediaId: Long): Boolean
+
     /**
      * Returns the requested folder and every descendant in the same profile.
      * Profile scoping at every recursion step prevents crossing profile trees.
