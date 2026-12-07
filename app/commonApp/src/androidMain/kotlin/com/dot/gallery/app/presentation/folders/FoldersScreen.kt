@@ -63,6 +63,9 @@ fun FoldersScreen() {
     var folderName by rememberSaveable { mutableStateOf("") }
     var renameFolderTarget by remember { mutableStateOf<FolderEntry?>(null) }
     var renameFolderName by rememberSaveable { mutableStateOf("") }
+    var moveFolderTarget by remember { mutableStateOf<FolderEntry?>(null) }
+    var moveDestinations by remember { mutableStateOf(emptyList<FolderEntry>()) }
+    var moveFailed by remember { mutableStateOf(false) }
     var duplicateMediaId by remember { mutableStateOf<Long?>(null) }
     var duplicatePlacements by remember { mutableStateOf(emptyList<FolderDuplicateLocation>()) }
     val scope = rememberCoroutineScope()
@@ -278,6 +281,21 @@ fun FoldersScreen() {
                             onRename = {
                                 renameFolderTarget = child
                                 renameFolderName = child.name.orEmpty()
+                            },
+                            onMove = {
+                                moveFolderTarget = child
+                                scope.launch {
+                                    val all = folderViewModel.getAllFolders(profileId)
+                                    val descendants = mutableSetOf<Long>()
+                                    var frontier = setOf(child.id)
+                                    while (frontier.isNotEmpty()) {
+                                        val next = all.filter { it.parentFolderId in frontier }
+                                            .map { it.id }.toSet() - descendants
+                                        descendants.addAll(next)
+                                        frontier = next
+                                    }
+                                    moveDestinations = all.filter { it.id != child.id && it.id !in descendants }
+                                }
                             }
                         )
                     }
@@ -312,6 +330,21 @@ fun FoldersScreen() {
                             onRename = {
                                 renameFolderTarget = folder
                                 renameFolderName = folder.name.orEmpty()
+                            },
+                            onMove = {
+                                moveFolderTarget = folder
+                                scope.launch {
+                                    val all = folderViewModel.getAllFolders(profileId)
+                                    val descendants = mutableSetOf<Long>()
+                                    var frontier = setOf(folder.id)
+                                    while (frontier.isNotEmpty()) {
+                                        val next = all.filter { it.parentFolderId in frontier }
+                                            .map { it.id }.toSet() - descendants
+                                        descendants.addAll(next)
+                                        frontier = next
+                                    }
+                                    moveDestinations = all.filter { it.id != folder.id && it.id !in descendants }
+                                }
                             }
                         )
                     }
@@ -383,6 +416,52 @@ fun FoldersScreen() {
             dismissButton = {
                 TextButton(onClick = { showCreateDialog = false }) { Text("Cancel") }
             }
+        )
+    }
+
+    moveFolderTarget?.let { folder ->
+        AlertDialog(
+            onDismissRequest = { moveFolderTarget = null },
+            title = { Text("Move “${folder.name}”") },
+            text = {
+                LazyColumn {
+                    item {
+                        TextButton(
+                            onClick = {
+                                folderViewModel.moveFolder(folder.id, profileId, null) { success ->
+                                    moveFailed = !success
+                                }
+                                moveFolderTarget = null
+                            }
+                        ) { Text("Move to top level") }
+                    }
+                    items(moveDestinations, key = { it.id }) { destination ->
+                        TextButton(
+                            onClick = {
+                                folderViewModel.moveFolder(folder.id, profileId, destination.id) { success ->
+                                    moveFailed = !success
+                                }
+                                moveFolderTarget = null
+                            }
+                        ) { Text(destination.name.orEmpty()) }
+                    }
+                    if (moveDestinations.isEmpty()) {
+                        item { Text("No other folders are available.") }
+                    }
+                }
+            },
+            confirmButton = {
+                TextButton(onClick = { moveFolderTarget = null }) { Text("Cancel") }
+            }
+        )
+    }
+
+    if (moveFailed) {
+        AlertDialog(
+            onDismissRequest = { moveFailed = false },
+            title = { Text("Folder could not be moved") },
+            text = { Text("The selected destination is no longer valid. No folder data was changed.") },
+            confirmButton = { TextButton(onClick = { moveFailed = false }) { Text("OK") } }
         )
     }
 
@@ -501,7 +580,8 @@ private fun FolderRow(
     folder: FolderEntry,
     onOpen: () -> Unit,
     onDelete: () -> Unit,
-    onRename: () -> Unit
+    onRename: () -> Unit,
+    onMove: () -> Unit
 ) {
     Card(modifier = Modifier.fillMaxWidth()) {
         Row(
@@ -513,6 +593,8 @@ private fun FolderRow(
                 Text("Open folder", style = MaterialTheme.typography.bodySmall)
             }
             Column {
+                TextButton(onClick = onOpen) { Text("Open") }
+                TextButton(onClick = onMove) { Text("Move") }
                 TextButton(onClick = onRename) { Text("Rename") }
                 TextButton(onClick = onDelete) { Text("Delete") }
             }

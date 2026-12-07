@@ -403,6 +403,7 @@ interface CoreMediaRepository {
     // ============ Folders ============
 
     fun getFolders(profileId: Long, parentFolderId: Long? = null): Flow<List<FolderEntry>>
+    suspend fun getAllFoldersForProfile(profileId: Long): List<FolderEntry>
 
     fun getFolderMediaPlacements(folderId: Long, profileId: Long): Flow<List<FolderEntry>>
 

@@ -92,6 +92,13 @@ interface FolderEntryDao {
 
     @Query("""
         SELECT * FROM folder_entries
+        WHERE entryType = 'FOLDER' AND profileId = :profileId
+        ORDER BY parentFolderId ASC, sortOrder ASC, name COLLATE NOCASE ASC, id ASC
+    """)
+    suspend fun getAllFoldersForProfile(profileId: Long): List<FolderEntry>
+
+    @Query("""
+        SELECT * FROM folder_entries
         WHERE folderId = :folderId AND entryType = 'MEDIA'
           AND EXISTS (
               SELECT 1 FROM folder_entries owner

@@ -2032,6 +2032,9 @@ class MediaRepositoryImpl(
     override fun getFolders(profileId: Long, parentFolderId: Long?) =
         folderEntryDao.observeFolders(profileId, parentFolderId)
 
+    override suspend fun getAllFoldersForProfile(profileId: Long) =
+        folderEntryDao.getAllFoldersForProfile(profileId)
+
     override fun getFolderMediaPlacements(folderId: Long, profileId: Long) =
         folderEntryDao.observeMediaPlacements(folderId, profileId)
 
