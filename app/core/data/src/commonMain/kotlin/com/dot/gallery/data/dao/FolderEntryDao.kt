@@ -417,8 +417,8 @@ interface FolderEntryDao {
     suspend fun belongsToProfile(folderId: Long, profileId: Long): Boolean
 
     @Query("""
-        (
-            SELECT EXISTS(
+        SELECT (
+            EXISTS(
                 SELECT 1 FROM profile_media
                 WHERE profileId = :profileId AND mediaId = :mediaId
             ) OR EXISTS(
