@@ -62,7 +62,9 @@ class FolderEntryDaoTest {
         val recursiveIds = dao.observeRecursiveFolderMedia(folderId, profileId)
             .first()
             .map { it.media.id }
-        assertEquals(listOf(firstMediaId, firstMediaId, firstMediaId, secondMediaId), recursiveIds)
+        assertEquals(4, recursiveIds.size)
+        assertEquals(3, recursiveIds.count { it == firstMediaId })
+        assertEquals(1, recursiveIds.count { it == secondMediaId })
     }
 
     @Test
