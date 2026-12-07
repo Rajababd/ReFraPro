@@ -3,6 +3,12 @@
  */
 package com.dot.gallery.app.presentation.folders
 
+import android.net.Uri
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.compose.runtime.rememberCoroutineScope
+import com.dot.gallery.app.presentation.picker.PickerActivityContract
+import kotlinx.coroutines.launch
+
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -44,7 +50,8 @@ fun FoldersScreen() {
     val folderViewModel = injectViewModel<FolderViewModel> { folderViewModel }
     val profileViewModel = injectViewModel<ProfileViewModel> { profileViewModel }
     val profileId by profileViewModel.activeProfileId.collectAsStateWithLifecycle()
-    val deviceAlbums by profileViewModel.deviceAlbums.collectAsStateWithLifecycle()
+    val visibleAlbums by remember(profileId) { profileViewModel.albumsInProfile(profileId) }
+        .collectAsStateWithLifecycle(initialValue = emptyList())
     var parentFolderId by rememberSaveable { mutableStateOf<Long?>(null) }
     var parentFolderName by rememberSaveable { mutableStateOf<String?>(null) }
     var selectedTab by rememberSaveable { mutableStateOf(0) }
@@ -52,6 +59,28 @@ fun FoldersScreen() {
     var showDeleteDialog by remember { mutableStateOf<FolderEntry?>(null) }
     var showAlbumDialog by remember { mutableStateOf(false) }
     var folderName by rememberSaveable { mutableStateOf("") }
+    var duplicateMediaId by remember { mutableStateOf<Long?>(null) }
+    var duplicatePlacements by remember { mutableStateOf(emptyList<FolderEntry>()) }
+    val scope = rememberCoroutineScope()
+    val mediaPicker = rememberLauncherForActivityResult(
+        contract = PickerActivityContract(mediaType = "*/*", allowMultiple = false)
+    ) { selectedUris ->
+        val selectedUri = selectedUris.firstOrNull()
+        val mediaId = selectedUri?.let { uri ->
+            runCatching { Uri.parse(uri).lastPathSegment?.toLongOrNull() }.getOrNull()
+        }
+        if (mediaId != null && parentFolderId != null) {
+            scope.launch {
+                val existing = folderViewModel.getExistingPlacements(parentFolderId!!, mediaId)
+                if (existing.isNotEmpty()) {
+                    duplicateMediaId = mediaId
+                    duplicatePlacements = existing
+                } else {
+                    folderViewModel.addMediaPlacement(parentFolderId!!, profileId, mediaId)
+                }
+            }
+        }
+    }
 
     val folders by remember(profileId, parentFolderId) {
         folderViewModel.observeFolders(profileId, parentFolderId)
@@ -102,6 +131,7 @@ fun FoldersScreen() {
                 actions = {
                     TextButton(onClick = { showCreateDialog = true }) { Text("New folder") }
                     if (parentFolderId != null) {
+                        TextButton(onClick = { mediaPicker.launch(null) }) { Text("Add media") }
                         TextButton(onClick = { showAlbumDialog = true }) { Text("Add album") }
                     }
                 }
@@ -128,7 +158,18 @@ fun FoldersScreen() {
                         Text("No directly added photos or videos.")
                     } else {
                         directMedia.forEachIndexed { index, media ->
-                            Text("${media.label}  •  Occurrence ${index + 1}")
+                            val placement = placements.getOrNull(index)
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.SpaceBetween
+                            ) {
+                                Text("${media.label}  •  Occurrence ${index + 1}")
+                                if (placement != null) {
+                                    TextButton(onClick = {
+                                        folderViewModel.removeMediaPlacement(parentFolderId!!, placement.id)
+                                    }) { Text("Remove") }
+                                }
+                            }
                         }
                     }
                     Text("Live album references", style = MaterialTheme.typography.titleSmall)
@@ -136,13 +177,16 @@ fun FoldersScreen() {
                         Text("No albums linked to this folder.")
                     } else {
                         albumReferences.forEach { reference ->
-                            val album = deviceAlbums.firstOrNull { it.id == reference.albumId }
+                            val album = visibleAlbums.firstOrNull { it.id == reference.albumId }
                             Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
                                 Text(album?.label ?: "Album ID: ${reference.albumId}")
                                 FolderLiveAlbumMedia(
                                     albumId = reference.albumId ?: return@forEach,
                                     folderViewModel = folderViewModel
                                 )
+                                TextButton(onClick = {
+                                    folderViewModel.removeAlbum(parentFolderId!!, reference.id)
+                                }) { Text("Remove album") }
                             }
                         }
                     }
@@ -186,6 +230,40 @@ fun FoldersScreen() {
                 }
             }
         }
+    }
+
+
+    duplicateMediaId?.let { mediaId ->
+        AlertDialog(
+            onDismissRequest = {
+                duplicateMediaId = null
+                duplicatePlacements = emptyList()
+            },
+            title = { Text("Media already in this folder") },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    Text("This photo or video is already present here. You can still add another occurrence.")
+                    duplicatePlacements.forEachIndexed { index, placement ->
+                        Text("Existing location: this folder · occurrence ${index + 1} (entry #${placement.id})")
+                    }
+                }
+            },
+            confirmButton = {
+                TextButton(onClick = {
+                    parentFolderId?.let { folderId ->
+                        folderViewModel.addMediaPlacement(folderId, profileId, mediaId)
+                    }
+                    duplicateMediaId = null
+                    duplicatePlacements = emptyList()
+                }) { Text("Add again") }
+            },
+            dismissButton = {
+                TextButton(onClick = {
+                    duplicateMediaId = null
+                    duplicatePlacements = emptyList()
+                }) { Text("Cancel") }
+            }
+        )
     }
 
     if (showCreateDialog) {
@@ -247,7 +325,7 @@ fun FoldersScreen() {
 
     if (showAlbumDialog && parentFolderId != null) {
         val linkedIds = albumReferences.mapNotNull { it.albumId }.toSet()
-        val availableAlbums = deviceAlbums.filterNot { it.id in linkedIds }
+        val availableAlbums = visibleAlbums.filterNot { it.id in linkedIds }
         AlertDialog(
             onDismissRequest = { showAlbumDialog = false },
             title = { Text("Add device album") },
@@ -284,12 +362,12 @@ private fun FolderLiveAlbumMedia(
     val media by remember(albumId) {
         folderViewModel.observeAlbumMedia(albumId)
     }.collectAsStateWithLifecycle(initialValue = emptyList())
-    if (media.isEmpty()) {
-        Text("No media currently in this album.", style = MaterialTheme.typography.bodySmall)
-    } else {
-        media.forEach { item ->
-            Text(item.label, style = MaterialTheme.typography.bodySmall)
-        }
+    Text("Live contents: ${media.size} items", style = MaterialTheme.typography.bodySmall)
+    media.take(5).forEach { item ->
+        Text(item.label, style = MaterialTheme.typography.bodySmall)
+    }
+    if (media.size > 5) {
+        Text("${media.size - 5} more items", style = MaterialTheme.typography.bodySmall)
     }
 }
 
