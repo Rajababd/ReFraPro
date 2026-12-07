@@ -11,6 +11,7 @@ import kotlinx.coroutines.launch
 
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
@@ -23,12 +24,13 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Card
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Tab
 import androidx.compose.material3.TabRow
-import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
@@ -69,6 +71,7 @@ fun FoldersScreen() {
     var parentFolderName by rememberSaveable { mutableStateOf<String?>(null) }
     var folderNavigationStack by remember { mutableStateOf<List<FolderEntry>>(emptyList()) }
     var selectedTab by rememberSaveable { mutableStateOf(0) }
+    var showContentsSortMenu by remember { mutableStateOf(false) }
     var showCreateDialog by rememberSaveable { mutableStateOf(false) }
     var showDeleteDialog by remember { mutableStateOf<FolderEntry?>(null) }
     var showAlbumDialog by remember { mutableStateOf(false) }
@@ -205,20 +208,46 @@ fun FoldersScreen() {
                         horizontalArrangement = Arrangement.SpaceBetween
                     ) {
                         Column(modifier = Modifier.weight(1f)) {
-                            Text("Include subfolder contents", style = MaterialTheme.typography.titleSmall)
+                            Text("Contents view", style = MaterialTheme.typography.titleSmall)
                             Text(
-                                "When enabled, media from every nested folder is included.",
+                                "Choose which folder levels contribute media to this view.",
                                 style = MaterialTheme.typography.bodySmall
                             )
                         }
-                        Switch(
-                            checked = currentFolder?.includeDescendantMedia ?: true,
-                            onCheckedChange = { include ->
-                                parentFolderId?.let {
-                                    folderViewModel.setIncludeDescendantMedia(it, profileId, include)
-                                }
+                        Box {
+                            TextButton(onClick = { showContentsSortMenu = true }) {
+                                Text(
+                                    if (currentFolder?.includeDescendantMedia == true) {
+                                        "Recursive Contents"
+                                    } else {
+                                        "Direct Contents"
+                                    }
+                                )
                             }
-                        )
+                            DropdownMenu(
+                                expanded = showContentsSortMenu,
+                                onDismissRequest = { showContentsSortMenu = false }
+                            ) {
+                                DropdownMenuItem(
+                                    text = { Text("Direct Contents") },
+                                    onClick = {
+                                        parentFolderId?.let {
+                                            folderViewModel.setIncludeDescendantMedia(it, profileId, false)
+                                        }
+                                        showContentsSortMenu = false
+                                    }
+                                )
+                                DropdownMenuItem(
+                                    text = { Text("Recursive Contents") },
+                                    onClick = {
+                                        parentFolderId?.let {
+                                            folderViewModel.setIncludeDescendantMedia(it, profileId, true)
+                                        }
+                                        showContentsSortMenu = false
+                                    }
+                                )
+                            }
+                        }
                     }
                     if (currentFolder?.includeDescendantMedia == true) {
                         Text("Recursive media contents", style = MaterialTheme.typography.titleSmall)
