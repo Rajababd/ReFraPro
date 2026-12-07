@@ -191,6 +191,12 @@ interface FolderEntryDao {
         INNER JOIN folder_entries album_ref
             ON album_ref.albumId = media.albumID AND album_ref.entryType = 'ALBUM'
         WHERE album_ref.folderId IN (SELECT id FROM folder_tree)
+          AND (
+              :profileId = 0 OR EXISTS (
+                  SELECT 1 FROM profile_albums
+                  WHERE profileId = :profileId AND albumId = album_ref.albumId
+              )
+          )
           AND (:profileId = 0 OR media.id IN (SELECT id FROM profile_media_ids))
           AND (
               :profileId = 0 OR NOT EXISTS (
@@ -257,6 +263,12 @@ interface FolderEntryDao {
         INNER JOIN media ON media.id = :mediaId AND media.albumID = album_ref.albumId
         WHERE album_ref.entryType = 'ALBUM'
           AND album_ref.folderId IN (SELECT id FROM folder_tree)
+          AND (
+              :profileId = 0 OR EXISTS (
+                  SELECT 1 FROM profile_albums
+                  WHERE profileId = :profileId AND albumId = album_ref.albumId
+              )
+          )
           AND (:profileId = 0 OR :mediaId IN (SELECT id FROM profile_media_ids))
           AND (
               :profileId = 0 OR NOT EXISTS (
@@ -309,6 +321,12 @@ interface FolderEntryDao {
           AND EXISTS (
               SELECT 1 FROM folder_entries owner
               WHERE owner.id = :folderId AND owner.entryType = 'FOLDER' AND owner.profileId = :profileId
+          )
+          AND (
+              :profileId = 0 OR EXISTS (
+                  SELECT 1 FROM profile_albums
+                  WHERE profileId = :profileId AND albumId = folder_entries.albumId
+              )
           )
         ORDER BY sortOrder ASC, addedAt ASC, id ASC
     """)

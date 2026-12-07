@@ -73,11 +73,17 @@ class FolderViewModel @Inject constructor(
                 kotlinx.coroutines.flow.flowOf(emptySet())
             } else {
                 repository.getProfileMediaIds(profileId).map { it.toSet() }
+            },
+            if (profileId == com.dot.gallery.domain.model.Profile.ALL_PHOTOS_ID) {
+                kotlinx.coroutines.flow.flowOf(emptySet())
+            } else {
+                repository.getAlbumIdsInProfile(profileId).map { it.toSet() }
             }
-        ) { media, excludedIds, profileMediaIds ->
+        ) { media, excludedIds, profileMediaIds, profileAlbumIds ->
             media.filter { item ->
                 item.id !in excludedIds &&
-                    (profileId == com.dot.gallery.domain.model.Profile.ALL_PHOTOS_ID || item.id in profileMediaIds)
+                    (profileId == com.dot.gallery.domain.model.Profile.ALL_PHOTOS_ID ||
+                        (item.id in profileMediaIds && albumId in profileAlbumIds))
             }
         }
 
