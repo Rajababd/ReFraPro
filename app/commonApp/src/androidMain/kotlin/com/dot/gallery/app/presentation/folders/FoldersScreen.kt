@@ -607,7 +607,7 @@ private fun FolderLiveAlbumMedia(
         folderViewModel.observeAlbumMedia(folderId, profileId, albumId)
     }.collectAsStateWithLifecycle(initialValue = emptyList())
     Text("Live contents: ${media.size} items", style = MaterialTheme.typography.bodySmall)
-    media.take(5).forEach { item ->
+    media.forEach { item ->
         Row(
             modifier = Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.SpaceBetween
@@ -620,9 +620,6 @@ private fun FolderLiveAlbumMedia(
                 folderViewModel.excludeMediaFromFolder(folderId, profileId, item.id)
             }) { Text("Hide") }
         }
-    }
-    if (media.size > 5) {
-        Text("${media.size - 5} more items", style = MaterialTheme.typography.bodySmall)
     }
 }
 
