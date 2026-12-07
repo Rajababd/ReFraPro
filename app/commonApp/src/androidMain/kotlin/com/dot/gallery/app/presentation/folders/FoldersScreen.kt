@@ -97,15 +97,15 @@ fun FoldersScreen() {
         if (parentFolderId != null) folderViewModel.observeRecursiveMedia(parentFolderId!!, profileId)
         else kotlinx.coroutines.flow.flowOf(emptyList())
     }.collectAsStateWithLifecycle(initialValue = emptyList())
-    val directMedia by remember(parentFolderId) {
+    val directMedia by remember(parentFolderId, profileId) {
         parentFolderId?.let { folderViewModel.observeDirectMedia(it, profileId) }
             ?: kotlinx.coroutines.flow.flowOf(emptyList())
     }.collectAsStateWithLifecycle(initialValue = emptyList())
-    val placements by remember(parentFolderId) {
+    val placements by remember(parentFolderId, profileId) {
         parentFolderId?.let { folderViewModel.observeMediaPlacements(it, profileId) }
             ?: kotlinx.coroutines.flow.flowOf(emptyList())
     }.collectAsStateWithLifecycle(initialValue = emptyList())
-    val albumReferences by remember(parentFolderId) {
+    val albumReferences by remember(parentFolderId, profileId) {
         parentFolderId?.let { folderViewModel.observeAlbumReferences(it, profileId) }
             ?: kotlinx.coroutines.flow.flowOf(emptyList())
     }.collectAsStateWithLifecycle(initialValue = emptyList())
@@ -122,6 +122,11 @@ fun FoldersScreen() {
     LaunchedEffect(profileId) {
         parentFolderId = null
         parentFolderName = null
+        duplicateMediaId = null
+        duplicatePlacements = emptyList()
+        showDeleteDialog = null
+        renameFolderTarget = null
+        showAlbumDialog = false
     }
 
     Scaffold(
@@ -471,7 +476,7 @@ private fun FolderLiveAlbumMedia(
     albumId: Long,
     folderViewModel: FolderViewModel
 ) {
-    val media by remember(folderId, albumId) {
+    val media by remember(folderId, profileId, albumId) {
         folderViewModel.observeAlbumMedia(folderId, profileId, albumId)
     }.collectAsStateWithLifecycle(initialValue = emptyList())
     Text("Live contents: ${media.size} items", style = MaterialTheme.typography.bodySmall)
