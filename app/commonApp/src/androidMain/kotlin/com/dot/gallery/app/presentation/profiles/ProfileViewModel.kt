@@ -216,6 +216,24 @@ class ProfileViewModel @Inject constructor(
             }
         }
 
+    /** Media visible inside a profile, including All Photos' persisted exclusions. */
+    fun mediaIdsInProfile(profileId: Long): Flow<Set<Long>> =
+        if (profileId == Profile.ALL_PHOTOS_ID) {
+            combine(repository.getMedia(), dataStore.data) { mediaState, prefs ->
+                val excludedMedia = prefs[ALL_PHOTOS_EXCLUDED_MEDIA_IDS].orEmpty()
+                val excludedAlbums = prefs[ALL_PHOTOS_EXCLUDED_ALBUM_IDS].orEmpty()
+                mediaState.data.orEmpty().asSequence()
+                    .filterNot { item ->
+                        item.id.toString() in excludedMedia ||
+                            item.albumID.toString() in excludedAlbums
+                    }
+                    .map { it.id }
+                    .toSet()
+            }
+        } else {
+            repository.getProfileMediaIds(profileId).map { it.toSet() }
+        }
+
     /** Profiles that already contain at least one of the selected albums. */
     suspend fun profilesContainingAlbums(albumIds: List<Long>): Set<Long> {
         val ids = albumIds.distinct().toSet()
