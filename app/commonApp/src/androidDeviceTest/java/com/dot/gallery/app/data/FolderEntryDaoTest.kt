@@ -109,6 +109,19 @@ class FolderEntryDaoTest {
     }
 
     @Test
+    fun folderMoveCycleCheckAllowsAncestorsAndRejectsDescendants() = runBlocking {
+        seedProfile()
+        val dao = db.getFolderEntryDao()
+        val parentId = dao.insert(FolderEntry.folder("Parent", profileId))
+        val childId = dao.insert(FolderEntry.folder("Child", profileId, parentId))
+        val grandchildId = dao.insert(FolderEntry.folder("Grandchild", profileId, childId))
+
+        assertTrue(dao.wouldCreateCycle(parentId, profileId, grandchildId))
+        assertFalse(dao.wouldCreateCycle(childId, profileId, parentId))
+        assertFalse(dao.wouldCreateCycle(parentId, profileId, 999L))
+    }
+
+    @Test
     fun folderQueriesDoNotExposeMediaOutsideTheActiveProfile() = runBlocking {
         seedProfile()
         db.getProfileDao().insertProfile(Profile(id = 22L, name = "Other"))
