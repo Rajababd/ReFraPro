@@ -130,6 +130,9 @@ fun FoldersScreen() {
         showDeleteDialog = null
         renameFolderTarget = null
         showAlbumDialog = false
+        moveFolderTarget = null
+        moveDestinations = emptyList()
+        moveFailed = false
     }
 
     Scaffold(
@@ -289,7 +292,7 @@ fun FoldersScreen() {
                                     val descendants = mutableSetOf<Long>()
                                     var frontier = setOf(child.id)
                                     while (frontier.isNotEmpty()) {
-                                        val next = all.filter { it.parentFolderId in frontier }
+                                        val next = all.filter { it.parentFolderId != null && it.parentFolderId in frontier }
                                             .map { it.id }.toSet() - descendants
                                         descendants.addAll(next)
                                         frontier = next
