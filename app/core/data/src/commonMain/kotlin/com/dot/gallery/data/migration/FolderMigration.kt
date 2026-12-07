@@ -23,12 +23,12 @@ val MIGRATION_58_59 = object : Migration(58, 59) {
                 `id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL,
                 `name` TEXT NOT NULL,
                 `parentFolderId` INTEGER,
-                `profileId` INTEGER NOT NULL DEFAULT 0,
+                `profileId` INTEGER NOT NULL,
                 `coverMediaId` INTEGER,
-                `isPinned` INTEGER NOT NULL DEFAULT 0,
-                `sortOrder` INTEGER NOT NULL DEFAULT 0,
-                `mediaSortMode` TEXT NOT NULL DEFAULT 'ADDED_DESC',
-                `includeDescendantMedia` INTEGER NOT NULL DEFAULT 1,
+                `isPinned` INTEGER NOT NULL,
+                `sortOrder` INTEGER NOT NULL,
+                `mediaSortMode` TEXT NOT NULL,
+                `includeDescendantMedia` INTEGER NOT NULL,
                 `createdAt` INTEGER NOT NULL,
                 `updatedAt` INTEGER NOT NULL,
                 FOREIGN KEY(`parentFolderId`) REFERENCES `folders`(`id`)
@@ -46,7 +46,7 @@ val MIGRATION_58_59 = object : Migration(58, 59) {
                 `folderId` INTEGER NOT NULL,
                 `mediaId` INTEGER NOT NULL,
                 `addedAt` INTEGER NOT NULL,
-                `sortOrder` INTEGER NOT NULL DEFAULT 0,
+                `sortOrder` INTEGER NOT NULL,
                 FOREIGN KEY(`folderId`) REFERENCES `folders`(`id`)
                     ON UPDATE NO ACTION ON DELETE CASCADE
             )
