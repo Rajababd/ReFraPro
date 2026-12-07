@@ -58,9 +58,17 @@ class FolderViewModel @Inject constructor(
     fun observeAlbumMedia(folderId: Long, profileId: Long, albumId: Long): Flow<List<UriMedia>> =
         kotlinx.coroutines.flow.combine(
             repository.getMediaByAlbumId(albumId).map { it.data.orEmpty() },
-            repository.getFolderExcludedMedia(folderId, profileId).map { rows -> rows.mapNotNull { it.mediaId }.toSet() }
-        ) { media, excludedIds ->
-            media.filterNot { it.id in excludedIds }
+            repository.getFolderExcludedMedia(folderId, profileId).map { rows -> rows.mapNotNull { it.mediaId }.toSet() },
+            if (profileId == com.dot.gallery.domain.model.Profile.ALL_PHOTOS_ID) {
+                kotlinx.coroutines.flow.flowOf(emptySet())
+            } else {
+                repository.getProfileMediaIds(profileId).map { it.toSet() }
+            }
+        ) { media, excludedIds, profileMediaIds ->
+            media.filter { item ->
+                item.id !in excludedIds &&
+                    (profileId == com.dot.gallery.domain.model.Profile.ALL_PHOTOS_ID || item.id in profileMediaIds)
+            }
         }
 
     fun excludeMediaFromFolder(folderId: Long, profileId: Long, mediaId: Long) {

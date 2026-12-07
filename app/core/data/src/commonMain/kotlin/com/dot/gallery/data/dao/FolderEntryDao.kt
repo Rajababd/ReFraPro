@@ -113,6 +113,13 @@ interface FolderEntryDao {
      * preserves duplicate placements: one media row may be returned once per occurrence.
      */
     @Query("""
+        WITH profile_media_ids(id) AS (
+            SELECT mediaId FROM profile_media WHERE profileId = :profileId
+            UNION
+            SELECT m.id FROM media m
+            INNER JOIN profile_albums pa
+                ON pa.profileId = :profileId AND m.albumID = pa.albumId
+        )
         SELECT media.* FROM media
         INNER JOIN folder_entries placement ON placement.mediaId = media.id
         WHERE placement.folderId = :folderId
@@ -120,6 +127,15 @@ interface FolderEntryDao {
           AND EXISTS (
               SELECT 1 FROM folder_entries owner
               WHERE owner.id = :folderId AND owner.entryType = 'FOLDER' AND owner.profileId = :profileId
+          )
+          AND (
+              :profileId = 0 OR media.id IN (SELECT id FROM profile_media_ids)
+          )
+          AND (
+              :profileId = 0 OR NOT EXISTS (
+                  SELECT 1 FROM profile_excluded_media excluded
+                  WHERE excluded.profileId = :profileId AND excluded.mediaId = media.id
+              )
           )
         ORDER BY placement.sortOrder ASC, placement.addedAt DESC, placement.id DESC
     """)
@@ -140,16 +156,37 @@ interface FolderEntryDao {
             INNER JOIN folder_tree parent ON child.parentFolderId = parent.id
             WHERE child.entryType = 'FOLDER'
               AND child.profileId = :profileId
+        ),
+        profile_media_ids(id) AS (
+            SELECT mediaId FROM profile_media WHERE profileId = :profileId
+            UNION
+            SELECT m.id FROM media m
+            INNER JOIN profile_albums pa
+                ON pa.profileId = :profileId AND m.albumID = pa.albumId
         )
         SELECT media.* FROM media
         INNER JOIN folder_entries placement
             ON placement.mediaId = media.id AND placement.entryType = 'MEDIA'
         WHERE placement.folderId IN (SELECT id FROM folder_tree)
+          AND (:profileId = 0 OR media.id IN (SELECT id FROM profile_media_ids))
+          AND (
+              :profileId = 0 OR NOT EXISTS (
+                  SELECT 1 FROM profile_excluded_media excluded
+                  WHERE excluded.profileId = :profileId AND excluded.mediaId = media.id
+              )
+          )
         UNION ALL
         SELECT media.* FROM media
         INNER JOIN folder_entries album_ref
             ON album_ref.albumId = media.albumID AND album_ref.entryType = 'ALBUM'
         WHERE album_ref.folderId IN (SELECT id FROM folder_tree)
+          AND (:profileId = 0 OR media.id IN (SELECT id FROM profile_media_ids))
+          AND (
+              :profileId = 0 OR NOT EXISTS (
+                  SELECT 1 FROM profile_excluded_media excluded
+                  WHERE excluded.profileId = :profileId AND excluded.mediaId = media.id
+              )
+          )
           AND NOT EXISTS (
               SELECT 1 FROM folder_entries excluded
               WHERE excluded.folderId = album_ref.folderId
@@ -181,16 +218,37 @@ interface FolderEntryDao {
             INNER JOIN folder_tree parent ON child.parentFolderId = parent.id
             WHERE child.entryType = 'FOLDER'
               AND child.profileId = :profileId
+        ),
+        profile_media_ids(id) AS (
+            SELECT mediaId FROM profile_media WHERE profileId = :profileId
+            UNION
+            SELECT m.id FROM media m
+            INNER JOIN profile_albums pa
+                ON pa.profileId = :profileId AND m.albumID = pa.albumId
         )
         SELECT placement.* FROM folder_entries placement
         WHERE placement.entryType = 'MEDIA'
           AND placement.mediaId = :mediaId
           AND placement.folderId IN (SELECT id FROM folder_tree)
+          AND (:profileId = 0 OR :mediaId IN (SELECT id FROM profile_media_ids))
+          AND (
+              :profileId = 0 OR NOT EXISTS (
+                  SELECT 1 FROM profile_excluded_media excluded
+                  WHERE excluded.profileId = :profileId AND excluded.mediaId = :mediaId
+              )
+          )
         UNION ALL
         SELECT album_ref.* FROM folder_entries album_ref
         INNER JOIN media ON media.id = :mediaId AND media.albumID = album_ref.albumId
         WHERE album_ref.entryType = 'ALBUM'
           AND album_ref.folderId IN (SELECT id FROM folder_tree)
+          AND (:profileId = 0 OR :mediaId IN (SELECT id FROM profile_media_ids))
+          AND (
+              :profileId = 0 OR NOT EXISTS (
+                  SELECT 1 FROM profile_excluded_media excluded
+                  WHERE excluded.profileId = :profileId AND excluded.mediaId = :mediaId
+              )
+          )
           AND NOT EXISTS (
               SELECT 1 FROM folder_entries excluded
               WHERE excluded.folderId = album_ref.folderId
@@ -267,6 +325,22 @@ interface FolderEntryDao {
           AND EXISTS (
               SELECT 1 FROM folder_entries owner
               WHERE owner.id = :folderId AND owner.entryType = 'FOLDER' AND owner.profileId = :profileId
+          )
+          AND (
+              :profileId = 0 OR (
+                  media.id IN (
+                      SELECT pm.mediaId FROM profile_media pm WHERE pm.profileId = :profileId
+                      UNION
+                      SELECT m.id FROM media m
+                      INNER JOIN profile_albums pa
+                          ON pa.profileId = :profileId AND m.albumID = pa.albumId
+                  )
+                  AND NOT EXISTS (
+                      SELECT 1 FROM profile_excluded_media profile_excluded
+                      WHERE profile_excluded.profileId = :profileId
+                        AND profile_excluded.mediaId = media.id
+                  )
+              )
           )
         ORDER BY excluded.addedAt DESC, excluded.id DESC
     """)
