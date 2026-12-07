@@ -2069,6 +2069,9 @@ class MediaRepositoryImpl(
 
     override suspend fun addMediaPlacementToFolder(folderId: Long, profileId: Long, mediaId: Long): Long? {
         if (!folderEntryDao.belongsToProfile(folderId, profileId)) return null
+        if (profileId != Profile.ALL_PHOTOS_ID &&
+            mediaId !in database.getProfileDao().getProfileMediaIds(profileId).first()
+        ) return null
         return folderEntryDao.insert(FolderEntry.mediaPlacement(folderId, mediaId))
     }
 
@@ -2080,6 +2083,9 @@ class MediaRepositoryImpl(
 
     override suspend fun addAlbumToFolder(folderId: Long, profileId: Long, albumId: Long): Boolean {
         if (!folderEntryDao.belongsToProfile(folderId, profileId)) return false
+        if (profileId != Profile.ALL_PHOTOS_ID &&
+            albumId !in database.getProfileDao().getAlbumIdsAsync(profileId)
+        ) return false
         return folderEntryDao.addAlbumReference(folderId, albumId)
     }
 
