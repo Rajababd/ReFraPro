@@ -10,7 +10,6 @@ import com.dot.gallery.data.InternalDatabase
 import com.dot.gallery.domain.model.FolderEntry
 import com.dot.gallery.domain.model.Profile
 import com.dot.gallery.domain.model.ProfileAlbum
-import com.dot.gallery.domain.model.ProfileMedia
 import com.dot.gallery.domain.model.UriMedia
 import com.dot.gallery.domain.uri.parseUri
 import kotlinx.coroutines.flow.first
