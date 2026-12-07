@@ -276,11 +276,11 @@ fun FoldersScreen() {
                     }
                     if (currentFolder?.includeDescendantMedia == true) {
                         Text("Recursive media contents", style = MaterialTheme.typography.titleSmall)
-                        if (recursiveMedia.isEmpty()) {
+                        if (visibleRecursiveMedia.isEmpty()) {
                             Text("No media in this folder tree.")
                         } else {
                             LazyRow(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                                items(recursiveMedia, key = { "${it.entryId}-${it.media.id}" }) { occurrence ->
+                                items(visibleRecursiveMedia, key = { "${it.entryId}-${it.media.id}" }) { occurrence ->
                                     val media = occurrence.media
                                     val sourceLabel = occurrence.sourceAlbumId?.let { albumId ->
                                         visibleAlbums.firstOrNull { it.id == albumId }?.label ?: "Album $albumId"
@@ -315,12 +315,13 @@ fun FoldersScreen() {
                         }
                     } else {
                         Text("Direct media placements", style = MaterialTheme.typography.titleSmall)
-                    if (placements.isEmpty()) {
+                    if (visibleDirectPlacements.isEmpty()) {
                         Text("No directly added photos or videos.")
                     } else {
                         LazyRow(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                            itemsIndexed(directMedia, key = { index, _ -> "direct-$index" }) { index, media ->
-                                val placement = placements.getOrNull(index)
+                            itemsIndexed(visibleDirectPlacements, key = { index, pair -> "direct-${pair.first.id}-$index" }) { index, pair ->
+                                val placement = pair.first
+                                val media = pair.second
                                 Column(modifier = Modifier.padding(end = 4.dp)) {
                                     FolderMediaThumbnail(media, emptyMetadataState, eventHandler)
                                     Text("${media.label} · Occurrence ${index + 1}", style = MaterialTheme.typography.bodySmall)
@@ -336,15 +337,16 @@ fun FoldersScreen() {
                     }
                     if (currentFolder?.includeDescendantMedia != true) {
                         Text("Media from linked albums", style = MaterialTheme.typography.titleSmall)
-                        if (albumReferences.isEmpty()) {
+                        if (visibleAlbumReferences.isEmpty()) {
                             Text("Link albums from the Groups tab to include their current media here.")
                         } else {
-                            albumReferences.forEach { reference ->
+                            visibleAlbumReferences.forEach { reference ->
                                 val albumId = reference.albumId ?: return@forEach
                                 FolderLiveAlbumMedia(
                                     folderId = parentFolderId!!,
                                     profileId = profileId,
                                     albumId = albumId,
+                                    visibleMediaIds = visibleMediaIds,
                                     folderViewModel = folderViewModel,
                                     metadataState = emptyMetadataState,
                                     eventHandler = eventHandler
@@ -353,11 +355,11 @@ fun FoldersScreen() {
                         }
                     }
                     Text("Excluded from linked albums", style = MaterialTheme.typography.titleSmall)
-                    if (excludedMedia.isEmpty()) {
+                    if (visibleExcludedMedia.isEmpty()) {
                         Text("No excluded media.")
                     } else {
                         LazyRow(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                            items(excludedMedia, key = { it.id }) { item ->
+                            items(visibleExcludedMedia, key = { it.id }) { item ->
                                 Column(modifier = Modifier.padding(end = 4.dp)) {
                                     FolderMediaThumbnail(item, emptyMetadataState, eventHandler)
                                     Text(item.label, style = MaterialTheme.typography.bodySmall)
@@ -403,7 +405,7 @@ fun FoldersScreen() {
                         )
                     }
                     Text("Linked device albums", style = MaterialTheme.typography.titleSmall)
-                    if (albumReferences.isEmpty()) Text("No linked albums.")
+                    if (visibleAlbumReferences.isEmpty()) Text("No linked albums.")
                     albumReferences.forEach { reference ->
                         Row(
                             modifier = Modifier.fillMaxWidth(),
@@ -703,12 +705,14 @@ private fun FolderLiveAlbumMedia(
     folderId: Long,
     profileId: Long,
     albumId: Long,
+    visibleMediaIds: Set<Long>,
     folderViewModel: FolderViewModel,
     metadataState: androidx.compose.runtime.State<MediaMetadataState>,
     eventHandler: com.dot.gallery.domain.util.EventHandler
 ) {
-    val media by remember(folderId, profileId, albumId) {
+    val media by remember(folderId, profileId, albumId, visibleMediaIds) {
         folderViewModel.observeAlbumMedia(folderId, profileId, albumId)
+            .map { items -> items.filter { it.id in visibleMediaIds } }
     }.collectAsStateWithLifecycle(initialValue = emptyList())
     Text("Live contents: ${media.size} items", style = MaterialTheme.typography.bodySmall)
     LazyRow(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
