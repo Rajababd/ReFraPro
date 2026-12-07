@@ -61,6 +61,8 @@ fun FoldersScreen() {
     var showDeleteDialog by remember { mutableStateOf<FolderEntry?>(null) }
     var showAlbumDialog by remember { mutableStateOf(false) }
     var folderName by rememberSaveable { mutableStateOf("") }
+    var renameFolderTarget by remember { mutableStateOf<FolderEntry?>(null) }
+    var renameFolderName by rememberSaveable { mutableStateOf("") }
     var duplicateMediaId by remember { mutableStateOf<Long?>(null) }
     var duplicatePlacements by remember { mutableStateOf(emptyList<FolderDuplicateLocation>()) }
     val scope = rememberCoroutineScope()
@@ -267,7 +269,11 @@ fun FoldersScreen() {
                                 parentFolderName = child.name
                                 selectedTab = 0
                             },
-                            onDelete = { showDeleteDialog = child }
+                            onDelete = { showDeleteDialog = child },
+                            onRename = {
+                                renameFolderTarget = child
+                                renameFolderName = child.name.orEmpty()
+                            }
                         )
                     }
                     Text("Linked device albums", style = MaterialTheme.typography.titleSmall)
@@ -297,7 +303,11 @@ fun FoldersScreen() {
                                 parentFolderName = folder.name
                                 selectedTab = 0
                             },
-                            onDelete = { showDeleteDialog = folder }
+                            onDelete = { showDeleteDialog = folder },
+                            onRename = {
+                                renameFolderTarget = folder
+                                renameFolderName = folder.name.orEmpty()
+                            }
                         )
                     }
                 }
@@ -367,6 +377,33 @@ fun FoldersScreen() {
             },
             dismissButton = {
                 TextButton(onClick = { showCreateDialog = false }) { Text("Cancel") }
+            }
+        )
+    }
+
+    renameFolderTarget?.let { folder ->
+        AlertDialog(
+            onDismissRequest = { renameFolderTarget = null },
+            title = { Text("Rename folder") },
+            text = {
+                OutlinedTextField(
+                    value = renameFolderName,
+                    onValueChange = { renameFolderName = it },
+                    label = { Text("Folder name") },
+                    singleLine = true
+                )
+            },
+            confirmButton = {
+                TextButton(
+                    enabled = renameFolderName.isNotBlank(),
+                    onClick = {
+                        folderViewModel.renameFolder(folder.id, profileId, renameFolderName.trim())
+                        renameFolderTarget = null
+                    }
+                ) { Text("Save") }
+            },
+            dismissButton = {
+                TextButton(onClick = { renameFolderTarget = null }) { Text("Cancel") }
             }
         )
     }
@@ -458,7 +495,8 @@ private fun FolderLiveAlbumMedia(
 private fun FolderRow(
     folder: FolderEntry,
     onOpen: () -> Unit,
-    onDelete: () -> Unit
+    onDelete: () -> Unit,
+    onRename: () -> Unit
 ) {
     Card(modifier = Modifier.fillMaxWidth()) {
         Row(
@@ -469,7 +507,10 @@ private fun FolderRow(
                 Text(folder.name.orEmpty(), style = MaterialTheme.typography.titleMedium)
                 Text("Open folder", style = MaterialTheme.typography.bodySmall)
             }
-            TextButton(onClick = onDelete) { Text("Delete") }
+            Column {
+                TextButton(onClick = onRename) { Text("Rename") }
+                TextButton(onClick = onDelete) { Text("Delete") }
+            }
         }
     }
 }
