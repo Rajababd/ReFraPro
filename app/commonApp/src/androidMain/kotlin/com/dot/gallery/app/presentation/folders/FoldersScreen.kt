@@ -16,9 +16,11 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Card
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
@@ -31,6 +33,7 @@ import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -39,6 +42,12 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
+import com.dot.gallery.core.LocalEventHandler
+import com.dot.gallery.core.navigate
+import com.dot.gallery.core.presentation.util.Screen
+import com.dot.gallery.core.presentation.components.MediaImage
+import com.dot.gallery.data.model.MediaMetadataState
+import com.dot.gallery.domain.model.UriMedia
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.dot.gallery.app.presentation.profiles.ProfileViewModel
 import com.dot.gallery.domain.model.FolderEntry
@@ -50,6 +59,8 @@ import com.dot.gallery.injection.injectViewModel
 @Composable
 fun FoldersScreen() {
     val folderViewModel = injectViewModel<FolderViewModel> { folderViewModel }
+    val eventHandler = LocalEventHandler.current
+    val emptyMetadataState = remember { mutableStateOf(MediaMetadataState()) }
     val profileViewModel = injectViewModel<ProfileViewModel> { profileViewModel }
     val profileId by profileViewModel.activeProfileId.collectAsStateWithLifecycle()
     val visibleAlbums by remember(profileId) { profileViewModel.albumsInProfile(profileId) }
@@ -207,6 +218,7 @@ fun FoldersScreen() {
                             Text("No media in this folder tree.")
                         } else {
                             recursiveMedia.forEachIndexed { index, media ->
+                                FolderMediaThumbnail(media, emptyMetadataState.value, eventHandler)
                                 Text("${media.label}  •  Occurrence ${index + 1}")
                             }
                         }
@@ -221,7 +233,10 @@ fun FoldersScreen() {
                                 modifier = Modifier.fillMaxWidth(),
                                 horizontalArrangement = Arrangement.SpaceBetween
                             ) {
-                                Text("${media.label}  •  Occurrence ${index + 1}")
+                                Row(verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
+                                    FolderMediaThumbnail(media, emptyMetadataState.value, eventHandler)
+                                    Text("${media.label}  •  Occurrence ${index + 1}")
+                                }
                                 if (placement != null) {
                                     TextButton(onClick = {
                                         folderViewModel.removeMediaPlacement(parentFolderId!!, profileId, placement.id)
@@ -262,7 +277,10 @@ fun FoldersScreen() {
                                 modifier = Modifier.fillMaxWidth(),
                                 horizontalArrangement = Arrangement.SpaceBetween
                             ) {
-                                Text(item.label, style = MaterialTheme.typography.bodySmall)
+                                Row(verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
+                                    FolderMediaThumbnail(item, emptyMetadataState.value, eventHandler)
+                                    Text(item.label, style = MaterialTheme.typography.bodySmall)
+                                }
                                 TextButton(onClick = {
                                     folderViewModel.includeMediaInFolder(parentFolderId!!, profileId, item.id)
                                 }) { Text("Restore") }
@@ -560,6 +578,23 @@ fun FoldersScreen() {
 
 
 @Composable
+private fun FolderMediaThumbnail(
+    media: UriMedia,
+    metadataState: androidx.compose.runtime.State<MediaMetadataState>,
+    eventHandler: com.dot.gallery.domain.util.EventHandler
+) {
+    MediaImage(
+        modifier = Modifier.size(72.dp),
+        media = media,
+        metadataState = metadataState,
+        aspectRatio = 1f,
+        canClick = { true },
+        onMediaClick = { eventHandler.navigate(Screen.MediaViewScreen.idAndAlbum(it.id, -1L)) },
+        onItemSelect = {}
+    )
+}
+
+@Composable
 private fun FolderLiveAlbumMedia(
     folderId: Long,
     profileId: Long,
@@ -575,7 +610,10 @@ private fun FolderLiveAlbumMedia(
             modifier = Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.SpaceBetween
         ) {
-            Text(item.label, style = MaterialTheme.typography.bodySmall)
+            Row(verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
+                FolderMediaThumbnail(item, emptyMetadataState = null, eventHandler = null)
+                Text(item.label, style = MaterialTheme.typography.bodySmall)
+            }
             TextButton(onClick = {
                 folderViewModel.excludeMediaFromFolder(folderId, profileId, item.id)
             }) { Text("Hide") }
