@@ -402,37 +402,45 @@ fun FoldersScreen() {
 
             if (parentFolderId == null) {
                 Text("Your folders", style = MaterialTheme.typography.titleMedium)
-                LazyColumn(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    items(folders, key = { it.id }) { folder ->
-                        FolderRow(
-                            folder = folder,
-                            onOpen = {
-                                folderNavigationStack = emptyList()
-                                parentFolderId = folder.id
-                                parentFolderName = folder.name
-                                selectedTab = 0
-                            },
-                            onDelete = { showDeleteDialog = folder },
-                            onRename = {
-                                renameFolderTarget = folder
-                                renameFolderName = folder.name.orEmpty()
-                            },
-                            onMove = {
-                                moveFolderTarget = folder
-                                scope.launch {
-                                    val all = folderViewModel.getAllFolders(profileId)
-                                    val descendants = mutableSetOf<Long>()
-                                    var frontier = setOf(folder.id)
-                                    while (frontier.isNotEmpty()) {
-                                        val next = all.filter { it.parentFolderId in frontier }
-                                            .map { it.id }.toSet() - descendants
-                                        descendants.addAll(next)
-                                        frontier = next
+                if (folders.isEmpty()) {
+                    Text(
+                        "No folders yet. Create one to organize photos, videos, albums, and subfolders.",
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                } else {
+                    LazyColumn(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        items(folders, key = { it.id }) { folder ->
+                            FolderRow(
+                                folder = folder,
+                                onOpen = {
+                                    folderNavigationStack = emptyList()
+                                    parentFolderId = folder.id
+                                    parentFolderName = folder.name
+                                    selectedTab = 0
+                                },
+                                onDelete = { showDeleteDialog = folder },
+                                onRename = {
+                                    renameFolderTarget = folder
+                                    renameFolderName = folder.name.orEmpty()
+                                },
+                                onMove = {
+                                    moveFolderTarget = folder
+                                    scope.launch {
+                                        val all = folderViewModel.getAllFolders(profileId)
+                                        val descendants = mutableSetOf<Long>()
+                                        var frontier = setOf(folder.id)
+                                        while (frontier.isNotEmpty()) {
+                                            val next = all.filter { it.parentFolderId in frontier }
+                                                .map { it.id }.toSet() - descendants
+                                            descendants.addAll(next)
+                                            frontier = next
+                                        }
+                                        moveDestinations = all.filter { it.id != folder.id && it.id !in descendants }
                                     }
-                                    moveDestinations = all.filter { it.id != folder.id && it.id !in descendants }
                                 }
-                            }
-                        )
+                            )
+                        }
                     }
                 }
             }
