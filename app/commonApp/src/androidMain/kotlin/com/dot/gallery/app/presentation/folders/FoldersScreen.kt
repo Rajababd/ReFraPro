@@ -8,6 +8,7 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.compose.runtime.rememberCoroutineScope
 import com.dot.gallery.app.presentation.picker.PickerActivityContract
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.flow.map
 
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -406,7 +407,7 @@ fun FoldersScreen() {
                     }
                     Text("Linked device albums", style = MaterialTheme.typography.titleSmall)
                     if (visibleAlbumReferences.isEmpty()) Text("No linked albums.")
-                    albumReferences.forEach { reference ->
+                    visibleAlbumReferences.forEach { reference ->
                         Row(
                             modifier = Modifier.fillMaxWidth(),
                             horizontalArrangement = Arrangement.SpaceBetween
