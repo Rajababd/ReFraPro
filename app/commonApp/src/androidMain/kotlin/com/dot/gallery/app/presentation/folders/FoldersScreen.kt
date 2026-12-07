@@ -65,6 +65,7 @@ fun FoldersScreen() {
         .collectAsStateWithLifecycle(initialValue = emptyList())
     var parentFolderId by rememberSaveable { mutableStateOf<Long?>(null) }
     var parentFolderName by rememberSaveable { mutableStateOf<String?>(null) }
+    var folderNavigationStack by remember { mutableStateOf<List<FolderEntry>>(emptyList()) }
     var selectedTab by rememberSaveable { mutableStateOf(0) }
     var showCreateDialog by rememberSaveable { mutableStateOf(false) }
     var showDeleteDialog by remember { mutableStateOf<FolderEntry?>(null) }
@@ -134,6 +135,7 @@ fun FoldersScreen() {
     LaunchedEffect(profileId) {
         parentFolderId = null
         parentFolderName = null
+        folderNavigationStack = emptyList()
         duplicateMediaId = null
         duplicatePlacements = emptyList()
         showDeleteDialog = null
@@ -160,8 +162,10 @@ fun FoldersScreen() {
                 navigationIcon = {
                     if (parentFolderId != null) {
                         TextButton(onClick = {
-                            parentFolderId = null
-                            parentFolderName = null
+                            val previousFolder = folderNavigationStack.lastOrNull()
+                            folderNavigationStack = folderNavigationStack.dropLast(1)
+                            parentFolderId = previousFolder?.id
+                            parentFolderName = previousFolder?.name
                         }) { Text("Back") }
                     }
                 },
@@ -309,6 +313,7 @@ fun FoldersScreen() {
                         FolderRow(
                             folder = child,
                             onOpen = {
+                                currentFolder?.let { folderNavigationStack = folderNavigationStack + it }
                                 parentFolderId = child.id
                                 parentFolderName = child.name
                                 selectedTab = 0
@@ -358,6 +363,7 @@ fun FoldersScreen() {
                         FolderRow(
                             folder = folder,
                             onOpen = {
+                                folderNavigationStack = emptyList()
                                 parentFolderId = folder.id
                                 parentFolderName = folder.name
                                 selectedTab = 0
