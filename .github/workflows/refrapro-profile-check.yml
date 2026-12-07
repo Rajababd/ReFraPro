@@ -16,8 +16,17 @@ jobs:
     timeout-minutes: 90
     env:
       CMAKE_POLICY_VERSION_MINIMUM: "3.5"
+      SIGNING_STORE_PASSWORD: ${{ secrets.SIGNING_STORE_PASSWORD }}
+      SIGNING_KEY_ALIAS: ${{ secrets.SIGNING_KEY_ALIAS }}
+      SIGNING_KEY_PASSWORD: ${{ secrets.SIGNING_KEY_PASSWORD }}
+      SIGNING_KEYSTORE_BASE64: ${{ secrets.SIGNING_KEYSTORE_BASE64 }}
     steps:
       - uses: actions/checkout@v6
+      - name: Restore stable release signing key when configured
+        if: ${{ env.SIGNING_KEYSTORE_BASE64 != '' }}
+        run: |
+          printf '%s' "$SIGNING_KEYSTORE_BASE64" | base64 --decode > app/androidApp/release_key.jks
+          chmod 600 app/androidApp/release_key.jks
       - uses: actions/setup-java@v4
         with:
           distribution: temurin

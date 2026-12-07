@@ -158,7 +158,7 @@ tasks.configureEach {
 // Every build type is signed with the release key when its secrets are available. The
 // fallbacks below only apply on machines that do not export them, so local builds keep
 // working; CI exports the secrets and never takes the fallback path.
-val releaseSigningAvailable = listOf(
+val releaseSigningAvailable = file("release_key.jks").exists() && listOf(
     "SIGNING_STORE_PASSWORD",
     "SIGNING_KEY_ALIAS",
     "SIGNING_KEY_PASSWORD"
@@ -294,7 +294,11 @@ android {
                 "CONTENT_AUTHORITY",
                 "\"com.rajababd.refrapro.optimized.media_provider\""
             )
-            signingConfig = signingConfigs.getByName("debug")
+            signingConfig = if (releaseSigningAvailable) {
+                signingConfigs.getByName("release")
+            } else {
+                signingConfigs.getByName("debug")
+            }
         }
         create("staging") {
             initWith(getByName("release"))
