@@ -326,11 +326,9 @@ fun FoldersScreen() {
                                 Column(modifier = Modifier.padding(end = 4.dp)) {
                                     FolderMediaThumbnail(media, emptyMetadataState, eventHandler)
                                     Text("${media.label} · Occurrence ${index + 1}", style = MaterialTheme.typography.bodySmall)
-                                    if (placement != null) {
-                                        TextButton(onClick = {
-                                            folderViewModel.removeMediaPlacement(parentFolderId!!, profileId, placement.id)
-                                        }) { Text("Remove") }
-                                    }
+                                    TextButton(onClick = {
+                                        folderViewModel.removeMediaPlacement(parentFolderId!!, profileId, placement.id)
+                                    }) { Text("Remove") }
                                 }
                             }
                         }
