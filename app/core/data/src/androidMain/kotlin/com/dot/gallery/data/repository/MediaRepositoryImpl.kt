@@ -2084,6 +2084,12 @@ class MediaRepositoryImpl(
     override suspend fun getFolderMediaPlacements(folderId: Long, mediaId: Long): List<FolderEntry> =
         folderEntryDao.findMediaPlacements(folderId, mediaId)
 
+    override suspend fun getFolderMediaOccurrences(folderId: Long, profileId: Long, mediaId: Long): List<FolderEntry> =
+        folderEntryDao.findFolderMediaOccurrences(folderId, profileId, mediaId)
+
+    override suspend fun getFolderPath(folderId: Long, profileId: Long): List<String> =
+        folderEntryDao.getFolderPath(folderId, profileId)
+
     override suspend fun addMediaPlacementToFolder(folderId: Long, profileId: Long, mediaId: Long): Long? {
         if (!folderEntryDao.belongsToProfile(folderId, profileId)) return null
         if (profileId != Profile.ALL_PHOTOS_ID &&

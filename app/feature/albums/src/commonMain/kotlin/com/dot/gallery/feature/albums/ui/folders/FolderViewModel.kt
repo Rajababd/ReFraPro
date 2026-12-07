@@ -7,6 +7,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.dot.gallery.data.repository.CoreMediaRepository
 import com.dot.gallery.domain.model.FolderEntry
+import com.dot.gallery.domain.model.FolderEntryType
 import com.dot.gallery.domain.model.UriMedia
 import com.dot.gallery.domain.util.IODispatcher
 import kotlinx.coroutines.flow.Flow
@@ -18,6 +19,12 @@ import me.tatarka.inject.annotations.Inject
  * Coordinates profile-scoped folder operations. Destructive calls are exposed
  * as explicit actions so the UI can require confirmation before invoking them.
  */
+data class FolderDuplicateLocation(
+    val path: String,
+    val source: String,
+    val entryId: Long
+)
+
 class FolderViewModel @Inject constructor(
     private val repository: CoreMediaRepository
 ) : ViewModel() {
@@ -101,6 +108,25 @@ class FolderViewModel @Inject constructor(
 
     suspend fun getExistingPlacements(folderId: Long, mediaId: Long): List<FolderEntry> =
         repository.getFolderMediaPlacements(folderId, mediaId)
+
+    suspend fun getExistingLocations(
+        folderId: Long,
+        profileId: Long,
+        mediaId: Long
+    ): List<FolderDuplicateLocation> =
+        repository.getFolderMediaOccurrences(folderId, profileId, mediaId).mapNotNull { entry ->
+            val sourceFolderId = entry.folderId ?: return@mapNotNull null
+            val path = repository.getFolderPath(sourceFolderId, profileId).joinToString(" > ")
+            FolderDuplicateLocation(
+                path = path,
+                source = if (entry.entryType == FolderEntryType.ALBUM) {
+                    "Linked album ${entry.albumId}"
+                } else {
+                    "Direct placement"
+                },
+                entryId = entry.id
+            )
+        }
 
     fun addMediaPlacement(
         folderId: Long,

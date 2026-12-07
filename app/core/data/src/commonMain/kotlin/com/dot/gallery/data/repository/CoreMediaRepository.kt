@@ -424,6 +424,10 @@ interface CoreMediaRepository {
 
     suspend fun getFolderMediaPlacements(folderId: Long, mediaId: Long): List<FolderEntry>
 
+    suspend fun getFolderMediaOccurrences(folderId: Long, profileId: Long, mediaId: Long): List<FolderEntry>
+
+    suspend fun getFolderPath(folderId: Long, profileId: Long): List<String>
+
     suspend fun addMediaPlacementToFolder(folderId: Long, profileId: Long, mediaId: Long): Long?
 
     suspend fun removeMediaPlacementFromFolder(folderId: Long, placementId: Long)

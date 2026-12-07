@@ -147,6 +147,59 @@ interface FolderEntryDao {
     """)
     suspend fun findMediaPlacements(folderId: Long, mediaId: Long): List<FolderEntry>
 
+    /**
+     * Finds every existing occurrence in the current folder tree, including
+     * direct placements and live album contributions. Album exclusions are honored.
+     */
+    @Query("""
+        WITH RECURSIVE folder_tree(id) AS (
+            SELECT id FROM folder_entries
+            WHERE id = :folderId
+              AND entryType = 'FOLDER'
+              AND profileId = :profileId
+            UNION ALL
+            SELECT child.id FROM folder_entries child
+            INNER JOIN folder_tree parent ON child.parentFolderId = parent.id
+            WHERE child.entryType = 'FOLDER'
+              AND child.profileId = :profileId
+        )
+        SELECT placement.* FROM folder_entries placement
+        WHERE placement.entryType = 'MEDIA'
+          AND placement.mediaId = :mediaId
+          AND placement.folderId IN (SELECT id FROM folder_tree)
+        UNION ALL
+        SELECT album_ref.* FROM folder_entries album_ref
+        INNER JOIN media ON media.id = :mediaId AND media.albumID = album_ref.albumId
+        WHERE album_ref.entryType = 'ALBUM'
+          AND album_ref.folderId IN (SELECT id FROM folder_tree)
+          AND NOT EXISTS (
+              SELECT 1 FROM folder_entries excluded
+              WHERE excluded.folderId = album_ref.folderId
+                AND excluded.mediaId = :mediaId
+                AND excluded.entryType = 'EXCLUDED_MEDIA'
+          )
+    """)
+    suspend fun findFolderMediaOccurrences(
+        folderId: Long,
+        profileId: Long,
+        mediaId: Long
+    ): List<FolderEntry>
+
+    @Query("""
+        WITH RECURSIVE ancestors(id, parentFolderId, name, depth) AS (
+            SELECT id, parentFolderId, name, 0
+            FROM folder_entries
+            WHERE id = :folderId AND entryType = 'FOLDER' AND profileId = :profileId
+            UNION ALL
+            SELECT parent.id, parent.parentFolderId, parent.name, ancestors.depth + 1
+            FROM folder_entries parent
+            INNER JOIN ancestors ON parent.id = ancestors.parentFolderId
+            WHERE parent.entryType = 'FOLDER' AND parent.profileId = :profileId
+        )
+        SELECT name FROM ancestors ORDER BY depth DESC
+    """)
+    suspend fun getFolderPath(folderId: Long, profileId: Long): List<String>
+
     @Query("DELETE FROM folder_entries WHERE id = :placementId AND folderId = :folderId AND entryType = 'MEDIA'")
     suspend fun removeMediaPlacement(folderId: Long, placementId: Long)
 

@@ -42,6 +42,7 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.dot.gallery.app.presentation.profiles.ProfileViewModel
 import com.dot.gallery.domain.model.FolderEntry
+import com.dot.gallery.feature.albums.ui.folders.FolderDuplicateLocation
 import com.dot.gallery.feature.albums.ui.folders.FolderViewModel
 import com.dot.gallery.injection.injectViewModel
 
@@ -61,7 +62,7 @@ fun FoldersScreen() {
     var showAlbumDialog by remember { mutableStateOf(false) }
     var folderName by rememberSaveable { mutableStateOf("") }
     var duplicateMediaId by remember { mutableStateOf<Long?>(null) }
-    var duplicatePlacements by remember { mutableStateOf(emptyList<FolderEntry>()) }
+    var duplicatePlacements by remember { mutableStateOf(emptyList<FolderDuplicateLocation>()) }
     val scope = rememberCoroutineScope()
     val mediaPicker = rememberLauncherForActivityResult(
         contract = PickerActivityContract(mediaType = "*/*", allowMultiple = false)
@@ -72,7 +73,7 @@ fun FoldersScreen() {
         }
         if (mediaId != null && parentFolderId != null) {
             scope.launch {
-                val existing = folderViewModel.getExistingPlacements(parentFolderId!!, mediaId)
+                val existing = folderViewModel.getExistingLocations(parentFolderId!!, profileId, mediaId)
                 if (existing.isNotEmpty()) {
                     duplicateMediaId = mediaId
                     duplicatePlacements = existing
@@ -293,7 +294,7 @@ fun FoldersScreen() {
                 Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
                     Text("This photo or video is already present here. You can still add another occurrence.")
                     duplicatePlacements.forEachIndexed { index, placement ->
-                        Text("Existing location: this folder · occurrence ${index + 1} (entry #${placement.id})")
+                        Text("Existing location: ${placement.path} · ${placement.source} (entry #${placement.entryId})")
                     }
                 }
             },
