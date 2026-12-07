@@ -56,6 +56,7 @@ import com.dot.gallery.domain.model.FolderEntry
 import com.dot.gallery.feature.albums.ui.folders.FolderDuplicateLocation
 import com.dot.gallery.feature.albums.ui.folders.FolderViewModel
 import com.dot.gallery.injection.injectViewModel
+import com.dot.gallery.feature.albums.ui.collections.isSelectableCollectionAlbumId
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -625,7 +626,7 @@ fun FoldersScreen() {
 
     if (showAlbumDialog && parentFolderId != null) {
         val linkedIds = albumReferences.mapNotNull { it.albumId }.toSet()
-        val availableAlbums = visibleAlbums.filterNot { it.id in linkedIds }
+        val availableAlbums = visibleAlbums.filter { isSelectableCollectionAlbumId(it.id) && it.id !in linkedIds }
         AlertDialog(
             onDismissRequest = { showAlbumDialog = false },
             title = { Text("Add device album") },
