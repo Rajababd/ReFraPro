@@ -97,6 +97,7 @@ import com.dot.gallery.app.presentation.location.LocationsScreen
 import com.dot.gallery.app.presentation.classifier.CategoryViewScreen
 import com.dot.gallery.feature.albums.ui.collections.CollectionAlbumSelectorContent
 import com.dot.gallery.app.presentation.collection.CollectionViewScreen
+import com.dot.gallery.app.presentation.folders.FoldersScreen
 import com.dot.gallery.app.presentation.dateformat.DateFormatScreen
 import com.dot.gallery.feature.exif.ui.SecurityInfoSheet
 import com.dot.gallery.feature.exif.ui.MetadataViewContent
@@ -1612,6 +1613,10 @@ fun NavigationComp(
                     sharedTransitionScope = sharedTransitionScope,
                     animatedContentScope = this
                 )
+            }
+
+            composable(Screen.FoldersScreen()) {
+                FoldersScreen()
             }
 
             composable(

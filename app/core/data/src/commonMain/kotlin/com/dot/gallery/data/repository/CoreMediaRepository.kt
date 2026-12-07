@@ -404,6 +404,8 @@ interface CoreMediaRepository {
 
     fun getFolders(profileId: Long, parentFolderId: Long? = null): Flow<List<FolderEntry>>
 
+    fun getFolderMediaPlacements(folderId: Long): Flow<List<FolderEntry>>
+
     suspend fun createFolder(name: String, profileId: Long, parentFolderId: Long? = null): Long
 
     suspend fun renameFolder(folderId: Long, profileId: Long, name: String): Boolean

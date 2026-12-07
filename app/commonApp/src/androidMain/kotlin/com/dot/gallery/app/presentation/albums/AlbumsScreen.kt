@@ -7,6 +7,7 @@ package com.dot.gallery.app.presentation.albums
 
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.DragIndicator
+import androidx.compose.material.icons.rounded.Folder
 import com.dot.gallery.core.ui.generated.resources.arrange_albums
 import org.jetbrains.compose.resources.stringResource
 import com.dot.gallery.core.ui.generated.resources.Res as UiRes
@@ -36,6 +37,8 @@ import androidx.compose.ui.unit.Dp
 import androidx.core.net.toUri
 import com.dot.gallery.cloud.ui.descriptor.ProviderBrandIcon
 import com.dot.gallery.core.LocalMediaHandler
+import com.dot.gallery.core.LocalEventHandler
+import com.dot.gallery.core.navigate
 import com.dot.gallery.core.presentation.components.FilterOption
 import com.dot.gallery.core.presentation.components.OptionItem
 import com.dot.gallery.core.Settings.Album.rememberAlbumGridSize
@@ -111,6 +114,7 @@ fun AlbumsScreen(
     onMultiSelectModeChange: (Boolean) -> Unit = {},
 ) {
     val trashResult = rememberActivityResult()
+    val eventHandler = LocalEventHandler.current
     val startupGate = LocalStartupWorkGate.current
     val profileViewModel = injectViewModel<ProfileViewModel> { profileViewModel }
     val profiles by profileViewModel.profiles.collectAsStateWithLifecycle()
@@ -142,7 +146,13 @@ fun AlbumsScreen(
         topBar = { onArrange ->
             MainScreenTopBar(
                 isScrolling = isScrolling,
-                menuItems = menuItems + (onArrange?.let { arrange ->
+                menuItems = menuItems + listOf(
+                OptionItem(
+                    icon = Icons.Rounded.Folder,
+                    text = "Folders",
+                    onClick = { eventHandler.navigate(Screen.FoldersScreen()) },
+                )
+            ) + (onArrange?.let { arrange ->
                     listOf(
                         OptionItem(
                             icon = Icons.Rounded.DragIndicator,

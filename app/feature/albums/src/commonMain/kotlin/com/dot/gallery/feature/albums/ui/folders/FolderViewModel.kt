@@ -23,6 +23,9 @@ class FolderViewModel @Inject constructor(
     fun observeFolders(profileId: Long, parentFolderId: Long?): Flow<List<FolderEntry>> =
         repository.getFolders(profileId, parentFolderId)
 
+    fun observeMediaPlacements(folderId: Long): Flow<List<FolderEntry>> =
+        repository.getFolderMediaPlacements(folderId)
+
     fun createFolder(
         name: String,
         profileId: Long,
