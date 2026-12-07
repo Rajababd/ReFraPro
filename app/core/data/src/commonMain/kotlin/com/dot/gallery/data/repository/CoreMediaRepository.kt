@@ -404,9 +404,9 @@ interface CoreMediaRepository {
 
     fun getFolders(profileId: Long, parentFolderId: Long? = null): Flow<List<FolderEntry>>
 
-    fun getFolderMediaPlacements(folderId: Long): Flow<List<FolderEntry>>
+    fun getFolderMediaPlacements(folderId: Long, profileId: Long): Flow<List<FolderEntry>>
 
-    fun getDirectFolderMedia(folderId: Long): Flow<List<UriMedia>>
+    fun getDirectFolderMedia(folderId: Long, profileId: Long): Flow<List<UriMedia>>
 
     fun getRecursiveFolderMedia(folderId: Long, profileId: Long): Flow<List<UriMedia>>
 
@@ -430,17 +430,17 @@ interface CoreMediaRepository {
 
     suspend fun addMediaPlacementToFolder(folderId: Long, profileId: Long, mediaId: Long): Long?
 
-    suspend fun removeMediaPlacementFromFolder(folderId: Long, placementId: Long)
+    suspend fun removeMediaPlacementFromFolder(folderId: Long, profileId: Long, placementId: Long)
 
-    fun getFolderAlbumReferences(folderId: Long): Flow<List<FolderEntry>>
+    fun getFolderAlbumReferences(folderId: Long, profileId: Long): Flow<List<FolderEntry>>
 
-    fun getFolderExcludedMedia(folderId: Long): Flow<List<FolderEntry>>
+    fun getFolderExcludedMedia(folderId: Long, profileId: Long): Flow<List<FolderEntry>>
 
-    suspend fun setFolderMediaExcluded(folderId: Long, mediaId: Long, excluded: Boolean)
+    suspend fun setFolderMediaExcluded(folderId: Long, profileId: Long, mediaId: Long, excluded: Boolean)
 
     suspend fun addAlbumToFolder(folderId: Long, profileId: Long, albumId: Long): Boolean
 
-    suspend fun removeAlbumFromFolder(folderId: Long, entryId: Long)
+    suspend fun removeAlbumFromFolder(folderId: Long, profileId: Long, entryId: Long)
 
     // ============ User Media Tags ============
 

@@ -32,11 +32,11 @@ class FolderViewModel @Inject constructor(
     fun observeFolders(profileId: Long, parentFolderId: Long?): Flow<List<FolderEntry>> =
         repository.getFolders(profileId, parentFolderId)
 
-    fun observeMediaPlacements(folderId: Long): Flow<List<FolderEntry>> =
-        repository.getFolderMediaPlacements(folderId)
+    fun observeMediaPlacements(folderId: Long, profileId: Long): Flow<List<FolderEntry>> =
+        repository.getFolderMediaPlacements(folderId, profileId)
 
-    fun observeDirectMedia(folderId: Long): Flow<List<UriMedia>> =
-        repository.getDirectFolderMedia(folderId)
+    fun observeDirectMedia(folderId: Long, profileId: Long): Flow<List<UriMedia>> =
+        repository.getDirectFolderMedia(folderId, profileId)
 
     fun observeRecursiveMedia(folderId: Long, profileId: Long): Flow<List<UriMedia>> =
         repository.getRecursiveFolderMedia(folderId, profileId)
@@ -50,17 +50,17 @@ class FolderViewModel @Inject constructor(
         }
     }
 
-    fun observeAlbumMedia(folderId: Long, albumId: Long): Flow<List<UriMedia>> =
+    fun observeAlbumMedia(folderId: Long, profileId: Long, albumId: Long): Flow<List<UriMedia>> =
         kotlinx.coroutines.flow.combine(
             repository.getMediaByAlbumId(albumId).map { it.data.orEmpty() },
-            repository.getFolderExcludedMedia(folderId).map { rows -> rows.mapNotNull { it.mediaId }.toSet() }
+            repository.getFolderExcludedMedia(folderId, profileId).map { rows -> rows.mapNotNull { it.mediaId }.toSet() }
         ) { media, excludedIds ->
             media.filterNot { it.id in excludedIds }
         }
 
-    fun excludeMediaFromFolder(folderId: Long, mediaId: Long) {
+    fun excludeMediaFromFolder(folderId: Long, profileId: Long, mediaId: Long) {
         viewModelScope.launch(IODispatcher) {
-            repository.setFolderMediaExcluded(folderId, mediaId, true)
+            repository.setFolderMediaExcluded(folderId, profileId, mediaId, true)
         }
     }
 
@@ -150,14 +150,14 @@ class FolderViewModel @Inject constructor(
         }
     }
 
-    fun removeMediaPlacement(folderId: Long, placementId: Long) {
+    fun removeMediaPlacement(folderId: Long, profileId: Long, placementId: Long) {
         viewModelScope.launch(IODispatcher) {
-            repository.removeMediaPlacementFromFolder(folderId, placementId)
+            repository.removeMediaPlacementFromFolder(folderId, profileId, placementId)
         }
     }
 
-    fun observeAlbumReferences(folderId: Long): Flow<List<FolderEntry>> =
-        repository.getFolderAlbumReferences(folderId)
+    fun observeAlbumReferences(folderId: Long, profileId: Long): Flow<List<FolderEntry>> =
+        repository.getFolderAlbumReferences(folderId, profileId)
 
     fun addAlbum(
         folderId: Long,
@@ -170,9 +170,9 @@ class FolderViewModel @Inject constructor(
         }
     }
 
-    fun removeAlbum(folderId: Long, entryId: Long) {
+    fun removeAlbum(folderId: Long, profileId: Long, entryId: Long) {
         viewModelScope.launch(IODispatcher) {
-            repository.removeAlbumFromFolder(folderId, entryId)
+            repository.removeAlbumFromFolder(folderId, profileId, entryId)
         }
     }
 }

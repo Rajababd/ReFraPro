@@ -206,7 +206,7 @@ fun FoldersScreen() {
                                 Text("${media.label}  •  Occurrence ${index + 1}")
                                 if (placement != null) {
                                     TextButton(onClick = {
-                                        folderViewModel.removeMediaPlacement(parentFolderId!!, placement.id)
+                                        folderViewModel.removeMediaPlacement(parentFolderId!!, profileId, placement.id)
                                     }) { Text("Remove") }
                                 }
                             }
@@ -224,12 +224,13 @@ fun FoldersScreen() {
                                 if (currentFolder?.includeDescendantMedia != true) {
                                     FolderLiveAlbumMedia(
                                         folderId = parentFolderId!!,
+                                        profileId = profileId,
                                         albumId = reference.albumId ?: return@forEach,
                                         folderViewModel = folderViewModel
                                     )
                                 }
                                 TextButton(onClick = {
-                                    folderViewModel.removeAlbum(parentFolderId!!, reference.id)
+                                    folderViewModel.removeAlbum(parentFolderId!!, profileId, reference.id)
                                 }) { Text("Remove album") }
                             }
                         }
@@ -408,11 +409,12 @@ fun FoldersScreen() {
 @Composable
 private fun FolderLiveAlbumMedia(
     folderId: Long,
+    profileId: Long,
     albumId: Long,
     folderViewModel: FolderViewModel
 ) {
     val media by remember(folderId, albumId) {
-        folderViewModel.observeAlbumMedia(folderId, albumId)
+        folderViewModel.observeAlbumMedia(folderId, profileId, albumId)
     }.collectAsStateWithLifecycle(initialValue = emptyList())
     Text("Live contents: ${media.size} items", style = MaterialTheme.typography.bodySmall)
     media.take(5).forEach { item ->
@@ -422,7 +424,7 @@ private fun FolderLiveAlbumMedia(
         ) {
             Text(item.label, style = MaterialTheme.typography.bodySmall)
             TextButton(onClick = {
-                folderViewModel.excludeMediaFromFolder(folderId, item.id)
+                folderViewModel.excludeMediaFromFolder(folderId, profileId, item.id)
             }) { Text("Hide") }
         }
     }

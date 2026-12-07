@@ -41,8 +41,12 @@ interface FolderEntryDao {
     @Query("""
         DELETE FROM folder_entries
         WHERE id = :entryId AND folderId = :folderId AND entryType = 'ALBUM'
+          AND EXISTS (
+              SELECT 1 FROM folder_entries owner
+              WHERE owner.id = :folderId AND owner.entryType = 'FOLDER' AND owner.profileId = :profileId
+          )
     """)
-    suspend fun removeAlbumReference(folderId: Long, entryId: Long)
+    suspend fun removeAlbumReference(folderId: Long, profileId: Long, entryId: Long)
 
     @Query("""
         SELECT * FROM folder_entries
@@ -89,9 +93,13 @@ interface FolderEntryDao {
     @Query("""
         SELECT * FROM folder_entries
         WHERE folderId = :folderId AND entryType = 'MEDIA'
+          AND EXISTS (
+              SELECT 1 FROM folder_entries owner
+              WHERE owner.id = :folderId AND owner.entryType = 'FOLDER' AND owner.profileId = :profileId
+          )
         ORDER BY sortOrder ASC, addedAt DESC, id DESC
     """)
-    fun observeMediaPlacements(folderId: Long): Flow<List<FolderEntry>>
+    fun observeMediaPlacements(folderId: Long, profileId: Long): Flow<List<FolderEntry>>
 
     /**
      * Joins each placement to the current MediaStore mirror. The join deliberately
@@ -102,9 +110,13 @@ interface FolderEntryDao {
         INNER JOIN folder_entries placement ON placement.mediaId = media.id
         WHERE placement.folderId = :folderId
           AND placement.entryType = 'MEDIA'
+          AND EXISTS (
+              SELECT 1 FROM folder_entries owner
+              WHERE owner.id = :folderId AND owner.entryType = 'FOLDER' AND owner.profileId = :profileId
+          )
         ORDER BY placement.sortOrder ASC, placement.addedAt DESC, placement.id DESC
     """)
-    fun observeDirectFolderMedia(folderId: Long): Flow<List<UriMedia>>
+    fun observeDirectFolderMedia(folderId: Long, profileId: Long): Flow<List<UriMedia>>
 
     /**
      * Recursive Collections View. UNION ALL intentionally preserves separate
@@ -200,15 +212,26 @@ interface FolderEntryDao {
     """)
     suspend fun getFolderPath(folderId: Long, profileId: Long): List<String>
 
-    @Query("DELETE FROM folder_entries WHERE id = :placementId AND folderId = :folderId AND entryType = 'MEDIA'")
-    suspend fun removeMediaPlacement(folderId: Long, placementId: Long)
+    @Query("""
+        DELETE FROM folder_entries
+        WHERE id = :placementId AND folderId = :folderId AND entryType = 'MEDIA'
+          AND EXISTS (
+              SELECT 1 FROM folder_entries owner
+              WHERE owner.id = :folderId AND owner.entryType = 'FOLDER' AND owner.profileId = :profileId
+          )
+    """)
+    suspend fun removeMediaPlacement(folderId: Long, profileId: Long, placementId: Long)
 
     @Query("""
         SELECT * FROM folder_entries
         WHERE folderId = :folderId AND entryType = 'ALBUM'
+          AND EXISTS (
+              SELECT 1 FROM folder_entries owner
+              WHERE owner.id = :folderId AND owner.entryType = 'FOLDER' AND owner.profileId = :profileId
+          )
         ORDER BY sortOrder ASC, addedAt ASC, id ASC
     """)
-    fun observeAlbumReferences(folderId: Long): Flow<List<FolderEntry>>
+    fun observeAlbumReferences(folderId: Long, profileId: Long): Flow<List<FolderEntry>>
 
     @Query("""
         SELECT EXISTS(
@@ -221,8 +244,12 @@ interface FolderEntryDao {
     @Query("""
         SELECT * FROM folder_entries
         WHERE folderId = :folderId AND entryType = 'EXCLUDED_MEDIA'
+          AND EXISTS (
+              SELECT 1 FROM folder_entries owner
+              WHERE owner.id = :folderId AND owner.entryType = 'FOLDER' AND owner.profileId = :profileId
+          )
     """)
-    fun observeExcludedMedia(folderId: Long): Flow<List<FolderEntry>>
+    fun observeExcludedMedia(folderId: Long, profileId: Long): Flow<List<FolderEntry>>
 
     @Query("""
         SELECT EXISTS(
@@ -344,7 +371,8 @@ interface FolderEntryDao {
         })
 
     @Transaction
-    suspend fun setMediaExcluded(folderId: Long, mediaId: Long, excluded: Boolean) {
+    suspend fun setMediaExcluded(folderId: Long, profileId: Long, mediaId: Long, excluded: Boolean) {
+        if (!belongsToProfile(folderId, profileId)) return
         if (excluded) {
             if (!isMediaExcluded(folderId, mediaId)) insert(FolderEntry.excludedMedia(folderId, mediaId))
         } else {

@@ -2032,11 +2032,11 @@ class MediaRepositoryImpl(
     override fun getFolders(profileId: Long, parentFolderId: Long?) =
         folderEntryDao.observeFolders(profileId, parentFolderId)
 
-    override fun getFolderMediaPlacements(folderId: Long) =
-        folderEntryDao.observeMediaPlacements(folderId)
+    override fun getFolderMediaPlacements(folderId: Long, profileId: Long) =
+        folderEntryDao.observeMediaPlacements(folderId, profileId)
 
-    override fun getDirectFolderMedia(folderId: Long) =
-        folderEntryDao.observeDirectFolderMedia(folderId)
+    override fun getDirectFolderMedia(folderId: Long, profileId: Long) =
+        folderEntryDao.observeDirectFolderMedia(folderId, profileId)
 
     override fun getRecursiveFolderMedia(folderId: Long, profileId: Long) =
         folderEntryDao.observeRecursiveFolderMedia(folderId, profileId)
@@ -2098,17 +2098,17 @@ class MediaRepositoryImpl(
         return folderEntryDao.insert(FolderEntry.mediaPlacement(folderId, mediaId))
     }
 
-    override suspend fun removeMediaPlacementFromFolder(folderId: Long, placementId: Long) =
-        folderEntryDao.removeMediaPlacement(folderId, placementId)
+    override suspend fun removeMediaPlacementFromFolder(folderId: Long, profileId: Long, placementId: Long) =
+        folderEntryDao.removeMediaPlacement(folderId, profileId, placementId)
 
-    override fun getFolderAlbumReferences(folderId: Long) =
-        folderEntryDao.observeAlbumReferences(folderId)
+    override fun getFolderAlbumReferences(folderId: Long, profileId: Long) =
+        folderEntryDao.observeAlbumReferences(folderId, profileId)
 
-    override fun getFolderExcludedMedia(folderId: Long) =
-        folderEntryDao.observeExcludedMedia(folderId)
+    override fun getFolderExcludedMedia(folderId: Long, profileId: Long) =
+        folderEntryDao.observeExcludedMedia(folderId, profileId)
 
-    override suspend fun setFolderMediaExcluded(folderId: Long, mediaId: Long, excluded: Boolean) =
-        folderEntryDao.setMediaExcluded(folderId, mediaId, excluded)
+    override suspend fun setFolderMediaExcluded(folderId: Long, profileId: Long, mediaId: Long, excluded: Boolean) =
+        folderEntryDao.setMediaExcluded(folderId, profileId, mediaId, excluded)
 
     override suspend fun addAlbumToFolder(folderId: Long, profileId: Long, albumId: Long): Boolean {
         if (!folderEntryDao.belongsToProfile(folderId, profileId)) return false
@@ -2118,8 +2118,8 @@ class MediaRepositoryImpl(
         return folderEntryDao.addAlbumReference(folderId, albumId)
     }
 
-    override suspend fun removeAlbumFromFolder(folderId: Long, entryId: Long) =
-        folderEntryDao.removeAlbumReference(folderId, entryId)
+    override suspend fun removeAlbumFromFolder(folderId: Long, profileId: Long, entryId: Long) =
+        folderEntryDao.removeAlbumReference(folderId, profileId, entryId)
 
     // ============ User Media Tags ============
 
