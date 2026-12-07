@@ -83,6 +83,7 @@ fun FoldersScreen() {
     var moveFailed by remember { mutableStateOf(false) }
     var duplicateMediaId by remember { mutableStateOf<Long?>(null) }
     var duplicatePlacements by remember { mutableStateOf(emptyList<FolderDuplicateLocation>()) }
+    var showMediaProfileError by remember { mutableStateOf(false) }
     val scope = rememberCoroutineScope()
     val mediaPicker = rememberLauncherForActivityResult(
         contract = PickerActivityContract(mediaType = "*/*", allowMultiple = false)
@@ -98,7 +99,9 @@ fun FoldersScreen() {
                     duplicateMediaId = mediaId
                     duplicatePlacements = existing
                 } else {
-                    folderViewModel.addMediaPlacement(parentFolderId!!, profileId, mediaId)
+                    folderViewModel.addMediaPlacement(parentFolderId!!, profileId, mediaId) { addedId ->
+                        if (addedId == null) scope.launch { showMediaProfileError = true }
+                    }
                 }
             }
         }
@@ -147,6 +150,7 @@ fun FoldersScreen() {
         renameFolderName = ""
         duplicateMediaId = null
         duplicatePlacements = emptyList()
+        showMediaProfileError = false
         showDeleteDialog = null
         renameFolderTarget = null
         showAlbumDialog = false
@@ -461,7 +465,9 @@ fun FoldersScreen() {
             confirmButton = {
                 TextButton(onClick = {
                     parentFolderId?.let { folderId ->
-                        folderViewModel.addMediaPlacement(folderId, profileId, mediaId)
+                        folderViewModel.addMediaPlacement(folderId, profileId, mediaId) { addedId ->
+                            if (addedId == null) scope.launch { showMediaProfileError = true }
+                        }
                     }
                     duplicateMediaId = null
                     duplicatePlacements = emptyList()
@@ -472,6 +478,17 @@ fun FoldersScreen() {
                     duplicateMediaId = null
                     duplicatePlacements = emptyList()
                 }) { Text("Cancel") }
+            }
+        )
+    }
+
+    if (showMediaProfileError) {
+        AlertDialog(
+            onDismissRequest = { showMediaProfileError = false },
+            title = { Text("Media unavailable in this profile") },
+            text = { Text("This photo or video is not included in the active profile, so it was not added to the folder.") },
+            confirmButton = {
+                TextButton(onClick = { showMediaProfileError = false }) { Text("OK") }
             }
         )
     }
