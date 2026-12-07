@@ -138,6 +138,10 @@ fun FoldersScreen() {
         parentFolderId = null
         parentFolderName = null
         folderNavigationStack = emptyList()
+        selectedTab = 0
+        showCreateDialog = false
+        folderName = ""
+        renameFolderName = ""
         duplicateMediaId = null
         duplicatePlacements = emptyList()
         showDeleteDialog = null
