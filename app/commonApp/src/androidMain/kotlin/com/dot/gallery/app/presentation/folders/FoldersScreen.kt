@@ -18,7 +18,9 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Card
 import androidx.compose.material3.MaterialTheme
@@ -219,21 +221,18 @@ fun FoldersScreen() {
                         if (recursiveMedia.isEmpty()) {
                             Text("No media in this folder tree.")
                         } else {
-                            recursiveMedia.forEach { occurrence ->
-                                val media = occurrence.media
-                                val sourceLabel = occurrence.sourceAlbumId?.let { albumId ->
-                                    visibleAlbums.firstOrNull { it.id == albumId }?.label ?: "Album $albumId"
-                                } ?: "Direct placement"
-                                Row(
-                                    modifier = Modifier.fillMaxWidth(),
-                                    verticalAlignment = androidx.compose.ui.Alignment.CenterVertically
-                                ) {
-                                    FolderMediaThumbnail(media, emptyMetadataState, eventHandler)
-                                    Column {
-                                        Text(media.label)
+                            LazyRow(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                                items(recursiveMedia, key = { it.entryId }) { occurrence ->
+                                    val media = occurrence.media
+                                    val sourceLabel = occurrence.sourceAlbumId?.let { albumId ->
+                                        visibleAlbums.firstOrNull { it.id == albumId }?.label ?: "Album $albumId"
+                                    } ?: "Direct placement"
+                                    Column(modifier = Modifier.padding(end = 4.dp)) {
+                                        FolderMediaThumbnail(media, emptyMetadataState, eventHandler)
+                                        Text(media.label, style = MaterialTheme.typography.bodySmall)
                                         Text(
                                             "${occurrence.folderPath} · $sourceLabel",
-                                            style = MaterialTheme.typography.bodySmall
+                                            style = MaterialTheme.typography.labelSmall
                                         )
                                     }
                                 }
@@ -244,20 +243,17 @@ fun FoldersScreen() {
                     if (placements.isEmpty()) {
                         Text("No directly added photos or videos.")
                     } else {
-                        directMedia.forEachIndexed { index, media ->
-                            val placement = placements.getOrNull(index)
-                            Row(
-                                modifier = Modifier.fillMaxWidth(),
-                                horizontalArrangement = Arrangement.SpaceBetween
-                            ) {
-                                Row(verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
+                        LazyRow(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                            itemsIndexed(directMedia, key = { index, _ -> "direct-$index" }) { index, media ->
+                                val placement = placements.getOrNull(index)
+                                Column(modifier = Modifier.padding(end = 4.dp)) {
                                     FolderMediaThumbnail(media, emptyMetadataState, eventHandler)
-                                    Text("${media.label}  •  Occurrence ${index + 1}")
-                                }
-                                if (placement != null) {
-                                    TextButton(onClick = {
-                                        folderViewModel.removeMediaPlacement(parentFolderId!!, profileId, placement.id)
-                                    }) { Text("Remove") }
+                                    Text("${media.label} · Occurrence ${index + 1}", style = MaterialTheme.typography.bodySmall)
+                                    if (placement != null) {
+                                        TextButton(onClick = {
+                                            folderViewModel.removeMediaPlacement(parentFolderId!!, profileId, placement.id)
+                                        }) { Text("Remove") }
+                                    }
                                 }
                             }
                         }
@@ -291,18 +287,15 @@ fun FoldersScreen() {
                     if (excludedMedia.isEmpty()) {
                         Text("No excluded media.")
                     } else {
-                        excludedMedia.forEach { item ->
-                            Row(
-                                modifier = Modifier.fillMaxWidth(),
-                                horizontalArrangement = Arrangement.SpaceBetween
-                            ) {
-                                Row(verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
+                        LazyRow(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                            items(excludedMedia, key = { it.id }) { item ->
+                                Column(modifier = Modifier.padding(end = 4.dp)) {
                                     FolderMediaThumbnail(item, emptyMetadataState, eventHandler)
                                     Text(item.label, style = MaterialTheme.typography.bodySmall)
+                                    TextButton(onClick = {
+                                        folderViewModel.includeMediaInFolder(parentFolderId!!, profileId, item.id)
+                                    }) { Text("Restore") }
                                 }
-                                TextButton(onClick = {
-                                    folderViewModel.includeMediaInFolder(parentFolderId!!, profileId, item.id)
-                                }) { Text("Restore") }
                             }
                         }
                     }
@@ -628,18 +621,15 @@ private fun FolderLiveAlbumMedia(
         folderViewModel.observeAlbumMedia(folderId, profileId, albumId)
     }.collectAsStateWithLifecycle(initialValue = emptyList())
     Text("Live contents: ${media.size} items", style = MaterialTheme.typography.bodySmall)
-    media.forEach { item ->
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.SpaceBetween
-        ) {
-            Row(verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
+    LazyRow(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+        items(media, key = { it.id }) { item ->
+            Column(modifier = Modifier.padding(end = 4.dp)) {
                 FolderMediaThumbnail(item, metadataState, eventHandler)
                 Text(item.label, style = MaterialTheme.typography.bodySmall)
+                TextButton(onClick = {
+                    folderViewModel.excludeMediaFromFolder(folderId, profileId, item.id)
+                }) { Text("Hide") }
             }
-            TextButton(onClick = {
-                folderViewModel.excludeMediaFromFolder(folderId, profileId, item.id)
-            }) { Text("Hide") }
         }
     }
 }
