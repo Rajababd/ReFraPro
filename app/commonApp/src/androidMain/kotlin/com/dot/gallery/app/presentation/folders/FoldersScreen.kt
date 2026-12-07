@@ -269,6 +269,23 @@ fun FoldersScreen() {
                                             "${occurrence.folderPath} · $sourceLabel",
                                             style = MaterialTheme.typography.labelSmall
                                         )
+                                        TextButton(onClick = {
+                                            if (occurrence.sourceAlbumId == null) {
+                                                folderViewModel.removeMediaPlacement(
+                                                    occurrence.folderId,
+                                                    profileId,
+                                                    occurrence.entryId
+                                                )
+                                            } else {
+                                                folderViewModel.excludeMediaFromFolder(
+                                                    occurrence.folderId,
+                                                    profileId,
+                                                    media.id
+                                                )
+                                            }
+                                        }) {
+                                            Text(if (occurrence.sourceAlbumId == null) "Remove placement" else "Hide from album")
+                                        }
                                     }
                                 }
                             }
