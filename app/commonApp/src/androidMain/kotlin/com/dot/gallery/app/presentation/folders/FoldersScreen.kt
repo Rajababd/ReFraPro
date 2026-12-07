@@ -68,6 +68,9 @@ fun FoldersScreen() {
     val profileId by profileViewModel.activeProfileId.collectAsStateWithLifecycle()
     val visibleAlbums by remember(profileId) { profileViewModel.albumsInProfile(profileId) }
         .collectAsStateWithLifecycle(initialValue = emptyList())
+    val visibleMediaIds by remember(profileId) { profileViewModel.mediaIdsInProfile(profileId) }
+        .collectAsStateWithLifecycle(initialValue = emptySet())
+    val visibleAlbumIds = remember(visibleAlbums) { visibleAlbums.map { it.id }.toSet() }
     var parentFolderId by rememberSaveable { mutableStateOf<Long?>(null) }
     var parentFolderName by rememberSaveable { mutableStateOf<String?>(null) }
     var folderNavigationStack by remember { mutableStateOf<List<FolderEntry>>(emptyList()) }
@@ -95,13 +98,19 @@ fun FoldersScreen() {
         }
         if (mediaId != null && parentFolderId != null) {
             scope.launch {
-                val existing = folderViewModel.getExistingLocations(parentFolderId!!, profileId, mediaId)
-                if (existing.isNotEmpty()) {
-                    duplicateMediaId = mediaId
-                    duplicatePlacements = existing
+                if (mediaId !in visibleMediaIds) {
+                    showMediaProfileError = true
                 } else {
-                    folderViewModel.addMediaPlacement(parentFolderId!!, profileId, mediaId) { addedId ->
-                        if (addedId == null) scope.launch { showMediaProfileError = true }
+                    val existing = folderViewModel.getExistingLocations(
+                        parentFolderId!!, profileId, mediaId, visibleAlbumIds
+                    )
+                    if (existing.isNotEmpty()) {
+                        duplicateMediaId = mediaId
+                        duplicatePlacements = existing
+                    } else {
+                        folderViewModel.addMediaPlacement(parentFolderId!!, profileId, mediaId) { addedId ->
+                            if (addedId == null) scope.launch { showMediaProfileError = true }
+                        }
                     }
                 }
             }
@@ -140,6 +149,15 @@ fun FoldersScreen() {
         parentFolderId?.let { folderViewModel.observeFolders(profileId, it) }
             ?: kotlinx.coroutines.flow.flowOf(emptyList())
     }.collectAsStateWithLifecycle(initialValue = emptyList())
+
+    val visibleRecursiveMedia = recursiveMedia.filter { occurrence ->
+        occurrence.media.id in visibleMediaIds &&
+            (occurrence.sourceAlbumId == null || occurrence.sourceAlbumId in visibleAlbumIds)
+    }
+    val visibleAlbumReferences = albumReferences.filter { it.albumId in visibleAlbumIds }
+    val visibleExcludedMedia = excludedMedia.filter { it.id in visibleMediaIds }
+    val visibleDirectPlacements = placements.zip(directMedia)
+        .filter { (_, media) -> media.id in visibleMediaIds }
 
     LaunchedEffect(profileId) {
         parentFolderId = null
