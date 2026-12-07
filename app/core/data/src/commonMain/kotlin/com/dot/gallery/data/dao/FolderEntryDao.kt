@@ -169,7 +169,7 @@ interface FolderEntryDao {
                placement.folderId AS folderId,
                placement.id AS entryId,
                'DIRECT' AS sourceType,
-               NULL AS sourceAlbumId
+               CAST(NULL AS INTEGER) AS sourceAlbumId
         FROM media
         INNER JOIN folder_entries placement
             ON placement.mediaId = media.id AND placement.entryType = 'MEDIA'
