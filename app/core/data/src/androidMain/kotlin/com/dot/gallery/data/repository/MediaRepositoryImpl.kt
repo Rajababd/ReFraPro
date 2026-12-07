@@ -2071,7 +2071,7 @@ class MediaRepositoryImpl(
         if (!folderEntryDao.belongsToProfile(folderId, profileId)) return false
         if (parentFolderId != null) {
             if (!folderEntryDao.belongsToProfile(parentFolderId, profileId)) return false
-            if (folderId == parentFolderId || folderEntryDao.wouldCreateCycle(folderId, parentFolderId)) return false
+            if (folderId == parentFolderId || folderEntryDao.wouldCreateCycle(folderId, profileId, parentFolderId)) return false
         }
         return folderEntryDao.updateFolderParent(
             folderId,

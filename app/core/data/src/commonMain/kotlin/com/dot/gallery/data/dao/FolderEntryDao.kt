@@ -462,15 +462,22 @@ interface FolderEntryDao {
     @Query("""
         WITH RECURSIVE descendants(id) AS (
             SELECT id FROM folder_entries
-            WHERE entryType = 'FOLDER' AND parentFolderId = :folderId
+            WHERE entryType = 'FOLDER'
+              AND parentFolderId = :folderId
+              AND profileId = :profileId
             UNION ALL
             SELECT child.id FROM folder_entries child
             INNER JOIN descendants parent ON child.parentFolderId = parent.id
             WHERE child.entryType = 'FOLDER'
+              AND child.profileId = :profileId
         )
         SELECT EXISTS(SELECT 1 FROM descendants WHERE id = :candidateParentId)
     """)
-    suspend fun wouldCreateCycle(folderId: Long, candidateParentId: Long): Boolean
+    suspend fun wouldCreateCycle(
+        folderId: Long,
+        profileId: Long,
+        candidateParentId: Long
+    ): Boolean
 
     @Query("DELETE FROM folder_entries WHERE folderId = :folderId AND entryType != 'FOLDER'")
     suspend fun deleteFolderContents(folderId: Long)
