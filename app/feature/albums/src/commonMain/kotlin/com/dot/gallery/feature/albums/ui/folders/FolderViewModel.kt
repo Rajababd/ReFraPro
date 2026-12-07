@@ -171,7 +171,7 @@ class FolderViewModel @Inject constructor(
         return repository.getFolderMediaOccurrences(folderId, profileId, mediaId)
             .filter { entry ->
                 entry.entryType != FolderEntryType.ALBUM ||
-                    visibleAlbumIds == null || entry.albumId in visibleAlbumIds
+                    visibleAlbumIds == null || entry.albumId?.let { it in visibleAlbumIds } == true
             }
             .mapNotNull { entry ->
             val sourceFolderId = entry.folderId ?: return@mapNotNull null
