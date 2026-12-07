@@ -176,7 +176,7 @@ fun AlbumsScreen(
         onEditGroup = onEditGroup,
         lockedGroupIds = lockedGroupIds,
         onToggleGroupLock = onToggleGroupLock,
-        onAddToGroup = onAddToGroup,
+        onAddToGroup = null,
         onToggleMergeSubfolders = onToggleMergeSubfolders,
         onMergeParentSubfolders = onMergeParentSubfolders,
         onToggleMergedSubfolderDisplayMode = onToggleMergedSubfolderDisplayMode,
@@ -233,7 +233,7 @@ fun AlbumsScreen(
             showProfileTargetSheet = true
         },
         onMultiSelectModeChange = onMultiSelectModeChange,
-        onAddAlbumsToCollection = { ids ->
+        onAddAlbumsToCollection = null,
             pendingAlbumIds = ids
             showAddToCollectionSheet = true
         },
