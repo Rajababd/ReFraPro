@@ -222,7 +222,7 @@ fun FoldersScreen() {
                             Text("No media in this folder tree.")
                         } else {
                             LazyRow(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                                items(recursiveMedia, key = { it.entryId }) { occurrence ->
+                                items(recursiveMedia, key = { "${it.entryId}-${it.media.id}" }) { occurrence ->
                                     val media = occurrence.media
                                     val sourceLabel = occurrence.sourceAlbumId?.let { albumId ->
                                         visibleAlbums.firstOrNull { it.id == albumId }?.label ?: "Album $albumId"
