@@ -2099,7 +2099,7 @@ class MediaRepositoryImpl(
     override suspend fun addMediaPlacementToFolder(folderId: Long, profileId: Long, mediaId: Long): Long? {
         if (!folderEntryDao.belongsToProfile(folderId, profileId)) return null
         if (profileId != Profile.ALL_PHOTOS_ID &&
-            mediaId !in database.getProfileDao().getProfileMediaIds(profileId).first()
+            !folderEntryDao.isMediaAvailableToProfile(profileId, mediaId)
         ) return null
         return folderEntryDao.insert(FolderEntry.mediaPlacement(folderId, mediaId))
     }
