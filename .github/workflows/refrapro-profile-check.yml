@@ -70,3 +70,4 @@ jobs:
           path: app/androidApp/build/outputs/apk-renamed/arm64-v8aNoML/optimized/*.apk
           if-no-files-found: error
           retention-days: 14
+# Manual CI trigger marker: validate the latest FolderViewModel DI registration.
