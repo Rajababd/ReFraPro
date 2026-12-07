@@ -72,6 +72,9 @@ import com.dot.gallery.generated.resources.profile_name_hint
 import com.dot.gallery.generated.resources.profile_settings_title
 import com.dot.gallery.generated.resources.profile_rename
 import com.dot.gallery.injection.injectViewModel
+import com.dot.gallery.core.LocalEventHandler
+import com.dot.gallery.core.navigate
+import com.dot.gallery.core.presentation.util.Screen
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.map
 import org.jetbrains.compose.resources.stringResource
@@ -79,6 +82,7 @@ import org.jetbrains.compose.resources.stringResource
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalFoundationApi::class)
 @Composable
 fun ProfileDrawerContent(onProfileSelected: () -> Unit) {
+    val eventHandler = LocalEventHandler.current
     val viewModel = injectViewModel<ProfileViewModel> { profileViewModel }
     val profiles by viewModel.profiles.collectAsStateWithLifecycle()
     val activeProfileId by viewModel.activeProfileId.collectAsStateWithLifecycle()
@@ -267,6 +271,15 @@ fun ProfileDrawerContent(onProfileSelected: () -> Unit) {
                 }
             }
             Spacer(Modifier.height(12.dp))
+            NavigationDrawerItem(
+                label = { Text("Folders") },
+                selected = false,
+                onClick = {
+                    eventHandler.navigate(Screen.FoldersScreen())
+                    onProfileSelected()
+                },
+                icon = { Icon(Icons.Outlined.Photo, contentDescription = null) }
+            )
             NavigationDrawerItem(
                 label = { Text(stringResource(Res.string.profile_add)) },
                 selected = false,
