@@ -10,6 +10,7 @@ import com.dot.gallery.data.InternalDatabase
 import com.dot.gallery.domain.model.FolderEntry
 import com.dot.gallery.domain.model.Profile
 import com.dot.gallery.domain.model.ProfileAlbum
+import com.dot.gallery.domain.model.ProfileExcludedMedia
 import com.dot.gallery.domain.model.UriMedia
 import com.dot.gallery.domain.uri.parseUri
 import kotlinx.coroutines.flow.first
@@ -115,6 +116,8 @@ class FolderEntryDaoTest {
         val dao = db.getFolderEntryDao()
         assertTrue(dao.isMediaAvailableToProfile(profileId, firstMediaId))
         assertFalse(dao.isMediaAvailableToProfile(22L, firstMediaId))
+        db.getProfileDao().excludeMedia(ProfileExcludedMedia(profileId, firstMediaId))
+        assertFalse(dao.isMediaAvailableToProfile(profileId, firstMediaId))
         val otherFolderId = dao.insert(FolderEntry.folder("Other profile", 22L))
         dao.insert(FolderEntry.mediaPlacement(otherFolderId, firstMediaId))
 
