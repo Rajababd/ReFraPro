@@ -44,6 +44,23 @@ val MIGRATION_58_59 = object : Migration(58, 59) {
         // Preserve the existing standalone Collections as top-level folders in All Photos.
         // Their media placements, live album references and exclusions are copied without
         // deleting or modifying any legacy rows.
+        // Legacy Album Groups become top-level folders with live album links.
+        // Offset IDs so migrated group folders cannot collide with collection folder IDs.
+        connection.executeSQL(
+            """
+            INSERT INTO folder_entries (
+                id, entryType, folderId, parentFolderId, profileId, name,
+                isPinned, sortOrder, mediaSortMode, includeDescendantMedia,
+                addedAt, createdAt, updatedAt
+            )
+            SELECT
+                (SELECT COALESCE(MAX(id), 0) FROM collections) + id,
+                'FOLDER', NULL, NULL, 0, label,
+                0, 0, 'ADDED_DESC', 1,
+                timestamp, timestamp, timestamp
+            FROM album_groups
+            """.trimIndent()
+        )
         connection.executeSQL(
             """
             INSERT INTO folder_entries (
@@ -95,23 +112,6 @@ val MIGRATION_58_59 = object : Migration(58, 59) {
             """.trimIndent()
         )
 
-        // Legacy Album Groups become top-level folders with live album links.
-        // Offset IDs so migrated group folders cannot collide with collection folder IDs.
-        connection.executeSQL(
-            """
-            INSERT INTO folder_entries (
-                id, entryType, folderId, parentFolderId, profileId, name,
-                isPinned, sortOrder, mediaSortMode, includeDescendantMedia,
-                addedAt, createdAt, updatedAt
-            )
-            SELECT
-                (SELECT COALESCE(MAX(id), 0) FROM collections) + id,
-                'FOLDER', NULL, NULL, 0, label,
-                0, 0, 'ADDED_DESC', 1,
-                timestamp, timestamp, timestamp
-            FROM album_groups
-            """.trimIndent()
-        )
         connection.executeSQL(
             """
             INSERT INTO folder_entries (
