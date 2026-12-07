@@ -367,8 +367,16 @@ fun FoldersScreen() {
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
                     Text("This photo or video is already present here. You can still add another occurrence.")
-                    duplicatePlacements.forEachIndexed { index, placement ->
-                        Text("Existing location: ${placement.path} · ${placement.source} (entry #${placement.entryId})")
+                    duplicatePlacements.forEach { placement ->
+                        val albumName = placement.albumId?.let { id ->
+                            visibleAlbums.firstOrNull { it.id == id }?.label ?: "Album $id"
+                        }
+                        val sourceLabel = if (albumName != null) {
+                            "$albumName · occurrence ${placement.occurrence}"
+                        } else {
+                            "Direct placement · occurrence ${placement.occurrence}"
+                        }
+                        Text("Existing location: ${placement.path} · $sourceLabel")
                     }
                 }
             },

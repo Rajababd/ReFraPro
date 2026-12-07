@@ -197,6 +197,7 @@ interface FolderEntryDao {
                 AND excluded.mediaId = :mediaId
                 AND excluded.entryType = 'EXCLUDED_MEDIA'
           )
+        ORDER BY folderId ASC, entryType ASC, id ASC
     """)
     suspend fun findFolderMediaOccurrences(
         folderId: Long,

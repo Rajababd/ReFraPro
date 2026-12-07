@@ -22,7 +22,9 @@ import me.tatarka.inject.annotations.Inject
 data class FolderDuplicateLocation(
     val path: String,
     val source: String,
-    val entryId: Long
+    val entryId: Long,
+    val occurrence: Int,
+    val albumId: Long? = null
 )
 
 class FolderViewModel @Inject constructor(
@@ -136,20 +138,23 @@ class FolderViewModel @Inject constructor(
         folderId: Long,
         profileId: Long,
         mediaId: Long
-    ): List<FolderDuplicateLocation> =
-        repository.getFolderMediaOccurrences(folderId, profileId, mediaId).mapNotNull { entry ->
+    ): List<FolderDuplicateLocation> {
+        val occurrenceCounts = mutableMapOf<Pair<Long, String>, Int>()
+        return repository.getFolderMediaOccurrences(folderId, profileId, mediaId).mapNotNull { entry ->
             val sourceFolderId = entry.folderId ?: return@mapNotNull null
             val path = repository.getFolderPath(sourceFolderId, profileId).joinToString(" > ")
+            val key = sourceFolderId to entry.entryType
+            val occurrence = (occurrenceCounts[key] ?: 0) + 1
+            occurrenceCounts[key] = occurrence
             FolderDuplicateLocation(
                 path = path,
-                source = if (entry.entryType == FolderEntryType.ALBUM) {
-                    "Linked album ${entry.albumId}"
-                } else {
-                    "Direct placement"
-                },
-                entryId = entry.id
+                source = if (entry.entryType == FolderEntryType.ALBUM) "Linked album" else "Direct placement",
+                entryId = entry.id,
+                occurrence = occurrence,
+                albumId = entry.albumId
             )
         }
+    }
 
     fun addMediaPlacement(
         folderId: Long,
