@@ -50,3 +50,6 @@ app/ml-models-pack/src/main/assets/arcface.onnx
 app/ml-models-pack/src/main/assets/model_q4.onnx_data
 app/ml-models-pack/src/main/assets/vision_encoder_q4.onnx_data
 # <<< ml-models split (managed)
+
+# Local release signing keys must never be committed
+*.jks
