@@ -417,15 +417,20 @@ interface FolderEntryDao {
     suspend fun belongsToProfile(folderId: Long, profileId: Long): Boolean
 
     @Query("""
-        SELECT EXISTS(
-            SELECT 1 FROM profile_media
+        (
+            SELECT EXISTS(
+                SELECT 1 FROM profile_media
+                WHERE profileId = :profileId AND mediaId = :mediaId
+            ) OR EXISTS(
+                SELECT 1 FROM media
+                INNER JOIN profile_albums
+                    ON profile_albums.profileId = :profileId
+                   AND profile_albums.albumId = media.albumID
+                WHERE media.id = :mediaId
+            )
+        ) AND NOT EXISTS(
+            SELECT 1 FROM profile_excluded_media
             WHERE profileId = :profileId AND mediaId = :mediaId
-        ) OR EXISTS(
-            SELECT 1 FROM media
-            INNER JOIN profile_albums
-                ON profile_albums.profileId = :profileId
-               AND profile_albums.albumId = media.albumID
-            WHERE media.id = :mediaId
         )
     """)
     suspend fun isMediaAvailableToProfile(profileId: Long, mediaId: Long): Boolean
