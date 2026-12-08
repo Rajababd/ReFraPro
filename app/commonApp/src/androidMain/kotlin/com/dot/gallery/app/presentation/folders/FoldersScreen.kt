@@ -443,6 +443,22 @@ fun FoldersScreen(initialFolderId: Long? = null) {
                         }
                     }
                 } else {
+                    Text("Unclassified", style = MaterialTheme.typography.titleSmall)
+                    if (visibleDirectPlacements.isEmpty()) {
+                        Text("No unclassified photos or videos.")
+                    } else {
+                        LazyRow(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                            itemsIndexed(
+                                visibleDirectPlacements,
+                                key = { index, pair -> "unclassified-${pair.first.id}-$index" }
+                            ) { _, pair ->
+                                Column(modifier = Modifier.padding(end = 4.dp)) {
+                                    FolderMediaThumbnail(pair.second, emptyMetadataState, eventHandler)
+                                    Text(pair.second.label, style = MaterialTheme.typography.bodySmall)
+                                }
+                            }
+                        }
+                    }
                     Text("Subfolders", style = MaterialTheme.typography.titleSmall)
                     if (childFolders.isEmpty()) Text("No subfolders.")
                     sortedChildFolders.forEach { child ->
