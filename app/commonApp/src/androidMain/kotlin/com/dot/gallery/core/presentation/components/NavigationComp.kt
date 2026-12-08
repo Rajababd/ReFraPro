@@ -80,7 +80,6 @@ import com.dot.gallery.core.startup.rememberStartupDestination
 import com.dot.gallery.core.toggleNavigationBar
 import com.dot.gallery.domain.model.Media
 import com.dot.gallery.domain.model.MediaState
-import com.dot.gallery.domain.model.MediaTypeFilter
 import com.dot.gallery.feature.albums.ui.collections.CollectionSheet
 import com.dot.gallery.feature.albums.ui.collections.DeleteCollectionSheet
 import com.dot.gallery.feature.albums.ui.components.AlbumGroupSheet
