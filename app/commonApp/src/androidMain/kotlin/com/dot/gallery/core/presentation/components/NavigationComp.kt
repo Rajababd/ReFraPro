@@ -508,21 +508,6 @@ fun NavigationComp(
                 )
             }
             composable(
-                route = Screen.VideosScreen()
-            ) {
-                TimelineScreen(
-                    paddingValues = paddingValues,
-                    isScrolling = isScrolling,
-                    sharedTransitionScope = sharedTransitionScope,
-                    animatedContentScope = this,
-                    mediaState = timelineState(),
-                    metadataState = metadataState(),
-                    storyCardsViewModel = null,
-                    fixedMediaTypeFilter = MediaTypeFilter.VIDEOS,
-                    screenRoute = Screen.VideosScreen.route,
-                )
-            }
-            composable(
                 route = Screen.TrashedScreen()
             ) {
                 val trashedMediaState = navViewModel.trashedMediaState.collectAsStateWithLifecycle()
