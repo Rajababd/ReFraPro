@@ -311,7 +311,10 @@ fun TimelineContent(
                 ) {
                     // Inside pull-to-refresh, so a pull at the top opens backup progress first.
                     Box(Modifier.nestedScroll(headerReveal.nestedScrollConnection)) {
-                        key(customOrderActive) {
+                        // Recreate the media grid for every sort transition, not only when
+                        // entering/leaving custom order. Sorting can replace the underlying
+                        // item model while a lazy grid still retains stale gesture/layout state.
+                        key(timelineSort) {
                         TimelineMediaContent(
                             mediaState = displayedMediaState,
                             metadataState = metadataState,
