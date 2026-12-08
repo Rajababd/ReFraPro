@@ -189,19 +189,13 @@ private val RailCutoutGap = 6.dp
 @Composable
 fun rememberNavigationItems(): List<NavigationItem> {
     val timelineTitle = stringResource(Res.string.nav_timeline)
-    val videosTitle = stringResource(Res.string.nav_videos)
     val libraryTitle = stringResource(Res.string.library)
-    return remember(timelineTitle, videosTitle, libraryTitle) {
+    return remember(timelineTitle, libraryTitle) {
         listOf(
             NavigationItem(
                 name = timelineTitle,
                 route = Screen.TimelineScreen.route,
                 icon = Icons.Outlined.Photo,
-            ),
-            NavigationItem(
-                name = videosTitle,
-                route = Screen.VideosScreen.route,
-                icon = Icons.Outlined.VideoLibrary
             ),
             NavigationItem(
                 name = libraryTitle,
