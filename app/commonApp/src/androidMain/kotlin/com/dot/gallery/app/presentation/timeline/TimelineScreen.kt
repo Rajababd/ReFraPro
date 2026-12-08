@@ -13,6 +13,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.LocalOffer
+import androidx.compose.material.icons.outlined.Folder
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.MutableState
@@ -49,6 +50,7 @@ import com.dot.gallery.app.presentation.main.MainScreenTopBar
 import com.dot.gallery.app.presentation.profiles.ProfileViewModel
 import com.dot.gallery.app.presentation.mediatags.MediaTagViewModel
 import com.dot.gallery.app.presentation.mediatags.MediaTagEditorDialog
+import com.dot.gallery.app.presentation.folders.AddToFolderSheet
 import com.dot.gallery.injection.injectViewModel
 import com.dot.gallery.core.presentation.util.Screen
 import com.dot.gallery.core.presentation.util.rememberBottomBarInset
@@ -121,6 +123,8 @@ fun TimelineScreen(
     } else null
 
     var showMediaTagDialog by remember { mutableStateOf(false) }
+    var showAddToFolderSheet by remember { mutableStateOf(false) }
+    var pendingFolderMediaIds by remember { mutableStateOf(emptyList<Long>()) }
     val profileViewModel = injectViewModel<ProfileViewModel> { profileViewModel }
     val activeProfileId by profileViewModel.activeProfileId.collectAsStateWithLifecycle()
     val mediaTagViewModel = injectViewModel<MediaTagViewModel> { mediaTagViewModel }
@@ -191,6 +195,14 @@ fun TimelineScreen(
                         title = "Tags",
                         onItemClick = { showMediaTagDialog = true },
                     )
+                    SelectionBarColumn(
+                        imageVector = Icons.Outlined.Folder,
+                        title = "Add to folder",
+                        onItemClick = {
+                            pendingFolderMediaIds = selectedMediaList.map { it.id }.distinct()
+                            showAddToFolderSheet = true
+                        },
+                    )
                 }
             )
             MediaTagEditorDialog(
@@ -199,6 +211,15 @@ fun TimelineScreen(
                 profileId = activeProfileId,
                 viewModel = mediaTagViewModel,
                 onDismiss = { showMediaTagDialog = false },
+            )
+            AddToFolderSheet(
+                visible = showAddToFolderSheet,
+                profileId = activeProfileId,
+                mediaIds = pendingFolderMediaIds,
+                onDismiss = {
+                    showAddToFolderSheet = false
+                    pendingFolderMediaIds = emptyList()
+                }
             )
         },
         topBar = { trailingIcon ->
