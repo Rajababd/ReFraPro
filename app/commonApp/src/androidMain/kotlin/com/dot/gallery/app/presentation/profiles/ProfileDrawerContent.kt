@@ -272,15 +272,6 @@ fun ProfileDrawerContent(onProfileSelected: () -> Unit) {
             }
             Spacer(Modifier.height(12.dp))
             NavigationDrawerItem(
-                label = { Text("Folders") },
-                selected = false,
-                onClick = {
-                    eventHandler.navigate(Screen.FoldersScreen())
-                    onProfileSelected()
-                },
-                icon = { Icon(Icons.Outlined.Photo, contentDescription = null) }
-            )
-            NavigationDrawerItem(
                 label = { Text(stringResource(Res.string.profile_add)) },
                 selected = false,
                 onClick = { showCreateDialog = true },
