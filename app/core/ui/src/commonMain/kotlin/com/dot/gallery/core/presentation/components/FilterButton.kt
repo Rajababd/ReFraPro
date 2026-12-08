@@ -27,6 +27,7 @@ import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -129,22 +130,6 @@ fun FilterButton(
                             )
                         }
                         SortSegment(
-                            shape = RoundedCornerShape(4.dp),
-                            onClick = {
-                                order = if (order == OrderType.Ascending) OrderType.Descending else OrderType.Ascending
-                                lastSort = lastSort.copy(orderType = order)
-                            },
-                        ) {
-                            Icon(
-                                modifier = Modifier.padding(horizontal = 8.dp).size(20.dp),
-                                imageVector = if (order == OrderType.Descending) {
-                                    Icons.Outlined.KeyboardDoubleArrowDown
-                                } else Icons.Outlined.KeyboardDoubleArrowUp,
-                                tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                                contentDescription = null
-                            )
-                        }
-                        SortSegment(
                             shape = RoundedCornerShape(topStart = 4.dp, bottomStart = 4.dp, topEnd = 20.dp, bottomEnd = 20.dp),
                             onClick = {
                                 onViewTypeChange(
@@ -220,6 +205,29 @@ fun FilterButton(
                         }
                     )
                 }
+                HorizontalDivider()
+                DropdownMenuItem(
+                    text = {
+                        Text(
+                            if (lastSort.orderType == OrderType.Ascending) "Ascending" else "Descending"
+                        )
+                    },
+                    leadingIcon = {
+                        Icon(
+                            imageVector = if (lastSort.orderType == OrderType.Ascending) {
+                                Icons.Outlined.KeyboardDoubleArrowUp
+                            } else Icons.Outlined.KeyboardDoubleArrowDown,
+                            contentDescription = null
+                        )
+                    },
+                    onClick = {
+                        order = if (lastSort.orderType == OrderType.Ascending) {
+                            OrderType.Descending
+                        } else OrderType.Ascending
+                        lastSort = lastSort.copy(orderType = order)
+                        expanded = false
+                    }
+                )
             }
         }
     }
