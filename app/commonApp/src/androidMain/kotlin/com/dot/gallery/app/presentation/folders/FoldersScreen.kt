@@ -28,6 +28,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.outlined.AddPhotoAlternate
 import androidx.compose.material.icons.outlined.CreateNewFolder
+import androidx.compose.material.icons.automirrored.outlined.Sort
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.AlertDialog
@@ -87,6 +88,8 @@ fun FoldersScreen() {
     var folderNavigationStack by remember { mutableStateOf<List<FolderEntry>>(emptyList()) }
     var selectedTab by rememberSaveable { mutableStateOf(0) }
     var showContentsSortMenu by remember { mutableStateOf(false) }
+    var folderSortMode by rememberSaveable { mutableStateOf("NAME") }
+    var folderSortAscending by rememberSaveable { mutableStateOf(true) }
     var showCreateDialog by rememberSaveable { mutableStateOf(false) }
     var showDeleteDialog by remember { mutableStateOf<FolderEntry?>(null) }
     var showAlbumDialog by remember { mutableStateOf(false) }
@@ -169,6 +172,20 @@ fun FoldersScreen() {
     val visibleExcludedMedia = excludedMedia.filter { it.id in visibleMediaIds }
     val visibleDirectPlacements = placements.zip(directMedia)
         .filter { (_, media) -> media.id in visibleMediaIds }
+    val sortedFolders = remember(folders, folderSortMode, folderSortAscending) {
+        val sorted = when (folderSortMode) {
+            "DATE" -> folders.sortedBy { it.createdAt }
+            else -> folders.sortedBy { it.name.orEmpty().lowercase() }
+        }
+        if (folderSortAscending) sorted else sorted.reversed()
+    }
+    val sortedChildFolders = remember(childFolders, folderSortMode, folderSortAscending) {
+        val sorted = when (folderSortMode) {
+            "DATE" -> childFolders.sortedBy { it.createdAt }
+            else -> childFolders.sortedBy { it.name.orEmpty().lowercase() }
+        }
+        if (folderSortAscending) sorted else sorted.reversed()
+    }
 
     LaunchedEffect(profileId) {
         parentFolderId = null
@@ -210,13 +227,17 @@ fun FoldersScreen() {
                                 style = MaterialTheme.typography.titleLarge,
                                 maxLines = 1
                             )
-                            Text(
-                                "Folder",
-                                modifier = Modifier
-                                    .padding(horizontal = 6.dp, vertical = 2.dp),
-                                style = MaterialTheme.typography.labelSmall,
-                                color = MaterialTheme.colorScheme.onTertiaryContainer
-                            )
+                            Surface(
+                                color = MaterialTheme.colorScheme.tertiaryContainer,
+                                contentColor = MaterialTheme.colorScheme.onTertiaryContainer,
+                                shape = RoundedCornerShape(6.dp)
+                            ) {
+                                Text(
+                                    "Folder",
+                                    modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp),
+                                    style = MaterialTheme.typography.labelSmall
+                                )
+                            }
                         }
                     }
                 },
@@ -234,6 +255,41 @@ fun FoldersScreen() {
                     }
                 },
                 actions = {
+                    Box {
+                        IconButton(onClick = { showContentsSortMenu = true }) {
+                            Icon(Icons.AutoMirrored.Outlined.Sort, contentDescription = "Sort folders and contents")
+                        }
+                        DropdownMenu(
+                            expanded = showContentsSortMenu,
+                            onDismissRequest = { showContentsSortMenu = false }
+                        ) {
+                            DropdownMenuItem(text = { Text("Sort by name") }, onClick = {
+                                folderSortMode = "NAME"
+                                showContentsSortMenu = false
+                            })
+                            DropdownMenuItem(text = { Text("Sort by date created") }, onClick = {
+                                folderSortMode = "DATE"
+                                showContentsSortMenu = false
+                            })
+                            DropdownMenuItem(text = {
+                                Text(if (folderSortAscending) "Ascending" else "Descending")
+                            }, onClick = {
+                                folderSortAscending = !folderSortAscending
+                                showContentsSortMenu = false
+                            })
+                            if (parentFolderId != null) {
+                                androidx.compose.material3.HorizontalDivider()
+                                DropdownMenuItem(text = { Text("Direct contents") }, onClick = {
+                                    parentFolderId?.let { folderViewModel.setIncludeDescendantMedia(it, profileId, false) }
+                                    showContentsSortMenu = false
+                                })
+                                DropdownMenuItem(text = { Text("Recursive contents") }, onClick = {
+                                    parentFolderId?.let { folderViewModel.setIncludeDescendantMedia(it, profileId, true) }
+                                    showContentsSortMenu = false
+                                })
+                            }
+                        }
+                    }
                     IconButton(onClick = { showCreateDialog = true }) {
                         Icon(Icons.Outlined.CreateNewFolder, contentDescription = "New folder")
                     }
@@ -266,52 +322,6 @@ fun FoldersScreen() {
                     Tab(selected = selectedTab == 1, onClick = { selectedTab = 1 }, text = { Text("Groups") })
                 }
                 if (selectedTab == 0) {
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.SpaceBetween
-                    ) {
-                        Column(modifier = Modifier.weight(1f)) {
-                            Text("Contents view", style = MaterialTheme.typography.titleSmall)
-                            Text(
-                                "Choose which folder levels contribute media to this view.",
-                                style = MaterialTheme.typography.bodySmall
-                            )
-                        }
-                        Box {
-                            TextButton(onClick = { showContentsSortMenu = true }) {
-                                Text(
-                                    if (currentFolder?.includeDescendantMedia == true) {
-                                        "Recursive Contents"
-                                    } else {
-                                        "Direct Contents"
-                                    }
-                                )
-                            }
-                            DropdownMenu(
-                                expanded = showContentsSortMenu,
-                                onDismissRequest = { showContentsSortMenu = false }
-                            ) {
-                                DropdownMenuItem(
-                                    text = { Text("Direct Contents") },
-                                    onClick = {
-                                        parentFolderId?.let {
-                                            folderViewModel.setIncludeDescendantMedia(it, profileId, false)
-                                        }
-                                        showContentsSortMenu = false
-                                    }
-                                )
-                                DropdownMenuItem(
-                                    text = { Text("Recursive Contents") },
-                                    onClick = {
-                                        parentFolderId?.let {
-                                            folderViewModel.setIncludeDescendantMedia(it, profileId, true)
-                                        }
-                                        showContentsSortMenu = false
-                                    }
-                                )
-                            }
-                        }
-                    }
                     if (currentFolder?.includeDescendantMedia == true) {
                         Text("Recursive media contents", style = MaterialTheme.typography.titleSmall)
                         if (visibleRecursiveMedia.isEmpty()) {
@@ -409,7 +419,7 @@ fun FoldersScreen() {
                 } else {
                     Text("Subfolders", style = MaterialTheme.typography.titleSmall)
                     if (childFolders.isEmpty()) Text("No subfolders.")
-                    childFolders.forEach { child ->
+                    sortedChildFolders.forEach { child ->
                         FolderRow(
                             folder = child,
                             onOpen = {
@@ -466,7 +476,7 @@ fun FoldersScreen() {
                     )
                 } else {
                     LazyColumn(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                        items(folders, key = { it.id }) { folder ->
+                        items(sortedFolders, key = { it.id }) { folder ->
                             FolderRow(
                                 folder = folder,
                                 onOpen = {
