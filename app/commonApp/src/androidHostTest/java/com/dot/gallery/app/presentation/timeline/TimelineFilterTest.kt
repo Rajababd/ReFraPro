@@ -8,6 +8,8 @@ package com.dot.gallery.app.presentation.timeline
 import com.dot.gallery.feature.timeline.resolveTimelineAlbumSourceIds
 import com.dot.gallery.feature.timeline.filterTimelineItems
 import com.dot.gallery.feature.timeline.filterMediaByAnySelectedTag
+import com.dot.gallery.feature.timeline.sortTimelineItems
+import com.dot.gallery.domain.model.LastSort
 import com.dot.gallery.domain.model.MediaTypeFilter
 import com.dot.gallery.domain.model.TimelineFilter
 import org.junit.Assert.assertEquals
@@ -15,6 +17,8 @@ import org.junit.Test
 import com.dot.gallery.domain.util.isFavorite
 import com.dot.gallery.domain.util.isImage
 import com.dot.gallery.domain.util.isVideo
+import com.dot.gallery.core.presentation.components.FilterKind
+import com.dot.gallery.domain.util.OrderType
 
 
 class TimelineFilterTest {
@@ -100,6 +104,45 @@ class TimelineFilterTest {
         assertEquals(listOf(matching), filter(items, filter, setOf(10L, 11L)))
     }
 
+    @Test
+    fun timelineSortUsesCaptureModifiedAndNameKeysAndKeepsCustomOrder() {
+        val newestCapture = TestMedia(
+            id = 1L, albumId = 10L, timestampSeconds = 300L,
+            modifiedTimestamp = 100L, label = "Bravo"
+        )
+        val newestModified = TestMedia(
+            id = 2L, albumId = 10L, timestampSeconds = 100L,
+            modifiedTimestamp = 300L, label = "Alpha"
+        )
+        val middle = TestMedia(
+            id = 3L, albumId = 10L, timestampSeconds = 200L,
+            modifiedTimestamp = 200L, label = "Charlie"
+        )
+        val source = listOf(middle, newestCapture, newestModified)
+        fun sort(kind: FilterKind, order: OrderType) = sortTimelineItems(
+            items = source,
+            sort = LastSort(order, kind),
+            captureTimestamp = TestMedia::timestampSeconds,
+            modifiedTimestamp = TestMedia::modifiedTimestamp,
+            label = TestMedia::label,
+            id = TestMedia::id,
+        )
+
+        assertEquals(
+            listOf(newestModified, middle, newestCapture),
+            sort(FilterKind.DATE, OrderType.Ascending)
+        )
+        assertEquals(
+            listOf(newestModified, middle, newestCapture),
+            sort(FilterKind.DATE_MODIFIED, OrderType.Descending)
+        )
+        assertEquals(
+            listOf(newestModified, newestCapture, middle),
+            sort(FilterKind.NAME, OrderType.Ascending)
+        )
+        assertEquals(source, sort(FilterKind.CUSTOM, OrderType.Descending))
+    }
+
     private fun filter(
         items: List<TestMedia>,
         filter: TimelineFilter,
@@ -122,5 +165,7 @@ class TimelineFilterTest {
         val video: Boolean = false,
         val favorite: Boolean = false,
         val timestampSeconds: Long = 0L,
+        val modifiedTimestamp: Long = timestampSeconds,
+        val label: String = "",
     )
 }
