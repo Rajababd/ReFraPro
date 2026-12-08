@@ -78,6 +78,7 @@ import com.dot.gallery.feature.albums.ui.collections.CollectionThumbnailModel
 import com.dot.gallery.feature.albums.ui.collections.AddToCollectionSheet
 import com.dot.gallery.feature.albums.ui.collections.CollectionViewModel
 import com.dot.gallery.feature.albums.ui.folders.FolderViewModel
+import com.dot.gallery.app.presentation.folders.AddToFolderSheet
 import com.dot.gallery.app.presentation.profiles.ProfileViewModel
 import com.dot.gallery.app.presentation.profiles.ProfileTargetSheet
 import com.dot.gallery.app.presentation.profiles.ProfileTargetAction
@@ -148,6 +149,8 @@ fun AlbumsScreen(
         .collectAsStateWithLifecycle(initialValue = emptyList())
     var showCreateFolderDialog by rememberSaveable { mutableStateOf(false) }
     var newFolderName by rememberSaveable { mutableStateOf("") }
+    var showAddToFolderSheet by rememberSaveable { mutableStateOf(false) }
+    var pendingFolderAlbumIds by rememberSaveable { mutableStateOf(emptyList<Long>()) }
     val collectionViewModel = injectViewModel<CollectionViewModel> { collectionViewModel }
     val collections by collectionViewModel.collectionsWithCount.collectAsStateWithLifecycle()
     var showProfileTargetSheet by rememberSaveable { mutableStateOf(false) }
@@ -252,6 +255,14 @@ fun AlbumsScreen(
             profileTargetAction = ProfileTargetAction.REMOVE
             showProfileTargetSheet = true
         },
+        onAddAlbumToFolder = { album ->
+            pendingFolderAlbumIds = album.sourceAlbumIds.takeIf { it.isNotEmpty() } ?: listOf(album.id)
+            showAddToFolderSheet = true
+        },
+        onAddAlbumsToFolder = { ids ->
+            pendingFolderAlbumIds = ids
+            showAddToFolderSheet = true
+        },
         onAddAlbumsToProfiles = { ids ->
             pendingAlbumIds = ids
             profileTargetAction = ProfileTargetAction.ADD
@@ -332,6 +343,15 @@ fun AlbumsScreen(
             }
         )
     }
+    AddToFolderSheet(
+        visible = showAddToFolderSheet,
+        profileId = activeProfileId,
+        albumIds = pendingFolderAlbumIds,
+        onDismiss = {
+            showAddToFolderSheet = false
+            pendingFolderAlbumIds = emptyList()
+        }
+    )
     }
 }
 
