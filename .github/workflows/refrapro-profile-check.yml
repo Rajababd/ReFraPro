@@ -5,6 +5,7 @@ on:
   push:
     branches:
       - refrapro/sort-transition-profile-security-fix
+      - refrapro/folders-unified-ui
     paths:
       - .github/workflows/refrapro-profile-check.yml
 
@@ -70,4 +71,4 @@ jobs:
           path: app/androidApp/build/outputs/apk-renamed/arm64-v8aNoML/optimized/*.apk
           if-no-files-found: error
           retention-days: 14
-# Manual CI trigger marker: validate the latest FolderViewModel DI registration.
+# Manual CI trigger marker: validate unified folders, media selection, and timeline sort transitions.
