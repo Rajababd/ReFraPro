@@ -789,60 +789,109 @@ fun FoldersScreen(initialFolderId: Long? = null) {
             onDismissRequest = {
                 showAlbumDialog = false
                 selectedFolderAlbumIds = emptySet()
+                selectedFolderMediaIds = emptySet()
+                albumToBrowse = null
             },
-            title = { Text("Select albums") },
+            title = {
+                Text(albumToBrowse?.label ?: "Select albums")
+            },
             text = {
-                LazyColumn {
-                    items(availableAlbums, key = { it.id }) { album ->
-                        Row(
-                            modifier = Modifier.fillMaxWidth().clickable {
-                                selectedFolderAlbumIds = if (album.id in selectedFolderAlbumIds) {
-                                    selectedFolderAlbumIds - album.id
-                                } else selectedFolderAlbumIds + album.id
-                            }.padding(vertical = 8.dp),
-                            verticalAlignment = androidx.compose.ui.Alignment.CenterVertically
-                        ) {
-                            AlbumOptionThumbnail(album = album, size = 56.dp)
-                            Column(modifier = Modifier.weight(1f).padding(horizontal = 10.dp)) {
-                                Text(album.label, maxLines = 1)
-                                Text("${album.count} items", style = MaterialTheme.typography.labelSmall)
-                            }
-                            Checkbox(
-                                checked = album.id in selectedFolderAlbumIds,
-                                onCheckedChange = { checked ->
-                                    selectedFolderAlbumIds = if (checked) {
-                                        selectedFolderAlbumIds + album.id
-                                    } else selectedFolderAlbumIds - album.id
+                if (albumToBrowse == null) {
+                    LazyColumn {
+                        items(availableAlbums, key = { it.id }) { album ->
+                            Row(
+                                modifier = Modifier.fillMaxWidth().padding(vertical = 8.dp),
+                                verticalAlignment = androidx.compose.ui.Alignment.CenterVertically
+                            ) {
+                                AlbumOptionThumbnail(album = album, size = 56.dp)
+                                Column(modifier = Modifier.weight(1f).padding(horizontal = 10.dp)) {
+                                    Text(album.label, maxLines = 1)
+                                    Text("${album.count} items", style = MaterialTheme.typography.labelSmall)
                                 }
-                            )
+                                TextButton(onClick = {
+                                    albumToBrowse = album
+                                    selectedFolderMediaIds = emptySet()
+                                }) { Text("Open") }
+                                Checkbox(
+                                    checked = album.id in selectedFolderAlbumIds,
+                                    onCheckedChange = { checked ->
+                                        selectedFolderAlbumIds = if (checked) {
+                                            selectedFolderAlbumIds + album.id
+                                        } else selectedFolderAlbumIds - album.id
+                                    }
+                                )
+                            }
+                        }
+                        if (availableAlbums.isEmpty()) {
+                            item { Text("All available albums are already linked.") }
                         }
                     }
-                    if (availableAlbums.isEmpty()) {
-                        item { Text("All available albums are already linked.") }
+                } else {
+                    Column {
+                        TextButton(onClick = {
+                            albumToBrowse = null
+                            selectedFolderMediaIds = emptySet()
+                        }) { Text("Back to albums") }
+                        LazyColumn {
+                            items(visibleAlbumBrowseMedia, key = { it.id }) { media ->
+                                Row(
+                                    modifier = Modifier.fillMaxWidth().padding(vertical = 6.dp),
+                                    verticalAlignment = androidx.compose.ui.Alignment.CenterVertically
+                                ) {
+                                    FolderMediaThumbnail(media, emptyMetadataState, eventHandler)
+                                    Text(
+                                        media.label,
+                                        modifier = Modifier.weight(1f).padding(horizontal = 10.dp),
+                                        maxLines = 1
+                                    )
+                                    Checkbox(
+                                        checked = media.id in selectedFolderMediaIds,
+                                        onCheckedChange = { checked ->
+                                            selectedFolderMediaIds = if (checked) {
+                                                selectedFolderMediaIds + media.id
+                                            } else selectedFolderMediaIds - media.id
+                                        }
+                                    )
+                                }
+                            }
+                            if (visibleAlbumBrowseMedia.isEmpty()) {
+                                item { Text("No media is available in this album for the active profile.") }
+                            }
+                        }
                     }
                 }
             },
             confirmButton = {
                 TextButton(
-                    enabled = selectedFolderAlbumIds.isNotEmpty(),
+                    enabled = if (albumToBrowse == null) selectedFolderAlbumIds.isNotEmpty()
+                    else selectedFolderMediaIds.isNotEmpty(),
                     onClick = {
-                        val albumIds = selectedFolderAlbumIds.toList()
-                        parentFolderId?.let { folderId ->
-                            scope.launch {
-                                albumIds.forEach { albumId ->
-                                    folderViewModel.addAlbumNow(folderId, profileId, albumId)
+                        if (albumToBrowse == null) {
+                            val albumIds = selectedFolderAlbumIds.toList()
+                            parentFolderId?.let { folderId ->
+                                scope.launch {
+                                    albumIds.forEach { albumId ->
+                                        folderViewModel.addAlbumNow(folderId, profileId, albumId)
+                                    }
                                 }
                             }
+                            showAlbumDialog = false
+                            selectedFolderAlbumIds = emptySet()
+                        } else {
+                            pendingMediaIds = selectedFolderMediaIds.toList()
+                            showAlbumDialog = false
+                            albumToBrowse = null
+                            selectedFolderMediaIds = emptySet()
                         }
-                        showAlbumDialog = false
-                        selectedFolderAlbumIds = emptySet()
                     }
-                ) { Text("Add selected") }
+                ) { Text(if (albumToBrowse == null) "Add selected albums" else "Add selected media") }
             },
             dismissButton = {
                 TextButton(onClick = {
                     showAlbumDialog = false
                     selectedFolderAlbumIds = emptySet()
+                    selectedFolderMediaIds = emptySet()
+                    albumToBrowse = null
                 }) { Text("Cancel") }
             }
         )
