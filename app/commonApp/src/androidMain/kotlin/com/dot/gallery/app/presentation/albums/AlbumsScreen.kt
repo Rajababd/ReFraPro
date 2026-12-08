@@ -191,7 +191,7 @@ fun AlbumsScreen(
             header?.invoke()
             FolderEntriesHeader(
                 folders = folders,
-                onFolderClick = { eventHandler.navigate(Screen.FoldersScreen()) }
+                onFolderClick = { folder -> eventHandler.navigate(Screen.FoldersScreen.folderId(folder.id)) }
             )
         },
         minCellWidth = minCellWidth,
