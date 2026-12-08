@@ -78,7 +78,7 @@ fun FilterButton(
 ) {
     var lastSort by rememberPreference(SettingsKeys.albumLastSort)
     var expanded by remember { mutableStateOf(false) }
-    val selectedFilter by remember(lastSort) { mutableStateOf(filterOptions.first { it.filterKind == lastSort.kind }) }
+    val selectedFilter by remember(lastSort, filterOptions) { mutableStateOf(filterOptions.firstOrNull { it.filterKind == lastSort.kind } ?: filterOptions.first()) }
     var order: OrderType by remember(lastSort) { mutableStateOf(lastSort.orderType) }
     Box(
         modifier = modifier
