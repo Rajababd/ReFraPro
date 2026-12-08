@@ -4,6 +4,7 @@
 package com.dot.gallery.app.presentation.folders
 
 import android.net.Uri
+import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.compose.runtime.rememberCoroutineScope
 import com.dot.gallery.app.presentation.picker.PickerActivityContract
@@ -23,6 +24,12 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.outlined.AddPhotoAlternate
+import androidx.compose.material.icons.outlined.CreateNewFolder
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Card
 import androidx.compose.material3.DropdownMenu
@@ -30,6 +37,7 @@ import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Tab
 import androidx.compose.material3.TabRow
 import androidx.compose.material3.Text
@@ -45,6 +53,8 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.ui.graphics.Color
 import com.dot.gallery.core.LocalEventHandler
 import com.dot.gallery.core.navigate
 import com.dot.gallery.core.presentation.util.Screen
@@ -179,36 +189,63 @@ fun FoldersScreen() {
         moveFailed = false
     }
 
+    BackHandler(enabled = parentFolderId != null) {
+        val previousFolder = folderNavigationStack.lastOrNull()
+        folderNavigationStack = folderNavigationStack.dropLast(1)
+        parentFolderId = previousFolder?.id
+        parentFolderName = previousFolder?.name
+        selectedTab = 0
+    }
+
     Scaffold(
         topBar = {
             TopAppBar(
                 title = {
-                    Column {
+                    if (parentFolderId == null) {
                         Text("Folders")
-                        Text(
-                            parentFolderName ?: "All folders",
-                            style = MaterialTheme.typography.labelMedium,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                        )
+                    } else {
+                        Column {
+                            Text(
+                                parentFolderName.orEmpty(),
+                                style = MaterialTheme.typography.titleLarge,
+                                maxLines = 1
+                            )
+                            Text(
+                                "Folder",
+                                modifier = Modifier
+                                    .padding(horizontal = 6.dp, vertical = 2.dp),
+                                style = MaterialTheme.typography.labelSmall,
+                                color = MaterialTheme.colorScheme.onTertiaryContainer
+                            )
+                        }
                     }
                 },
                 navigationIcon = {
                     if (parentFolderId != null) {
-                        TextButton(onClick = {
+                        IconButton(onClick = {
                             val previousFolder = folderNavigationStack.lastOrNull()
                             folderNavigationStack = folderNavigationStack.dropLast(1)
                             parentFolderId = previousFolder?.id
                             parentFolderName = previousFolder?.name
-                        }) { Text("Back") }
+                            selectedTab = 0
+                        }) {
+                            Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back")
+                        }
                     }
                 },
                 actions = {
-                    TextButton(onClick = { showCreateDialog = true }) { Text("New folder") }
+                    IconButton(onClick = { showCreateDialog = true }) {
+                        Icon(Icons.Outlined.CreateNewFolder, contentDescription = "New folder")
+                    }
                     if (parentFolderId != null && selectedTab == 0) {
-                        TextButton(onClick = { mediaPicker.launch(null) }) { Text("Add media") }
+                        IconButton(onClick = { mediaPicker.launch(null) }) {
+                            Icon(Icons.Outlined.AddPhotoAlternate, contentDescription = "Add media")
+                        }
                     }
                     if (parentFolderId != null && selectedTab == 1) {
-                        TextButton(onClick = { showAlbumDialog = true }) { Text("Add album") }
+                        IconButton(onClick = { showAlbumDialog = true }) {
+                            Icon(Icons.Outlined.AddPhotoAlternate, contentDescription = "Add album")
+                        }
                     }
                 }
             )
