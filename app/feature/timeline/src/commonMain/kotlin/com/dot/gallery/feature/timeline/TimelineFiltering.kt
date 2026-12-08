@@ -10,9 +10,14 @@ import com.dot.gallery.domain.date.epochSecToLocalDate
 import com.dot.gallery.domain.model.Album
 import com.dot.gallery.domain.model.MediaState
 import com.dot.gallery.domain.model.MediaTypeFilter
+import com.dot.gallery.domain.model.LastSort
+import com.dot.gallery.domain.model.TimelineDateSource
 import com.dot.gallery.domain.model.TimelineFilter
 import com.dot.gallery.domain.model.UriMedia
+import com.dot.gallery.domain.model.definedTimestamp
 import com.dot.gallery.domain.model.timestampFor
+import com.dot.gallery.core.presentation.components.FilterKind
+import com.dot.gallery.domain.util.OrderType
 import com.dot.gallery.domain.util.MediaGroupType
 import com.dot.gallery.domain.util.isFavorite
 import com.dot.gallery.domain.util.isImage
@@ -24,6 +29,33 @@ fun resolveTimelineAlbumSourceIds(
     sourceIdsByAlbumId: Map<Long, Set<Long>>,
 ): Set<Long> = selectedAlbumIds.flatMapTo(hashSetOf()) { albumId ->
     sourceIdsByAlbumId[albumId].orEmpty()
+}
+
+/**
+ * Applies the main timeline's sort locally as well as in the media distributor.
+ *
+ * The distributor observes the persisted sort through a separate DataStore flow. Keeping
+ * this deterministic presentation-layer sort prevents a transient stale distributor emission
+ * from leaving the grid in the previous order while that flow catches up.
+ */
+fun <T> sortTimelineItems(
+    items: List<T>,
+    sort: LastSort,
+    captureTimestamp: (T) -> Long,
+    modifiedTimestamp: (T) -> Long,
+    label: (T) -> String,
+    id: (T) -> Long,
+): List<T> {
+    val comparator: Comparator<T> = when (sort.kind) {
+        FilterKind.DATE -> compareBy<T> { captureTimestamp(it) }.thenBy { id(it) }
+        FilterKind.DATE_MODIFIED -> compareBy<T> { modifiedTimestamp(it) }.thenBy { id(it) }
+        FilterKind.NAME -> compareBy { label(it).lowercase() }
+        FilterKind.CUSTOM -> return items
+    }
+    return when (sort.orderType) {
+        OrderType.Ascending -> items.sortedWith(comparator)
+        OrderType.Descending -> items.sortedWith(comparator.reversed())
+    }
 }
 
 fun <T> filterTimelineItems(
@@ -69,10 +101,11 @@ fun List<Album>.filterableOnTimeline(): List<Album> = filterNot { album ->
 @Composable
 fun rememberAvailableTimelineYears(
     mediaState: State<MediaState<UriMedia>>,
+    dateSource: TimelineDateSource = mediaState.value.dateSource,
 ): List<Int> {
-    val years by rememberedDerivedState(mediaState.value) {
+    val years by rememberedDerivedState(mediaState.value, dateSource) {
         mediaState.value.media.mapTo(mutableSetOf()) { media ->
-            media.timestampFor(mediaState.value.dateSource).epochSecToLocalDate().year
+            media.timestampFor(dateSource).epochSecToLocalDate().year
         }.sortedDescending()
     }
     return years
@@ -86,6 +119,7 @@ fun rememberAvailableTimelineYears(
 fun rememberFilteredTimelineState(
     mediaState: State<MediaState<UriMedia>>,
     timelineFilter: TimelineFilter,
+    timelineSort: LastSort,
     albumSourceIdsById: Map<Long, Set<Long>>,
     dateFormats: Triple<String, String, String>,
     groupByMonth: Boolean,
@@ -102,6 +136,7 @@ fun rememberFilteredTimelineState(
     } else mediaState.value,
     mediaState.value,
     timelineFilter,
+    timelineSort,
     albumSourceIdsById,
     dateFormats,
     groupByMonth,
@@ -111,45 +146,55 @@ fun rememberFilteredTimelineState(
     taggedMediaIds,
 ) {
     val source = mediaState.value
-    if (!timelineFilter.isActive) {
-        value = source
-        return@produceState
+    val dateSource = when (timelineSort.kind) {
+        FilterKind.DATE_MODIFIED -> TimelineDateSource.MODIFIED_TIME
+        else -> TimelineDateSource.CAPTURE_TIME
     }
+    val sortedMedia = sortTimelineItems(
+        items = source.media,
+        sort = timelineSort,
+        captureTimestamp = { it.definedTimestamp },
+        modifiedTimestamp = { it.timestamp },
+        label = { it.label },
+        id = { it.id },
+    )
     val selectedAlbumSourceIds = resolveTimelineAlbumSourceIds(
         selectedAlbumIds = timelineFilter.selectedAlbumIds,
         sourceIdsByAlbumId = albumSourceIdsById,
     )
     val tagFilteredMedia = filterMediaByAnySelectedTag(
-        items = source.media,
+        items = sortedMedia,
         selectedTagIds = timelineFilter.selectedTagIds,
         mediaIdsMatchingAnyTag = taggedMediaIds,
         mediaId = { it.id },
     )
-    val filtered = filterTimelineItems(
-        items = tagFilteredMedia,
-        filter = timelineFilter,
-        selectedAlbumSourceIds = selectedAlbumSourceIds,
-        isImage = { it.isImage },
-        isVideo = { it.isVideo },
-        isFavorite = { it.isFavorite },
-        timestampSeconds = { it.timestampFor(source.dateSource) },
-        albumId = { it.albumID },
-    )
+    val filtered = if (timelineFilter.isActive) {
+        filterTimelineItems(
+            items = tagFilteredMedia,
+            filter = timelineFilter,
+            selectedAlbumSourceIds = selectedAlbumSourceIds,
+            isImage = { it.isImage },
+            isVideo = { it.isVideo },
+            isFavorite = { it.isFavorite },
+            timestampSeconds = { it.timestampFor(dateSource) },
+            albumId = { it.albumID },
+        )
+    } else tagFilteredMedia
     val filteredIds = filtered.mapTo(HashSet(filtered.size)) { it.id }
     value = mapMediaToItem(
         data = filtered,
         error = source.error,
         albumId = -1L,
-        groupByMonth = groupByMonth,
-        groupByYear = groupByYear,
-        groupSimilarMedia = groupSimilarMedia,
-        enabledGroupTypes = enabledGroupTypes,
+        groupByMonth = groupByMonth && timelineSort.kind != FilterKind.CUSTOM,
+        groupByYear = groupByYear && timelineSort.kind != FilterKind.CUSTOM,
+        groupSimilarMedia = groupSimilarMedia && timelineSort.kind != FilterKind.CUSTOM,
+        enabledGroupTypes = if (timelineSort.kind == FilterKind.CUSTOM) emptySet() else enabledGroupTypes,
         cloudBackups = source.cloudBackups.filterKeys { it in filteredIds },
         defaultDateFormat = dateFormats.first,
         extendedDateFormat = dateFormats.second,
         weeklyDateFormat = dateFormats.third,
-        dateSource = source.dateSource,
-    ).copy(isLoading = source.isLoading)
+        dateSource = dateSource,
+    ).copy(isLoading = source.isLoading, isPartial = source.isPartial)
 }
 
 
