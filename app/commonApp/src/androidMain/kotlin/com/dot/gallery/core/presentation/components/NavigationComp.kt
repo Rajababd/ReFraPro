@@ -1615,8 +1615,17 @@ fun NavigationComp(
                 )
             }
 
-            composable(Screen.FoldersScreen()) {
-                FoldersScreen()
+            composable(
+                route = Screen.FoldersScreen.folderId(),
+                arguments = listOf(
+                    navArgument(name = "folderId") {
+                        type = NavType.LongType
+                        defaultValue = -1L
+                    }
+                )
+            ) { backStackEntry ->
+                val folderId = backStackEntry.arguments?.getLong("folderId") ?: -1L
+                FoldersScreen(initialFolderId = folderId.takeIf { it > 0L })
             }
 
             composable(
