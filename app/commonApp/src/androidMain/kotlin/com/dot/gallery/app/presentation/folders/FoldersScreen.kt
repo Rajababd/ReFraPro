@@ -157,14 +157,34 @@ fun FoldersScreen(initialFolderId: Long? = null) {
             ?: kotlinx.coroutines.flow.flowOf(emptyList())
     }.collectAsStateWithLifecycle(initialValue = emptyList())
 
-    val visibleRecursiveMedia = recursiveMedia.filter { occurrence ->
-        occurrence.media.id in visibleMediaIds &&
-            (occurrence.sourceAlbumId == null || occurrence.sourceAlbumId in visibleAlbumIds)
+    val visibleRecursiveMedia = remember(
+        recursiveMedia, visibleMediaIds, visibleAlbumIds, folderSortMode, folderSortAscending
+    ) {
+        val filtered = recursiveMedia.filter { occurrence ->
+            occurrence.media.id in visibleMediaIds &&
+                (occurrence.sourceAlbumId == null || occurrence.sourceAlbumId in visibleAlbumIds)
+        }
+        val sorted = if (folderSortMode == "DATE") {
+            filtered.sortedBy { it.media.timestamp }
+        } else filtered.sortedBy { it.media.label.lowercase() }
+        if (folderSortAscending) sorted else sorted.reversed()
     }
     val visibleAlbumReferences = albumReferences.filter { it.albumId?.let { albumId -> albumId in visibleAlbumIds } == true }
-    val visibleExcludedMedia = excludedMedia.filter { it.id in visibleMediaIds }
-    val visibleDirectPlacements = placements.zip(directMedia)
-        .filter { (_, media) -> media.id in visibleMediaIds }
+    val visibleExcludedMedia = remember(excludedMedia, visibleMediaIds, folderSortMode, folderSortAscending) {
+        val filtered = excludedMedia.filter { it.id in visibleMediaIds }
+        val sorted = if (folderSortMode == "DATE") filtered.sortedBy { it.timestamp }
+        else filtered.sortedBy { it.label.lowercase() }
+        if (folderSortAscending) sorted else sorted.reversed()
+    }
+    val visibleDirectPlacements = remember(
+        placements, directMedia, visibleMediaIds, folderSortMode, folderSortAscending
+    ) {
+        val filtered = placements.zip(directMedia).filter { (_, media) -> media.id in visibleMediaIds }
+        val sorted = if (folderSortMode == "DATE") {
+            filtered.sortedBy { it.second.timestamp }
+        } else filtered.sortedBy { it.second.label.lowercase() }
+        if (folderSortAscending) sorted else sorted.reversed()
+    }
     val showGroupsTab = childFolders.isNotEmpty() || visibleAlbumReferences.isNotEmpty()
     val sortedFolders = remember(folders, folderSortMode, folderSortAscending) {
         val sorted = when (folderSortMode) {
