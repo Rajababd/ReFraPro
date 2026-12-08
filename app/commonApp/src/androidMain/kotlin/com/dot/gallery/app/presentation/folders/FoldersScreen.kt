@@ -33,6 +33,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Card
+import androidx.compose.material3.Checkbox
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.MaterialTheme
@@ -69,6 +70,7 @@ import com.dot.gallery.feature.albums.ui.folders.FolderDuplicateLocation
 import com.dot.gallery.feature.albums.ui.folders.FolderViewModel
 import com.dot.gallery.injection.injectViewModel
 import com.dot.gallery.feature.albums.ui.collections.isSelectableCollectionAlbumId
+import com.dot.gallery.feature.albums.ui.components.AlbumOptionThumbnail
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -93,6 +95,9 @@ fun FoldersScreen(initialFolderId: Long? = null) {
     var showCreateDialog by rememberSaveable { mutableStateOf(false) }
     var showDeleteDialog by remember { mutableStateOf<FolderEntry?>(null) }
     var showAlbumDialog by remember { mutableStateOf(false) }
+    var showAddMediaOptions by rememberSaveable { mutableStateOf(false) }
+    var selectedFolderAlbumIds by remember { mutableStateOf(emptySet<Long>()) }
+    var pendingMediaIds by remember { mutableStateOf(emptyList<Long>()) }
     var folderName by rememberSaveable { mutableStateOf("") }
     var renameFolderTarget by remember { mutableStateOf<FolderEntry?>(null) }
     var renameFolderName by rememberSaveable { mutableStateOf("") }
@@ -104,31 +109,11 @@ fun FoldersScreen(initialFolderId: Long? = null) {
     var showMediaProfileError by remember { mutableStateOf(false) }
     val scope = rememberCoroutineScope()
     val mediaPicker = rememberLauncherForActivityResult(
-        contract = PickerActivityContract(mediaType = "*/*", allowMultiple = false)
+        contract = PickerActivityContract(mediaType = "*/*", allowMultiple = true)
     ) { selectedUris ->
-        val selectedUri = selectedUris.firstOrNull()
-        val mediaId = selectedUri?.let { uri ->
+        pendingMediaIds = selectedUris.mapNotNull { uri ->
             runCatching { Uri.parse(uri).lastPathSegment?.toLongOrNull() }.getOrNull()
-        }
-        if (mediaId != null && parentFolderId != null) {
-            scope.launch {
-                if (mediaId !in visibleMediaIds) {
-                    showMediaProfileError = true
-                } else {
-                    val existing = folderViewModel.getExistingLocations(
-                        parentFolderId!!, profileId, mediaId, visibleAlbumIds
-                    )
-                    if (existing.isNotEmpty()) {
-                        duplicateMediaId = mediaId
-                        duplicatePlacements = existing
-                    } else {
-                        folderViewModel.addMediaPlacement(parentFolderId!!, profileId, mediaId) { addedId ->
-                            if (addedId == null) scope.launch { showMediaProfileError = true }
-                        }
-                    }
-                }
-            }
-        }
+        }.distinct()
     }
 
     val folders by remember(profileId, parentFolderId) {
@@ -201,6 +186,9 @@ fun FoldersScreen(initialFolderId: Long? = null) {
         showDeleteDialog = null
         renameFolderTarget = null
         showAlbumDialog = false
+        showAddMediaOptions = false
+        selectedFolderAlbumIds = emptySet()
+        pendingMediaIds = emptyList()
         moveFolderTarget = null
         moveDestinations = emptyList()
         moveFailed = false
@@ -209,6 +197,28 @@ fun FoldersScreen(initialFolderId: Long? = null) {
     LaunchedEffect(currentFolder, parentFolderId) {
         if (parentFolderId != null && currentFolder != null && parentFolderName == null) {
             parentFolderName = currentFolder?.name
+        }
+    }
+
+    LaunchedEffect(pendingMediaIds, duplicateMediaId, parentFolderId, profileId) {
+        if (pendingMediaIds.isNotEmpty() && duplicateMediaId == null && parentFolderId != null) {
+            val mediaId = pendingMediaIds.first()
+            if (mediaId !in visibleMediaIds) {
+                showMediaProfileError = true
+                pendingMediaIds = pendingMediaIds.drop(1)
+            } else {
+                val existing = folderViewModel.getExistingLocations(
+                    parentFolderId!!, profileId, mediaId, visibleAlbumIds
+                )
+                if (existing.isNotEmpty()) {
+                    duplicateMediaId = mediaId
+                    duplicatePlacements = existing
+                } else {
+                    val addedId = folderViewModel.addMediaPlacementNow(parentFolderId!!, profileId, mediaId)
+                    if (addedId == null) showMediaProfileError = true
+                    pendingMediaIds = pendingMediaIds.drop(1)
+                }
+            }
         }
     }
 
