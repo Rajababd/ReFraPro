@@ -60,6 +60,7 @@ import com.dot.gallery.domain.model.Album
 import com.dot.gallery.domain.model.MediaState
 import com.dot.gallery.domain.model.MediaItem
 import com.dot.gallery.domain.model.MediaTypeFilter
+import com.dot.gallery.domain.model.TimelineDateSource
 import com.dot.gallery.domain.model.TimelineFilter
 import com.dot.gallery.domain.model.UriMedia
 import com.dot.gallery.domain.settings.SettingsKeys
@@ -159,7 +160,10 @@ fun TimelineContent(
         }
     }
 
-    val availableYears = rememberAvailableTimelineYears(mediaState)
+    val timelineDateSource = if (timelineSort.kind == FilterKind.DATE_MODIFIED) {
+        TimelineDateSource.MODIFIED_TIME
+    } else TimelineDateSource.CAPTURE_TIME
+    val availableYears = rememberAvailableTimelineYears(mediaState, timelineDateSource)
 
     val albumSourceIdsById = remember(availableAlbums) {
         availableAlbums.associate { album -> album.id to album.sourceAlbumIds.toSet() }
@@ -167,6 +171,7 @@ fun TimelineContent(
     val filteredMediaState = rememberFilteredTimelineState(
         mediaState = mediaState,
         timelineFilter = timelineFilter,
+        timelineSort = timelineSort,
         albumSourceIdsById = albumSourceIdsById,
         dateFormats = dateFormats,
         groupByMonth = groupByMonth,
@@ -311,10 +316,11 @@ fun TimelineContent(
                 ) {
                     // Inside pull-to-refresh, so a pull at the top opens backup progress first.
                     Box(Modifier.nestedScroll(headerReveal.nestedScrollConnection)) {
-                        // Recreate the media grid for every sort transition, not only when
-                        // entering/leaving custom order. Sorting can replace the underlying
-                        // item model while a lazy grid still retains stale gesture/layout state.
-                        key(timelineSort) {
+                        // Recreate the grid only when switching into or out of manual ordering.
+                        // Date-sort changes keep the same media item model and stable lazy-grid
+                        // keys; tearing down the grid on every sort toggle caused intermittent
+                        // stale-index/layout crashes during rapid DataStore emissions.
+                        key(customOrderActive) {
                         TimelineMediaContent(
                             mediaState = displayedMediaState,
                             metadataState = metadataState,
