@@ -317,14 +317,9 @@ fun FoldersScreen(initialFolderId: Long? = null) {
                     IconButton(onClick = { showCreateDialog = true }) {
                         Icon(Icons.Outlined.CreateNewFolder, contentDescription = "New folder")
                     }
-                    if (parentFolderId != null && selectedTab == 0) {
-                        IconButton(onClick = { mediaPicker.launch(null) }) {
+                    if (parentFolderId != null) {
+                        IconButton(onClick = { showAddMediaOptions = true }) {
                             Icon(Icons.Outlined.AddPhotoAlternate, contentDescription = "Add media")
-                        }
-                    }
-                    if (parentFolderId != null && selectedTab == 1) {
-                        IconButton(onClick = { showAlbumDialog = true }) {
-                            Icon(Icons.Outlined.AddPhotoAlternate, contentDescription = "Add album")
                         }
                     }
                 }
@@ -563,21 +558,20 @@ fun FoldersScreen(initialFolderId: Long? = null) {
             },
             confirmButton = {
                 TextButton(onClick = {
-                    if (mediaId !in visibleMediaIds) {
-                        showMediaProfileError = true
-                    } else {
+                    scope.launch {
                         parentFolderId?.let { folderId ->
-                            folderViewModel.addMediaPlacement(folderId, profileId, mediaId) { addedId ->
-                                if (addedId == null) scope.launch { showMediaProfileError = true }
-                            }
+                            val addedId = folderViewModel.addMediaPlacementNow(folderId, profileId, mediaId)
+                            if (addedId == null) showMediaProfileError = true
                         }
+                        pendingMediaIds = pendingMediaIds.drop(1)
+                        duplicateMediaId = null
+                        duplicatePlacements = emptyList()
                     }
-                    duplicateMediaId = null
-                    duplicatePlacements = emptyList()
                 }) { Text("Add again") }
             },
             dismissButton = {
                 TextButton(onClick = {
+                    pendingMediaIds = pendingMediaIds.drop(1)
                     duplicateMediaId = null
                     duplicatePlacements = emptyList()
                 }) { Text("Cancel") }
