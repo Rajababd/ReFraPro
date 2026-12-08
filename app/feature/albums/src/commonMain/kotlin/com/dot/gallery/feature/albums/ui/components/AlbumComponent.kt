@@ -148,6 +148,7 @@ fun AlbumComponent(
     isSelected: Boolean = false,
     onAddToProfile: ((Album) -> Unit)? = null,
     onRemoveFromProfile: ((Album) -> Unit)? = null,
+    onAddToFolder: ((Album) -> Unit)? = null,
     onMoveAlbumToTrash: ((Album) -> Unit)? = null,
     onTogglePinClick: ((Album) -> Unit)? = null,
     onToggleIgnoreClick: ((Album) -> Unit)? = null,
@@ -180,6 +181,7 @@ fun AlbumComponent(
             onSelectMultiple = onSelectMultiple,
             onAddToProfile = onAddToProfile,
             onRemoveFromProfile = onRemoveFromProfile,
+            onAddToFolder = onAddToFolder,
             onToggleIgnoreClick = onToggleIgnoreClick,
             onToggleLockClick = onToggleLockClick,
             onDeleteAlbumThumbnailClick = onDeleteAlbumThumbnailClick,
@@ -347,6 +349,7 @@ fun AlbumRowComponent(
     isSelected: Boolean = false,
     onAddToProfile: ((Album) -> Unit)? = null,
     onRemoveFromProfile: ((Album) -> Unit)? = null,
+    onAddToFolder: ((Album) -> Unit)? = null,
     onMoveAlbumToTrash: ((Album) -> Unit)? = null,
     onTogglePinClick: ((Album) -> Unit)? = null,
     onToggleIgnoreClick: ((Album) -> Unit)? = null,
@@ -391,6 +394,7 @@ fun AlbumRowComponent(
             onSelectMultiple = onSelectMultiple,
             onAddToProfile = onAddToProfile,
             onRemoveFromProfile = onRemoveFromProfile,
+            onAddToFolder = onAddToFolder,
             onToggleIgnoreClick = onToggleIgnoreClick,
             onToggleLockClick = onToggleLockClick,
             onAddToGroup = onAddToGroup,
@@ -495,6 +499,7 @@ fun AlbumOptionSheet(
     onSelectMultiple: ((Album) -> Unit)? = null,
     onAddToProfile: ((Album) -> Unit)? = null,
     onRemoveFromProfile: ((Album) -> Unit)? = null,
+    onAddToFolder: ((Album) -> Unit)? = null,
     onToggleIgnoreClick: ((Album) -> Unit)? = null,
     onToggleLockClick: ((Album) -> Unit)? = null,
     onDeleteAlbumThumbnailClick: ((Album) -> Unit)? = null,
@@ -578,6 +583,7 @@ fun AlbumOptionSheet(
     val selectMultipleTitle = stringResource(Res.string.select_multiple_albums)
     val addToProfileTitle = stringResource(Res.string.album_add_to_profile)
     val removeFromProfileTitle = stringResource(Res.string.album_remove_from_profile)
+    val addToFolderTitle = "Add to folder"
     val errorContainer = MaterialTheme.colorScheme.errorContainer
     val onErrorContainer = MaterialTheme.colorScheme.onErrorContainer
     val optionList = remember(
@@ -588,6 +594,7 @@ fun AlbumOptionSheet(
         onSelectMultiple,
         onAddToProfile,
         onRemoveFromProfile,
+        onAddToFolder,
         onToggleIgnoreClick,
         onToggleLockClick,
         onAddToGroup,
@@ -669,6 +676,20 @@ fun AlbumOptionSheet(
                             scope.launch {
                                 appBottomSheetState.hide()
                                 onRemoveFromProfile(album)
+                            }
+                        }
+                    )
+                )
+            }
+            if (!isCloudAlbum && onAddToFolder != null) {
+                add(
+                    OptionItem(
+                        icon = Icons.Outlined.Folder,
+                        text = addToFolderTitle,
+                        onClick = {
+                            scope.launch {
+                                appBottomSheetState.hide()
+                                onAddToFolder(album)
                             }
                         }
                     )
