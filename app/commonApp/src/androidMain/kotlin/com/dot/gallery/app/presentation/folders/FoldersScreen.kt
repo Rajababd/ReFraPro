@@ -816,11 +816,12 @@ fun FoldersScreen(initialFolderId: Long? = null) {
                 TextButton(
                     enabled = selectedFolderAlbumIds.isNotEmpty(),
                     onClick = {
-                        val folderId = parentFolderId
                         val albumIds = selectedFolderAlbumIds.toList()
-                        scope.launch {
-                            albumIds.forEach { albumId ->
-                                folderViewModel.addAlbumNow(folderId, profileId, albumId)
+                        parentFolderId?.let { folderId ->
+                            scope.launch {
+                                albumIds.forEach { albumId ->
+                                    folderViewModel.addAlbumNow(folderId, profileId, albumId)
+                                }
                             }
                         }
                         showAlbumDialog = false
