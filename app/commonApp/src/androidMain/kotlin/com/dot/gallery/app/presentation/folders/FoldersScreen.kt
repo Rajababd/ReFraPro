@@ -341,9 +341,11 @@ fun FoldersScreen(initialFolderId: Long? = null) {
                     style = MaterialTheme.typography.bodyMedium
                 )
             } else {
-                TabRow(selectedTabIndex = selectedTab) {
-                    Tab(selected = selectedTab == 0, onClick = { selectedTab = 0 }, text = { Text("Collections") })
-                    Tab(selected = selectedTab == 1, onClick = { selectedTab = 1 }, text = { Text("Groups") })
+                if (showGroupsTab) {
+                    TabRow(selectedTabIndex = selectedTab) {
+                        Tab(selected = selectedTab == 0, onClick = { selectedTab = 0 }, text = { Text("Collections") })
+                        Tab(selected = selectedTab == 1, onClick = { selectedTab = 1 }, text = { Text("Groups") })
+                    }
                 }
                 if (selectedTab == 0) {
                     if (currentFolder?.includeDescendantMedia == true) {
