@@ -66,6 +66,7 @@ import com.dot.gallery.domain.model.UriMedia
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.dot.gallery.app.presentation.profiles.ProfileViewModel
 import com.dot.gallery.domain.model.FolderEntry
+import com.dot.gallery.domain.model.Album
 import com.dot.gallery.feature.albums.ui.folders.FolderDuplicateLocation
 import com.dot.gallery.feature.albums.ui.folders.FolderViewModel
 import com.dot.gallery.injection.injectViewModel
@@ -97,6 +98,8 @@ fun FoldersScreen(initialFolderId: Long? = null) {
     var showAlbumDialog by remember { mutableStateOf(false) }
     var showAddMediaOptions by rememberSaveable { mutableStateOf(false) }
     var selectedFolderAlbumIds by remember { mutableStateOf(emptySet<Long>()) }
+    var selectedFolderMediaIds by remember { mutableStateOf(emptySet<Long>()) }
+    var albumToBrowse by remember { mutableStateOf<Album?>(null) }
     var pendingMediaIds by remember { mutableStateOf(emptyList<Long>()) }
     var folderName by rememberSaveable { mutableStateOf("") }
     var renameFolderTarget by remember { mutableStateOf<FolderEntry?>(null) }
@@ -139,6 +142,11 @@ fun FoldersScreen(initialFolderId: Long? = null) {
         parentFolderId?.let { folderViewModel.observeAlbumReferences(it, profileId) }
             ?: kotlinx.coroutines.flow.flowOf(emptyList())
     }.collectAsStateWithLifecycle(initialValue = emptyList())
+    val albumBrowseMedia by remember(albumToBrowse?.id) {
+        albumToBrowse?.let { folderViewModel.observeAlbumMediaRaw(it.id) }
+            ?: kotlinx.coroutines.flow.flowOf(emptyList())
+    }.collectAsStateWithLifecycle(initialValue = emptyList())
+    val visibleAlbumBrowseMedia = albumBrowseMedia.filter { it.id in visibleMediaIds }
 
     val excludedMedia by remember(parentFolderId, profileId) {
         parentFolderId?.let { folderViewModel.observeExcludedMedia(it, profileId) }
@@ -193,6 +201,8 @@ fun FoldersScreen(initialFolderId: Long? = null) {
         showAlbumDialog = false
         showAddMediaOptions = false
         selectedFolderAlbumIds = emptySet()
+        selectedFolderMediaIds = emptySet()
+        albumToBrowse = null
         pendingMediaIds = emptyList()
         moveFolderTarget = null
         moveDestinations = emptyList()
