@@ -45,6 +45,8 @@ import androidx.lifecycle.repeatOnLifecycle
 import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
 import androidx.datastore.preferences.core.emptyPreferences
+import androidx.datastore.preferences.core.edit
+import androidx.datastore.preferences.core.longPreferencesKey
 import com.dot.gallery.core.AppConstants
 import com.dot.gallery.core.MediaDistributor
 import com.dot.gallery.core.MediaHandler
@@ -116,6 +118,9 @@ import com.dot.gallery.app.presentation.profiles.ProfileLockGateContent
 
 class MainActivity : AppCompatActivity() {
 
+    private val ACTIVE_PROFILE_ID = longPreferencesKey("active_profile_id")
+    private val DEFAULT_PROFILE_ID = longPreferencesKey("default_profile_id")
+
     private val component get() = (application as ComponentOwner).component
     val eventHandler: EventHandler get() = component.eventHandler
     val mediaDistributor: MediaDistributor get() = component.mediaDistributor
@@ -156,6 +161,11 @@ class MainActivity : AppCompatActivity() {
         lifecycleScope.launch {
             val initialPreferences = withContext(Dispatchers.IO) {
                 try {
+                    // A new MainActivity launch starts from the user's configured default,
+                    // not the profile that happened to be active when the app last closed.
+                    activeDataStore.edit { prefs ->
+                        prefs[ACTIVE_PROFILE_ID] = prefs[DEFAULT_PROFILE_ID] ?: 0L
+                    }
                     activeDataStore.data.first()
                 } catch (e: IOException) {
                     printWarning("MainActivity: failed to read initial preferences (${e.javaClass.simpleName})")

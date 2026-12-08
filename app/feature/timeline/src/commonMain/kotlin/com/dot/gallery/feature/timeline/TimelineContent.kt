@@ -27,6 +27,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.MutableState
 import androidx.compose.runtime.State
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.remember
@@ -54,6 +55,7 @@ import com.dot.gallery.core.ui.settings.rememberPreference
 import com.dot.gallery.core.ui.util.rememberAppBottomSheetState
 import com.dot.gallery.core.ui.util.rememberedDerivedState
 import com.dot.gallery.data.model.MediaMetadataState
+import com.dot.gallery.data.entity.MediaTagEntity
 import com.dot.gallery.domain.model.Album
 import com.dot.gallery.domain.model.MediaState
 import com.dot.gallery.domain.model.MediaItem
@@ -109,13 +111,17 @@ fun TimelineContent(
     /** Starts a slideshow from a month highlight card. */
     onPlayMonth: ((TimelineMonth) -> Unit)? = null,
     fixedMediaTypeFilter: MediaTypeFilter? = null,
+    availableTags: List<MediaTagEntity> = emptyList(),
+    taggedMediaIds: Set<Long> = emptySet(),
+    onTagFilterChanged: (Set<Long>) -> Unit = {},
+    filterProfileId: Long? = null,
 ) {
     val scrollToTop = LocalScrollToTop.current
     val refreshScope = rememberCoroutineScope()
     val paneChrome = LocalGalleryPaneChrome.current
     val headerReveal = rememberGalleryHeaderRevealState()
 
-    var timelineFilter by remember(fixedMediaTypeFilter) { mutableStateOf(TimelineFilter(mediaType = fixedMediaTypeFilter ?: MediaTypeFilter.ALL)) }
+    var timelineFilter by remember(fixedMediaTypeFilter, filterProfileId) { mutableStateOf(TimelineFilter(mediaType = fixedMediaTypeFilter ?: MediaTypeFilter.ALL)) }
     var timelineSort by rememberPreference(SettingsKeys.timelineSort)
     val customOrderKey = if (fixedMediaTypeFilter == MediaTypeFilter.VIDEOS) {
         SettingsKeys.videoTimelineCustomMediaOrder
@@ -125,6 +131,10 @@ fun TimelineContent(
     var customOrderUris by rememberPreference(customOrderKey)
     var manualReorderMode by remember(fixedMediaTypeFilter) { mutableStateOf(false) }
     var manualOrderMedia by remember(fixedMediaTypeFilter) { mutableStateOf<List<UriMedia>>(emptyList()) }
+    // Keep the grid in reorder mode until DataStore confirms the exact order written by Done.
+    // Otherwise the collection effect can re-apply the previous order before the async write
+    // reaches the preference flow, making the UI appear to discard the user's arrangement.
+    var pendingCustomOrderUris by remember(fixedMediaTypeFilter) { mutableStateOf<List<String>?>(null) }
     val customOrderActive = timelineSort.kind == FilterKind.CUSTOM
     val filterSheetState = rememberAppBottomSheetState()
 
@@ -137,6 +147,15 @@ fun TimelineContent(
         val supportedSelection = timelineFilter.selectedAlbumIds.intersect(supportedIds)
         if (supportedSelection != timelineFilter.selectedAlbumIds) {
             timelineFilter = timelineFilter.copy(selectedAlbumIds = supportedSelection)
+        }
+    }
+
+    LaunchedEffect(availableTags) {
+        val supportedTagIds = availableTags.mapTo(hashSetOf()) { it.id }
+        val supportedSelection = timelineFilter.selectedTagIds.intersect(supportedTagIds)
+        if (supportedSelection != timelineFilter.selectedTagIds) {
+            timelineFilter = timelineFilter.copy(selectedTagIds = supportedSelection)
+            onTagFilterChanged(supportedSelection)
         }
     }
 
@@ -154,6 +173,7 @@ fun TimelineContent(
         groupByYear = groupByYear,
         groupSimilarMedia = groupSimilarMedia,
         enabledGroupTypes = enabledGroupTypes,
+        taggedMediaIds = taggedMediaIds,
     )
 
     LaunchedEffect(filteredMediaState.value.media, customOrderUris, customOrderActive, manualReorderMode) {
@@ -164,7 +184,16 @@ fun TimelineContent(
                 uriOf = { it.uri.toString() },
             )
         } else if (!customOrderActive) {
+            pendingCustomOrderUris = null
             manualOrderMedia = emptyList()
+            manualReorderMode = false
+        }
+    }
+
+    LaunchedEffect(customOrderUris, pendingCustomOrderUris) {
+        val pending = pendingCustomOrderUris ?: return@LaunchedEffect
+        if (customOrderUris == pending) {
+            pendingCustomOrderUris = null
             manualReorderMode = false
         }
     }
@@ -229,8 +258,9 @@ fun TimelineContent(
                                                 )
                                                 manualReorderMode = true
                                             } else {
-                                                customOrderUris = manualOrderMedia.map { it.uri.toString() }
-                                                manualReorderMode = false
+                                                val orderedUris = manualOrderMedia.map { it.uri.toString() }
+                                                pendingCustomOrderUris = orderedUris
+                                                customOrderUris = orderedUris
                                             }
                                         }) {
                                             Text(if (manualReorderMode) "Done" else "Arrange")
@@ -281,6 +311,7 @@ fun TimelineContent(
                 ) {
                     // Inside pull-to-refresh, so a pull at the top opens backup progress first.
                     Box(Modifier.nestedScroll(headerReveal.nestedScrollConnection)) {
+                        key(customOrderActive) {
                         TimelineMediaContent(
                             mediaState = displayedMediaState,
                             metadataState = metadataState,
@@ -305,6 +336,7 @@ fun TimelineContent(
                             onOpenPlace = onOpenPlace,
                             onPlayMonth = onPlayMonth,
                         )
+                        }
                     }
                 }
             }
@@ -323,10 +355,28 @@ fun TimelineContent(
         availableYears = availableYears,
         availableAlbums = availableAlbums,
         indexProgress = indexProgress,
+        availableTags = availableTags,
         fixedMediaTypeFilter = fixedMediaTypeFilter,
         onApply = { newFilter, newSort ->
             val sortChanged = newSort != timelineSort
+            // Tear down reorder state synchronously when leaving manual ordering. Do not
+            // wait for the collection effect: the grid switches gesture handlers in the
+            // same composition pass as the sort selection.
+            if (newSort.kind != FilterKind.CUSTOM) {
+                pendingCustomOrderUris = null
+                manualReorderMode = false
+                manualOrderMedia = emptyList()
+            } else if (sortChanged) {
+                pendingCustomOrderUris = null
+                manualReorderMode = false
+                manualOrderMedia = applyManualMediaOrder(
+                    source = filteredMediaState.value.media,
+                    savedUris = customOrderUris,
+                    uriOf = { it.uri.toString() },
+                )
+            }
             timelineFilter = if (fixedMediaTypeFilter == null) newFilter else newFilter.copy(mediaType = fixedMediaTypeFilter)
+            onTagFilterChanged(newFilter.selectedTagIds)
             timelineSort = newSort
             if (sortChanged) scrollToTop.requestScrollToTop(scrollToTopRoute)
         }

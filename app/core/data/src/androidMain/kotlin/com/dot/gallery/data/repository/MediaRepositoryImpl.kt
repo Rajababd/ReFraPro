@@ -28,6 +28,8 @@ import androidx.activity.result.IntentSenderRequest
 import androidx.datastore.preferences.core.Preferences
 import androidx.exifinterface.media.ExifInterface
 import androidx.room3.withWriteTransaction
+import com.dot.gallery.data.entity.MediaTagEntity
+import com.dot.gallery.data.entity.MediaTagAssignmentEntity
 import com.dot.gallery.data.entity.CloudMediaEntity
 import com.dot.gallery.data.entity.CloudServerConfigEntity
 import com.dot.gallery.cloud.util.CloudMediaDownloadHook
@@ -149,6 +151,7 @@ import com.dot.gallery.domain.model.EncryptedMedia2
 import com.dot.gallery.cloud.core.ProviderType
 import com.dot.gallery.domain.model.CollectionAlbum
 import com.dot.gallery.domain.model.Profile
+import com.dot.gallery.domain.model.FolderEntry
 import com.dot.gallery.domain.model.ProfileAlbum
 import com.dot.gallery.domain.model.ProfileExcludedMedia
 import com.dot.gallery.domain.model.ProfileMedia
@@ -2022,6 +2025,186 @@ class MediaRepositoryImpl(
     override fun getExcludedMediaIdsInCollection(collectionId: Long): Flow<List<Long>> =
         collectionDao.getExcludedMediaIds(collectionId)
 
+    // ============ Folders ============
+
+    private val folderEntryDao get() = database.getFolderEntryDao()
+
+    override fun getFolders(profileId: Long, parentFolderId: Long?) =
+        folderEntryDao.observeFolders(profileId, parentFolderId)
+
+    override suspend fun getAllFoldersForProfile(profileId: Long) =
+        folderEntryDao.getAllFoldersForProfile(profileId)
+
+    override fun getFolderMediaPlacements(folderId: Long, profileId: Long) =
+        folderEntryDao.observeMediaPlacements(folderId, profileId)
+
+    override fun getDirectFolderMedia(folderId: Long, profileId: Long) =
+        folderEntryDao.observeDirectFolderMedia(folderId, profileId)
+
+    override fun getRecursiveFolderMedia(folderId: Long, profileId: Long) =
+        folderEntryDao.observeRecursiveFolderMedia(folderId, profileId)
+
+    override fun getFolder(folderId: Long, profileId: Long) =
+        folderEntryDao.observeFolder(folderId, profileId)
+
+    override suspend fun setFolderRecursiveMedia(folderId: Long, profileId: Long, include: Boolean): Boolean =
+        folderEntryDao.setIncludeDescendantMedia(
+            folderId, profileId, include, kotlin.time.Clock.System.now().toEpochMilliseconds()
+        ) > 0
+
+    override suspend fun createFolder(name: String, profileId: Long, parentFolderId: Long?): Long {
+        require(name.isNotBlank()) { "Folder name cannot be blank" }
+        if (parentFolderId != null) {
+            require(folderEntryDao.belongsToProfile(parentFolderId, profileId)) {
+                "Parent folder does not belong to the active profile"
+            }
+        }
+        return folderEntryDao.insert(FolderEntry.folder(name.trim(), profileId, parentFolderId))
+    }
+
+    override suspend fun renameFolder(folderId: Long, profileId: Long, name: String): Boolean {
+        if (name.isBlank()) return false
+        return folderEntryDao.renameFolder(folderId, profileId, name.trim(), kotlin.time.Clock.System.now().toEpochMilliseconds()) > 0
+    }
+
+    override suspend fun moveFolder(folderId: Long, profileId: Long, parentFolderId: Long?): Boolean {
+        if (!folderEntryDao.belongsToProfile(folderId, profileId)) return false
+        if (parentFolderId != null) {
+            if (!folderEntryDao.belongsToProfile(parentFolderId, profileId)) return false
+            if (folderId == parentFolderId || folderEntryDao.wouldCreateCycle(folderId, profileId, parentFolderId)) return false
+        }
+        return folderEntryDao.updateFolderParent(
+            folderId,
+            profileId,
+            parentFolderId,
+            kotlin.time.Clock.System.now().toEpochMilliseconds()
+        ) > 0
+    }
+
+    override suspend fun deleteFolderTree(folderId: Long, profileId: Long): Boolean =
+        folderEntryDao.deleteFolderTree(folderId, profileId)
+
+    override suspend fun getFolderMediaPlacementsForMedia(
+        folderId: Long,
+        profileId: Long,
+        mediaId: Long
+    ): List<FolderEntry> = folderEntryDao.findMediaPlacements(folderId, profileId, mediaId)
+
+    override suspend fun getFolderMediaOccurrences(folderId: Long, profileId: Long, mediaId: Long): List<FolderEntry> =
+        folderEntryDao.findFolderMediaOccurrences(folderId, profileId, mediaId)
+
+    override suspend fun getFolderPath(folderId: Long, profileId: Long): List<String> =
+        folderEntryDao.getFolderPath(folderId, profileId)
+
+    override suspend fun addMediaPlacementToFolder(folderId: Long, profileId: Long, mediaId: Long): Long? {
+        if (!folderEntryDao.belongsToProfile(folderId, profileId)) return null
+        if (profileId != Profile.ALL_PHOTOS_ID &&
+            !folderEntryDao.isMediaAvailableToProfile(profileId, mediaId)
+        ) return null
+        return folderEntryDao.insert(FolderEntry.mediaPlacement(folderId, mediaId))
+    }
+
+    override suspend fun removeMediaPlacementFromFolder(folderId: Long, profileId: Long, placementId: Long) =
+        folderEntryDao.removeMediaPlacement(folderId, profileId, placementId)
+
+    override fun getFolderAlbumReferences(folderId: Long, profileId: Long) =
+        folderEntryDao.observeAlbumReferences(folderId, profileId)
+
+    override fun getFolderExcludedMedia(folderId: Long, profileId: Long) =
+        folderEntryDao.observeExcludedMedia(folderId, profileId)
+
+    override fun getFolderExcludedMediaItems(folderId: Long, profileId: Long) =
+        folderEntryDao.observeExcludedFolderMedia(folderId, profileId)
+
+    override suspend fun setFolderMediaExcluded(folderId: Long, profileId: Long, mediaId: Long, excluded: Boolean) =
+        folderEntryDao.setMediaExcluded(folderId, profileId, mediaId, excluded)
+
+    override suspend fun addAlbumToFolder(folderId: Long, profileId: Long, albumId: Long): Boolean {
+        if (!folderEntryDao.belongsToProfile(folderId, profileId)) return false
+        if (profileId != Profile.ALL_PHOTOS_ID &&
+            albumId !in database.getProfileDao().getAlbumIdsAsync(profileId)
+        ) return false
+        return folderEntryDao.addAlbumReference(folderId, albumId)
+    }
+
+    override suspend fun removeAlbumFromFolder(folderId: Long, profileId: Long, entryId: Long) =
+        folderEntryDao.removeAlbumReference(folderId, profileId, entryId)
+
+    // ============ User Media Tags ============
+
+    private val mediaTagDao get() = database.getMediaTagDao()
+
+    override fun getMediaTags(profileId: Long): Flow<List<MediaTagEntity>> =
+        if (profileId == Profile.ALL_PHOTOS_ID) mediaTagDao.observeGlobalTags()
+        else mediaTagDao.observeTags(profileId)
+
+    override suspend fun createMediaTag(name: String, profileId: Long?): Long {
+        val normalized = name.trim().replace(Regex("\\s+"), " ")
+        require(normalized.isNotEmpty()) { "Tag name cannot be empty" }
+        require(profileId == null || profileId != Profile.ALL_PHOTOS_ID) {
+            "A private tag requires a real profile"
+        }
+        val key = normalized.lowercase()
+        return database.withWriteTransaction {
+            val scopeId = profileId ?: Profile.ALL_PHOTOS_ID
+            val existing = mediaTagDao.findTag(scopeId, key)
+            existing?.id ?: mediaTagDao.insertTag(
+                MediaTagEntity(
+                    name = normalized,
+                    normalizedName = key,
+                    profileId = profileId,
+                    scopeId = scopeId,
+                )
+            )
+        }
+    }
+
+    override suspend fun deleteMediaTag(tagId: Long) {
+        database.withWriteTransaction {
+            mediaTagDao.deleteAssignmentsForTag(tagId)
+            mediaTagDao.deleteTag(tagId)
+        }
+    }
+
+    override suspend fun addTagsToMedia(mediaIds: List<Long>, tagIds: List<Long>, profileId: Long) {
+        if (mediaIds.isEmpty() || tagIds.isEmpty()) return
+        val validTagIds = tagIds.distinct().filter { id ->
+            val tag = mediaTagDao.getTag(id)
+            tag != null && (tag.profileId == null || tag.profileId == profileId)
+        }
+        if (validTagIds.isEmpty()) return
+        database.withWriteTransaction {
+            mediaIds.distinct().forEach { mediaId ->
+                mediaTagDao.addAssignments(
+                    validTagIds.map { com.dot.gallery.data.entity.MediaTagAssignmentEntity(mediaId, it) }
+                )
+            }
+        }
+    }
+
+    override suspend fun removeTagFromMedia(mediaId: Long, tagId: Long, profileId: Long) {
+        removeTagsFromMedia(listOf(mediaId), listOf(tagId), profileId)
+    }
+
+    override suspend fun removeTagsFromMedia(mediaIds: List<Long>, tagIds: List<Long>, profileId: Long) {
+        if (mediaIds.isEmpty() || tagIds.isEmpty()) return
+        val validTagIds = tagIds.distinct().filter { id ->
+            val tag = mediaTagDao.getTag(id)
+            tag != null && (tag.profileId == null || tag.profileId == profileId)
+        }
+        if (validTagIds.isEmpty()) return
+        database.withWriteTransaction {
+            mediaTagDao.removeAssignments(mediaIds.distinct(), validTagIds)
+        }
+    }
+
+    override fun getTagsForMedia(mediaId: Long, profileId: Long): Flow<List<MediaTagEntity>> =
+        mediaTagDao.observeTagsForMedia(mediaId, profileId)
+
+    override suspend fun getMediaIdsWithAnyTag(tagIds: List<Long>, profileId: Long): List<Long> =
+        if (tagIds.isEmpty()) emptyList()
+        else mediaTagDao.getMediaIdsWithAnyTag(tagIds.distinct(), profileId)
+
     // ============ Profiles ============
 
     private val profileDao get() = database.getProfileDao()
@@ -2034,7 +2217,17 @@ class MediaRepositoryImpl(
 
     override suspend fun deleteProfile(profileId: Long) {
         require(profileId != Profile.ALL_PHOTOS_ID) { "The built-in All Photos profile cannot be deleted" }
-        profileDao.deleteProfile(profileId)
+        database.withWriteTransaction {
+            mediaTagDao.getTagIdsForProfile(profileId).forEach { tagId ->
+                mediaTagDao.deleteAssignmentsForTag(tagId)
+                mediaTagDao.deleteTag(tagId)
+            }
+            val ownedFolderIds = folderEntryDao.getAllFolderIdsForProfile(profileId)
+            if (ownedFolderIds.isNotEmpty()) {
+                folderEntryDao.deleteAllEntriesForFolders(ownedFolderIds)
+            }
+            profileDao.deleteProfile(profileId)
+        }
     }
 
     override fun getProfile(profileId: Long): Flow<Profile?> =

@@ -56,9 +56,10 @@ class ProfileViewModel @Inject constructor(
 
     val rawActiveProfileId = dataStore.data
         .onStart {
-            val defaultId = dataStore.data.first()[DEFAULT_PROFILE_ID]
-            if (defaultId != null) {
-                dataStore.edit { it[ACTIVE_PROFILE_ID] = defaultId }
+            // Always initialize the active profile from the configured default when this
+            // process starts. If no default was explicitly stored, All Photos is the default.
+            dataStore.edit { prefs ->
+                prefs[ACTIVE_PROFILE_ID] = prefs[DEFAULT_PROFILE_ID] ?: Profile.ALL_PHOTOS_ID
             }
         }
         .map { it[ACTIVE_PROFILE_ID] ?: Profile.ALL_PHOTOS_ID }
@@ -87,9 +88,10 @@ class ProfileViewModel @Inject constructor(
     fun selectProfile(profileId: Long) {
         viewModelScope.launch {
             if (profileId == Profile.ALL_PHOTOS_ID || repository.getProfileAsync(profileId) != null) {
-                // Keep unlocked profiles available for the rest of this process session.
-                // Navigating to another profile must not re-trigger biometric auth.
+                // Persist the new selection, then end all previous protected-profile
+                // sessions. Returning to a previously opened profile must authenticate again.
                 dataStore.edit { it[ACTIVE_PROFILE_ID] = profileId }
+                ProfileAccessSession.lockAllExcept(profileId)
             }
         }
     }
@@ -214,6 +216,24 @@ class ProfileViewModel @Inject constructor(
             }
         }
 
+    /** Media visible inside a profile, including All Photos' persisted exclusions. */
+    fun mediaIdsInProfile(profileId: Long): Flow<Set<Long>> =
+        if (profileId == Profile.ALL_PHOTOS_ID) {
+            combine(repository.getMedia(), dataStore.data) { mediaState, prefs ->
+                val excludedMedia = prefs[ALL_PHOTOS_EXCLUDED_MEDIA_IDS].orEmpty()
+                val excludedAlbums = prefs[ALL_PHOTOS_EXCLUDED_ALBUM_IDS].orEmpty()
+                mediaState.data.orEmpty().asSequence()
+                    .filterNot { item ->
+                        item.id.toString() in excludedMedia ||
+                            item.albumID.toString() in excludedAlbums
+                    }
+                    .map { it.id }
+                    .toSet()
+            }
+        } else {
+            repository.getProfileMediaIds(profileId).map { it.toSet() }
+        }
+
     /** Profiles that already contain at least one of the selected albums. */
     suspend fun profilesContainingAlbums(albumIds: List<Long>): Set<Long> {
         val ids = albumIds.distinct().toSet()
@@ -309,10 +329,13 @@ class ProfileViewModel @Inject constructor(
     fun isProfileBiometricEnabled(profileId: Long): Boolean =
         profileId.toString() in biometricProfileIds.value
 
-    suspend fun setProfilePassword(profileId: Long, password: String): Boolean {
+    suspend fun setProfilePassword(
+        profileId: Long,
+        password: String,
+        enableBiometric: Boolean = false,
+    ): Boolean {
         if (profileId < 0L || password.length < 4) return false
         return try {
-            val wasActive = rawActiveProfileId.value == profileId
             // Profile credentials are keyed by a deterministic, profile-specific UUID.
             // Password strings are intentionally not globally unique: two profiles may
             // safely use the same password because each gets its own salted credential.
@@ -321,16 +344,22 @@ class ProfileViewModel @Inject constructor(
             check(VaultPasswordManager.getCredentialStatus(dataStoreContext, credentialId) is VaultCredentialStatus.Valid) {
                 "Profile password credential was not persisted"
             }
-            // Do not mark the profile as locked until the exact password just entered
-            // has successfully completed a real verification round-trip from DataStore.
-            // This catches persistence/provider problems at setup time instead of leaving
-            // the user with a locked profile that no password can open.
+            // Verify the exact credential after persistence before enabling the lock.
             check(VaultPasswordManager.verifyPassword(dataStoreContext, credentialId, password) == VerifyResult.Success) {
                 "Profile password failed its post-save verification"
             }
-            dataStore.edit { prefs -> prefs[LOCKED_PROFILE_IDS] = prefs[LOCKED_PROFILE_IDS].orEmpty() + profileId.toString() }
+            // Commit the lock and biometric preference together. This avoids a partially
+            // configured profile if a second DataStore write fails after the password save.
+            dataStore.edit { prefs ->
+                prefs[LOCKED_PROFILE_IDS] = prefs[LOCKED_PROFILE_IDS].orEmpty() + profileId.toString()
+                val biometricIds = prefs[BIOMETRIC_PROFILE_IDS].orEmpty()
+                prefs[BIOMETRIC_PROFILE_IDS] = if (enableBiometric) {
+                    biometricIds + profileId.toString()
+                } else {
+                    biometricIds - profileId.toString()
+                }
+            }
             ProfileAccessSession.lock(profileId)
-            if (wasActive) dataStore.edit { it[ACTIVE_PROFILE_ID] = profileId }
             true
         } catch (failure: Exception) {
             com.dot.gallery.core.logging.printError("profiles", "Failed to lock profile $profileId", failure)

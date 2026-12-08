@@ -1,0 +1,228 @@
+/*
+ * SPDX-License-Identifier: Apache-2.0
+ */
+package com.dot.gallery.feature.albums.ui.folders
+
+import androidx.lifecycle.ViewModel
+import androidx.lifecycle.viewModelScope
+import com.dot.gallery.data.repository.CoreMediaRepository
+import com.dot.gallery.domain.model.FolderEntry
+import com.dot.gallery.domain.model.FolderMediaOccurrence
+import com.dot.gallery.domain.model.FolderEntryType
+import com.dot.gallery.domain.model.UriMedia
+import com.dot.gallery.domain.util.IODispatcher
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.launch
+import me.tatarka.inject.annotations.Inject
+
+/**
+ * Coordinates profile-scoped folder operations. Destructive calls are exposed
+ * as explicit actions so the UI can require confirmation before invoking them.
+ */
+data class FolderDuplicateLocation(
+    val path: String,
+    val source: String,
+    val entryId: Long,
+    val occurrence: Int,
+    val albumId: Long? = null
+)
+
+class FolderViewModel @Inject constructor(
+    private val repository: CoreMediaRepository
+) : ViewModel() {
+
+    fun observeFolders(profileId: Long, parentFolderId: Long?): Flow<List<FolderEntry>> =
+        repository.getFolders(profileId, parentFolderId)
+
+    suspend fun getAllFolders(profileId: Long): List<FolderEntry> =
+        repository.getAllFoldersForProfile(profileId)
+
+    fun observeMediaPlacements(folderId: Long, profileId: Long): Flow<List<FolderEntry>> =
+        repository.getFolderMediaPlacements(folderId, profileId)
+
+    fun observeDirectMedia(folderId: Long, profileId: Long): Flow<List<UriMedia>> =
+        repository.getDirectFolderMedia(folderId, profileId)
+
+    fun observeRecursiveMedia(folderId: Long, profileId: Long): Flow<List<FolderMediaOccurrence>> =
+        repository.getRecursiveFolderMedia(folderId, profileId).map { occurrences ->
+            val pathCache = mutableMapOf<Long, String>()
+            occurrences.map { occurrence ->
+                val path = pathCache[occurrence.folderId] ?: repository
+                    .getFolderPath(occurrence.folderId, profileId)
+                    .joinToString(" > ")
+                    .also { pathCache[occurrence.folderId] = it }
+                occurrence.copy(folderPath = path)
+            }
+        }
+
+    fun observeFolder(folderId: Long, profileId: Long): Flow<FolderEntry?> =
+        repository.getFolder(folderId, profileId)
+
+    fun setIncludeDescendantMedia(folderId: Long, profileId: Long, include: Boolean) {
+        viewModelScope.launch(IODispatcher) {
+            repository.setFolderRecursiveMedia(folderId, profileId, include)
+        }
+    }
+
+    fun observeAlbumMedia(folderId: Long, profileId: Long, albumId: Long): Flow<List<UriMedia>> =
+        kotlinx.coroutines.flow.combine(
+            repository.getMediaByAlbumId(albumId).map { it.data.orEmpty() },
+            repository.getFolderExcludedMedia(folderId, profileId).map { rows -> rows.mapNotNull { it.mediaId }.toSet() },
+            if (profileId == com.dot.gallery.domain.model.Profile.ALL_PHOTOS_ID) {
+                kotlinx.coroutines.flow.flowOf(emptySet())
+            } else {
+                repository.getExcludedMediaIdsInProfile(profileId).map { it.toSet() }
+            },
+            if (profileId == com.dot.gallery.domain.model.Profile.ALL_PHOTOS_ID) {
+                kotlinx.coroutines.flow.flowOf(emptySet())
+            } else {
+                repository.getAlbumIdsInProfile(profileId).map { it.toSet() }
+            }
+        ) { media, folderExcludedIds, profileExcludedIds, profileAlbumIds ->
+            media.filter { item ->
+                item.id !in folderExcludedIds &&
+                    (profileId == com.dot.gallery.domain.model.Profile.ALL_PHOTOS_ID ||
+                        (item.id !in profileExcludedIds && albumId in profileAlbumIds))
+            }
+        }
+
+    fun excludeMediaFromFolder(folderId: Long, profileId: Long, mediaId: Long) {
+        viewModelScope.launch(IODispatcher) {
+            repository.setFolderMediaExcluded(folderId, profileId, mediaId, true)
+        }
+    }
+
+    fun observeExcludedMedia(folderId: Long, profileId: Long): Flow<List<UriMedia>> =
+        repository.getFolderExcludedMediaItems(folderId, profileId)
+
+    fun includeMediaInFolder(folderId: Long, profileId: Long, mediaId: Long) {
+        viewModelScope.launch(IODispatcher) {
+            repository.setFolderMediaExcluded(folderId, profileId, mediaId, false)
+        }
+    }
+
+    fun createFolder(
+        name: String,
+        profileId: Long,
+        parentFolderId: Long? = null,
+        onCreated: ((Long) -> Unit)? = null,
+        onFailed: ((Throwable) -> Unit)? = null
+    ) {
+        viewModelScope.launch(IODispatcher) {
+            runCatching {
+                repository.createFolder(name, profileId, parentFolderId)
+            }.onSuccess { id ->
+                onCreated?.invoke(id)
+            }.onFailure { error ->
+                onFailed?.invoke(error)
+            }
+        }
+    }
+
+    fun renameFolder(
+        folderId: Long,
+        profileId: Long,
+        name: String,
+        onComplete: ((Boolean) -> Unit)? = null
+    ) {
+        viewModelScope.launch(IODispatcher) {
+            onComplete?.invoke(repository.renameFolder(folderId, profileId, name))
+        }
+    }
+
+    fun moveFolder(
+        folderId: Long,
+        profileId: Long,
+        parentFolderId: Long?,
+        onComplete: ((Boolean) -> Unit)? = null
+    ) {
+        viewModelScope.launch(IODispatcher) {
+            onComplete?.invoke(repository.moveFolder(folderId, profileId, parentFolderId))
+        }
+    }
+
+    /**
+     * Call only after the destructive-action confirmation has been accepted.
+     */
+    fun deleteFolderTree(
+        folderId: Long,
+        profileId: Long,
+        onComplete: ((Boolean) -> Unit)? = null
+    ) {
+        viewModelScope.launch(IODispatcher) {
+            onComplete?.invoke(repository.deleteFolderTree(folderId, profileId))
+        }
+    }
+
+    suspend fun getExistingPlacements(
+        folderId: Long,
+        profileId: Long,
+        mediaId: Long
+    ): List<FolderEntry> = repository.getFolderMediaPlacementsForMedia(folderId, profileId, mediaId)
+
+    suspend fun getExistingLocations(
+        folderId: Long,
+        profileId: Long,
+        mediaId: Long,
+        visibleAlbumIds: Set<Long>? = null
+    ): List<FolderDuplicateLocation> {
+        val occurrenceCounts = mutableMapOf<Pair<Long, String>, Int>()
+        return repository.getFolderMediaOccurrences(folderId, profileId, mediaId)
+            .filter { entry ->
+                entry.entryType != FolderEntryType.ALBUM ||
+                    visibleAlbumIds == null || entry.albumId?.let { it in visibleAlbumIds } == true
+            }
+            .mapNotNull { entry ->
+            val sourceFolderId = entry.folderId ?: return@mapNotNull null
+            val path = repository.getFolderPath(sourceFolderId, profileId).joinToString(" > ")
+            val key = sourceFolderId to entry.entryType
+            val occurrence = (occurrenceCounts[key] ?: 0) + 1
+            occurrenceCounts[key] = occurrence
+            FolderDuplicateLocation(
+                path = path,
+                source = if (entry.entryType == FolderEntryType.ALBUM) "Linked album" else "Direct placement",
+                entryId = entry.id,
+                occurrence = occurrence,
+                albumId = entry.albumId
+            )
+        }
+    }
+
+    fun addMediaPlacement(
+        folderId: Long,
+        profileId: Long,
+        mediaId: Long,
+        onComplete: ((Long?) -> Unit)? = null
+    ) {
+        viewModelScope.launch(IODispatcher) {
+            onComplete?.invoke(repository.addMediaPlacementToFolder(folderId, profileId, mediaId))
+        }
+    }
+
+    fun removeMediaPlacement(folderId: Long, profileId: Long, placementId: Long) {
+        viewModelScope.launch(IODispatcher) {
+            repository.removeMediaPlacementFromFolder(folderId, profileId, placementId)
+        }
+    }
+
+    fun observeAlbumReferences(folderId: Long, profileId: Long): Flow<List<FolderEntry>> =
+        repository.getFolderAlbumReferences(folderId, profileId)
+
+    fun addAlbum(
+        folderId: Long,
+        profileId: Long,
+        albumId: Long,
+        onComplete: ((Boolean) -> Unit)? = null
+    ) {
+        viewModelScope.launch(IODispatcher) {
+            onComplete?.invoke(repository.addAlbumToFolder(folderId, profileId, albumId))
+        }
+    }
+
+    fun removeAlbum(folderId: Long, profileId: Long, entryId: Long) {
+        viewModelScope.launch(IODispatcher) {
+            repository.removeAlbumFromFolder(folderId, profileId, entryId)
+        }
+    }
+}

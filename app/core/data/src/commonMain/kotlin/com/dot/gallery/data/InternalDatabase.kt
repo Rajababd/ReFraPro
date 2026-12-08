@@ -21,6 +21,8 @@ import com.dot.gallery.data.dao.CloudOfflinePinDao
 import com.dot.gallery.data.dao.CloudServerConfigDao
 import com.dot.gallery.data.dao.DetectedFaceDao
 import com.dot.gallery.data.dao.CloudTagDao
+import com.dot.gallery.data.dao.MediaTagDao
+import com.dot.gallery.data.dao.FolderEntryDao
 import com.dot.gallery.data.dao.CloudUploadPrefDao
 import com.dot.gallery.data.dao.PersonDao
 import com.dot.gallery.data.dao.SyncStateDao
@@ -28,6 +30,8 @@ import com.dot.gallery.data.entity.CloudAlbumSyncEntity
 import com.dot.gallery.data.entity.CloudBackupRevisionEntity
 import com.dot.gallery.data.entity.CloudMediaEntity
 import com.dot.gallery.data.entity.CloudMediaTagEntity
+import com.dot.gallery.data.entity.MediaTagEntity
+import com.dot.gallery.data.entity.MediaTagAssignmentEntity
 import com.dot.gallery.data.entity.CloudOfflinePinEntity
 import com.dot.gallery.data.entity.CloudServerConfigEntity
 import com.dot.gallery.data.entity.CloudTagEntity
@@ -55,6 +59,7 @@ import com.dot.gallery.domain.model.ProfileAlbum
 import com.dot.gallery.domain.model.ProfileMedia
 import com.dot.gallery.domain.model.ProfileExcludedMedia
 import com.dot.gallery.domain.model.CollectionMedia
+import com.dot.gallery.domain.model.FolderEntry
 import com.dot.gallery.domain.model.EditedMedia
 import com.dot.gallery.domain.model.IgnoredAlbum
 import com.dot.gallery.domain.model.LockedAlbum
@@ -152,9 +157,12 @@ import com.dot.gallery.data.Converters
         MediaFeatureStateEntity::class,
         MediaCaptureTimeEntity::class,
         CloudTagEntity::class,
-        CloudMediaTagEntity::class
+        CloudMediaTagEntity::class,
+        MediaTagEntity::class,
+        MediaTagAssignmentEntity::class,
+        FolderEntry::class
     ],
-    version = 57,
+    version = 59,
     exportSchema = true,
     autoMigrations = [
         AutoMigration(from = 1, to = 2),
@@ -216,7 +224,7 @@ import com.dot.gallery.data.Converters
         // (selectable search engines: purge foreign-dimension embeddings, normalize thresholds)
         AutoMigration(from = 54, to = 55), // collection_excluded_media
         AutoMigration(from = 55, to = 56), // categories.coverMediaId (user-picked category cover)
-        AutoMigration(from = 56, to = 57), // profile membership and exclusion tables
+        // Migration 56 to 57 is handled manually in ProfileMigration.kt
     ]
 )
 @ColumnTypeConverters(Converters::class, CloudConverters::class, SmartScanConverters::class)
@@ -255,6 +263,7 @@ abstract class InternalDatabase : RoomDatabase() {
 
     abstract fun getCollectionDao(): CollectionDao
 
+
     abstract fun getProfileDao(): ProfileDao
 
     abstract fun getScannedMediaDao(): ScannedMediaDao
@@ -282,6 +291,10 @@ abstract class InternalDatabase : RoomDatabase() {
     abstract fun getAlbumSectionDao(): AlbumSectionDao
 
     abstract fun getCloudTagDao(): CloudTagDao
+
+    abstract fun getMediaTagDao(): MediaTagDao
+
+    abstract fun getFolderEntryDao(): FolderEntryDao
 
     companion object {
         const val NAME = "internal_db"

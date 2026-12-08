@@ -7,6 +7,7 @@ package com.dot.gallery.app.presentation.timeline
 
 import com.dot.gallery.feature.timeline.resolveTimelineAlbumSourceIds
 import com.dot.gallery.feature.timeline.filterTimelineItems
+import com.dot.gallery.feature.timeline.filterMediaByAnySelectedTag
 import com.dot.gallery.domain.model.MediaTypeFilter
 import com.dot.gallery.domain.model.TimelineFilter
 import org.junit.Assert.assertEquals
@@ -36,6 +37,41 @@ class TimelineFilterTest {
         assertEquals(
             items,
             filter(items, filter, selectedAlbumSourceIds = emptySet()),
+        )
+    }
+
+    @Test
+    fun selectingTagsActivatesTheTimelineFilter() {
+        assertEquals(
+            true,
+            TimelineFilter(selectedTagIds = setOf(12L)).isActive
+        )
+        assertEquals(
+            false,
+            TimelineFilter().isActive
+        )
+    }
+
+    @Test
+    fun selectedTagsUseAnyMatchAndEmptySelectionLeavesMediaUnfiltered() {
+        val items = listOf(TestMedia(1L, 10L), TestMedia(2L, 10L), TestMedia(3L, 10L))
+        assertEquals(
+            listOf(items[0], items[2]),
+            filterMediaByAnySelectedTag(
+                items = items,
+                selectedTagIds = setOf(7L, 8L),
+                mediaIdsMatchingAnyTag = setOf(1L, 3L),
+                mediaId = TestMedia::id,
+            )
+        )
+        assertEquals(
+            items,
+            filterMediaByAnySelectedTag(
+                items = items,
+                selectedTagIds = emptySet(),
+                mediaIdsMatchingAnyTag = emptySet(),
+                mediaId = TestMedia::id,
+            )
         )
     }
 

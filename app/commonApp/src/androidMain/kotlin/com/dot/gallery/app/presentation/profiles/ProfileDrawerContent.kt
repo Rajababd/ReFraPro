@@ -57,7 +57,9 @@ import com.dot.gallery.generated.resources.profile_password_mismatch
 import com.dot.gallery.generated.resources.profile_password_invalid
 import com.dot.gallery.generated.resources.profile_biometric
 import com.dot.gallery.generated.resources.profile_remove_lock
-import com.dot.gallery.generated.resources.profile_security_save_error
+import com.dot.gallery.generated.resources.profile_password_save_error
+import com.dot.gallery.generated.resources.profile_biometric_save_error
+import com.dot.gallery.generated.resources.profile_lock_error
 import com.dot.gallery.generated.resources.profile_use_biometric
 import com.dot.gallery.generated.resources.Res
 import com.dot.gallery.generated.resources.profile_add
@@ -70,6 +72,9 @@ import com.dot.gallery.generated.resources.profile_name_hint
 import com.dot.gallery.generated.resources.profile_settings_title
 import com.dot.gallery.generated.resources.profile_rename
 import com.dot.gallery.injection.injectViewModel
+import com.dot.gallery.core.LocalEventHandler
+import com.dot.gallery.core.navigate
+import com.dot.gallery.core.presentation.util.Screen
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.map
 import org.jetbrains.compose.resources.stringResource
@@ -77,6 +82,7 @@ import org.jetbrains.compose.resources.stringResource
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalFoundationApi::class)
 @Composable
 fun ProfileDrawerContent(onProfileSelected: () -> Unit) {
+    val eventHandler = LocalEventHandler.current
     val viewModel = injectViewModel<ProfileViewModel> { profileViewModel }
     val profiles by viewModel.profiles.collectAsStateWithLifecycle()
     val activeProfileId by viewModel.activeProfileId.collectAsStateWithLifecycle()
@@ -105,7 +111,9 @@ fun ProfileDrawerContent(onProfileSelected: () -> Unit) {
     var openSettingsAfterUnlock by rememberSaveable { mutableStateOf(false) }
     val invalidPasswordText = stringResource(Res.string.profile_password_invalid)
     val passwordMismatchText = stringResource(Res.string.profile_password_mismatch)
-    val profileLockErrorText = stringResource(Res.string.profile_security_save_error)
+    val profilePasswordSaveErrorText = stringResource(Res.string.profile_password_save_error)
+    val profileBiometricSaveErrorText = stringResource(Res.string.profile_biometric_save_error)
+    val profileLockErrorText = stringResource(Res.string.profile_lock_error)
     val biometricState = rememberBiometricState(
         title = stringResource(Res.string.profile_unlock),
         subtitle = stringResource(Res.string.profile_use_biometric),
@@ -264,6 +272,15 @@ fun ProfileDrawerContent(onProfileSelected: () -> Unit) {
             }
             Spacer(Modifier.height(12.dp))
             NavigationDrawerItem(
+                label = { Text("Folders") },
+                selected = false,
+                onClick = {
+                    eventHandler.navigate(Screen.FoldersScreen())
+                    onProfileSelected()
+                },
+                icon = { Icon(Icons.Outlined.Photo, contentDescription = null) }
+            )
+            NavigationDrawerItem(
                 label = { Text(stringResource(Res.string.profile_add)) },
                 selected = false,
                 onClick = { showCreateDialog = true },
@@ -386,17 +403,13 @@ fun ProfileDrawerContent(onProfileSelected: () -> Unit) {
                             passwordError = passwordMismatchText
                         } else {
                             scope.launch {
-                                val passwordSaved = viewModel.setProfilePassword(target.id, profilePassword)
-                                val biometricSaved = passwordSaved && when {
-                                    useBiometric && !viewModel.isProfileBiometricEnabled(target.id) ->
-                                        viewModel.setProfileBiometricEnabled(target.id, true)
-                                    !useBiometric && viewModel.isProfileBiometricEnabled(target.id) ->
-                                        viewModel.setProfileBiometricEnabled(target.id, false)
-                                    else -> true
-                                }
+                                val passwordSaved = viewModel.setProfilePassword(
+                                    profileId = target.id,
+                                    password = profilePassword,
+                                    enableBiometric = useBiometric,
+                                )
                                 when {
-                                    !passwordSaved -> passwordError = profileLockErrorText
-                                    !biometricSaved -> passwordError = profileLockErrorText
+                                    !passwordSaved -> passwordError = profilePasswordSaveErrorText
                                     else -> {
                                         passwordTarget = null
                                         profilePassword = ""

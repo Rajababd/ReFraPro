@@ -1,0 +1,759 @@
+/*
+ * SPDX-License-Identifier: Apache-2.0
+ */
+package com.dot.gallery.app.presentation.folders
+
+import android.net.Uri
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.compose.runtime.rememberCoroutineScope
+import com.dot.gallery.app.presentation.picker.PickerActivityContract
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.flow.map
+
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyRow
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Card
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Tab
+import androidx.compose.material3.TabRow
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.material3.TopAppBar
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.unit.dp
+import com.dot.gallery.core.LocalEventHandler
+import com.dot.gallery.core.navigate
+import com.dot.gallery.core.presentation.util.Screen
+import com.dot.gallery.core.presentation.components.MediaImage
+import com.dot.gallery.data.model.MediaMetadataState
+import com.dot.gallery.domain.model.UriMedia
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.dot.gallery.app.presentation.profiles.ProfileViewModel
+import com.dot.gallery.domain.model.FolderEntry
+import com.dot.gallery.feature.albums.ui.folders.FolderDuplicateLocation
+import com.dot.gallery.feature.albums.ui.folders.FolderViewModel
+import com.dot.gallery.injection.injectViewModel
+import com.dot.gallery.feature.albums.ui.collections.isSelectableCollectionAlbumId
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun FoldersScreen() {
+    val folderViewModel = injectViewModel<FolderViewModel> { folderViewModel }
+    val eventHandler = LocalEventHandler.current
+    val emptyMetadataState = remember { mutableStateOf(MediaMetadataState()) }
+    val profileViewModel = injectViewModel<ProfileViewModel> { profileViewModel }
+    val profileId by profileViewModel.activeProfileId.collectAsStateWithLifecycle()
+    val visibleAlbums by remember(profileId) { profileViewModel.albumsInProfile(profileId) }
+        .collectAsStateWithLifecycle(initialValue = emptyList())
+    val visibleMediaIds by remember(profileId) { profileViewModel.mediaIdsInProfile(profileId) }
+        .collectAsStateWithLifecycle(initialValue = emptySet())
+    val visibleAlbumIds = remember(visibleAlbums) { visibleAlbums.map { it.id }.toSet() }
+    var parentFolderId by rememberSaveable { mutableStateOf<Long?>(null) }
+    var parentFolderName by rememberSaveable { mutableStateOf<String?>(null) }
+    var folderNavigationStack by remember { mutableStateOf<List<FolderEntry>>(emptyList()) }
+    var selectedTab by rememberSaveable { mutableStateOf(0) }
+    var showContentsSortMenu by remember { mutableStateOf(false) }
+    var showCreateDialog by rememberSaveable { mutableStateOf(false) }
+    var showDeleteDialog by remember { mutableStateOf<FolderEntry?>(null) }
+    var showAlbumDialog by remember { mutableStateOf(false) }
+    var folderName by rememberSaveable { mutableStateOf("") }
+    var renameFolderTarget by remember { mutableStateOf<FolderEntry?>(null) }
+    var renameFolderName by rememberSaveable { mutableStateOf("") }
+    var moveFolderTarget by remember { mutableStateOf<FolderEntry?>(null) }
+    var moveDestinations by remember { mutableStateOf(emptyList<FolderEntry>()) }
+    var moveFailed by remember { mutableStateOf(false) }
+    var duplicateMediaId by remember { mutableStateOf<Long?>(null) }
+    var duplicatePlacements by remember { mutableStateOf(emptyList<FolderDuplicateLocation>()) }
+    var showMediaProfileError by remember { mutableStateOf(false) }
+    val scope = rememberCoroutineScope()
+    val mediaPicker = rememberLauncherForActivityResult(
+        contract = PickerActivityContract(mediaType = "*/*", allowMultiple = false)
+    ) { selectedUris ->
+        val selectedUri = selectedUris.firstOrNull()
+        val mediaId = selectedUri?.let { uri ->
+            runCatching { Uri.parse(uri).lastPathSegment?.toLongOrNull() }.getOrNull()
+        }
+        if (mediaId != null && parentFolderId != null) {
+            scope.launch {
+                if (mediaId !in visibleMediaIds) {
+                    showMediaProfileError = true
+                } else {
+                    val existing = folderViewModel.getExistingLocations(
+                        parentFolderId!!, profileId, mediaId, visibleAlbumIds
+                    )
+                    if (existing.isNotEmpty()) {
+                        duplicateMediaId = mediaId
+                        duplicatePlacements = existing
+                    } else {
+                        folderViewModel.addMediaPlacement(parentFolderId!!, profileId, mediaId) { addedId ->
+                            if (addedId == null) scope.launch { showMediaProfileError = true }
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    val folders by remember(profileId, parentFolderId) {
+        folderViewModel.observeFolders(profileId, parentFolderId)
+    }.collectAsStateWithLifecycle(initialValue = emptyList())
+    val currentFolder by remember(parentFolderId, profileId) {
+        parentFolderId?.let { folderViewModel.observeFolder(it, profileId) }
+            ?: kotlinx.coroutines.flow.flowOf(null)
+    }.collectAsStateWithLifecycle(initialValue = null)
+    val recursiveMedia by remember(parentFolderId, profileId) {
+        if (parentFolderId != null) folderViewModel.observeRecursiveMedia(parentFolderId!!, profileId)
+        else kotlinx.coroutines.flow.flowOf(emptyList())
+    }.collectAsStateWithLifecycle(initialValue = emptyList())
+    val directMedia by remember(parentFolderId, profileId) {
+        parentFolderId?.let { folderViewModel.observeDirectMedia(it, profileId) }
+            ?: kotlinx.coroutines.flow.flowOf(emptyList())
+    }.collectAsStateWithLifecycle(initialValue = emptyList())
+    val placements by remember(parentFolderId, profileId) {
+        parentFolderId?.let { folderViewModel.observeMediaPlacements(it, profileId) }
+            ?: kotlinx.coroutines.flow.flowOf(emptyList())
+    }.collectAsStateWithLifecycle(initialValue = emptyList())
+    val albumReferences by remember(parentFolderId, profileId) {
+        parentFolderId?.let { folderViewModel.observeAlbumReferences(it, profileId) }
+            ?: kotlinx.coroutines.flow.flowOf(emptyList())
+    }.collectAsStateWithLifecycle(initialValue = emptyList())
+
+    val excludedMedia by remember(parentFolderId, profileId) {
+        parentFolderId?.let { folderViewModel.observeExcludedMedia(it, profileId) }
+            ?: kotlinx.coroutines.flow.flowOf(emptyList())
+    }.collectAsStateWithLifecycle(initialValue = emptyList())
+    val childFolders by remember(profileId, parentFolderId) {
+        parentFolderId?.let { folderViewModel.observeFolders(profileId, it) }
+            ?: kotlinx.coroutines.flow.flowOf(emptyList())
+    }.collectAsStateWithLifecycle(initialValue = emptyList())
+
+    val visibleRecursiveMedia = recursiveMedia.filter { occurrence ->
+        occurrence.media.id in visibleMediaIds &&
+            (occurrence.sourceAlbumId == null || occurrence.sourceAlbumId in visibleAlbumIds)
+    }
+    val visibleAlbumReferences = albumReferences.filter { it.albumId?.let { albumId -> albumId in visibleAlbumIds } == true }
+    val visibleExcludedMedia = excludedMedia.filter { it.id in visibleMediaIds }
+    val visibleDirectPlacements = placements.zip(directMedia)
+        .filter { (_, media) -> media.id in visibleMediaIds }
+
+    LaunchedEffect(profileId) {
+        parentFolderId = null
+        parentFolderName = null
+        folderNavigationStack = emptyList()
+        selectedTab = 0
+        showCreateDialog = false
+        folderName = ""
+        renameFolderName = ""
+        duplicateMediaId = null
+        duplicatePlacements = emptyList()
+        showMediaProfileError = false
+        showDeleteDialog = null
+        renameFolderTarget = null
+        showAlbumDialog = false
+        moveFolderTarget = null
+        moveDestinations = emptyList()
+        moveFailed = false
+    }
+
+    Scaffold(
+        topBar = {
+            TopAppBar(
+                title = {
+                    Column {
+                        Text("Folders")
+                        Text(
+                            parentFolderName ?: "All folders",
+                            style = MaterialTheme.typography.labelMedium,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
+                },
+                navigationIcon = {
+                    if (parentFolderId != null) {
+                        TextButton(onClick = {
+                            val previousFolder = folderNavigationStack.lastOrNull()
+                            folderNavigationStack = folderNavigationStack.dropLast(1)
+                            parentFolderId = previousFolder?.id
+                            parentFolderName = previousFolder?.name
+                        }) { Text("Back") }
+                    }
+                },
+                actions = {
+                    TextButton(onClick = { showCreateDialog = true }) { Text("New folder") }
+                    if (parentFolderId != null && selectedTab == 0) {
+                        TextButton(onClick = { mediaPicker.launch(null) }) { Text("Add media") }
+                    }
+                    if (parentFolderId != null && selectedTab == 1) {
+                        TextButton(onClick = { showAlbumDialog = true }) { Text("Add album") }
+                    }
+                }
+            )
+        }
+    ) { padding ->
+        Column(
+            modifier = Modifier.fillMaxSize().padding(padding).padding(horizontal = 16.dp),
+            verticalArrangement = Arrangement.spacedBy(10.dp)
+        ) {
+            if (parentFolderId == null) {
+                Text(
+                    "Folders are separated by the active profile.",
+                    style = MaterialTheme.typography.bodyMedium
+                )
+            } else {
+                TabRow(selectedTabIndex = selectedTab) {
+                    Tab(selected = selectedTab == 0, onClick = { selectedTab = 0 }, text = { Text("Collections") })
+                    Tab(selected = selectedTab == 1, onClick = { selectedTab = 1 }, text = { Text("Groups") })
+                }
+                if (selectedTab == 0) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween
+                    ) {
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text("Contents view", style = MaterialTheme.typography.titleSmall)
+                            Text(
+                                "Choose which folder levels contribute media to this view.",
+                                style = MaterialTheme.typography.bodySmall
+                            )
+                        }
+                        Box {
+                            TextButton(onClick = { showContentsSortMenu = true }) {
+                                Text(
+                                    if (currentFolder?.includeDescendantMedia == true) {
+                                        "Recursive Contents"
+                                    } else {
+                                        "Direct Contents"
+                                    }
+                                )
+                            }
+                            DropdownMenu(
+                                expanded = showContentsSortMenu,
+                                onDismissRequest = { showContentsSortMenu = false }
+                            ) {
+                                DropdownMenuItem(
+                                    text = { Text("Direct Contents") },
+                                    onClick = {
+                                        parentFolderId?.let {
+                                            folderViewModel.setIncludeDescendantMedia(it, profileId, false)
+                                        }
+                                        showContentsSortMenu = false
+                                    }
+                                )
+                                DropdownMenuItem(
+                                    text = { Text("Recursive Contents") },
+                                    onClick = {
+                                        parentFolderId?.let {
+                                            folderViewModel.setIncludeDescendantMedia(it, profileId, true)
+                                        }
+                                        showContentsSortMenu = false
+                                    }
+                                )
+                            }
+                        }
+                    }
+                    if (currentFolder?.includeDescendantMedia == true) {
+                        Text("Recursive media contents", style = MaterialTheme.typography.titleSmall)
+                        if (visibleRecursiveMedia.isEmpty()) {
+                            Text("No media in this folder tree.")
+                        } else {
+                            LazyRow(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                                items(visibleRecursiveMedia, key = { "${it.entryId}-${it.media.id}" }) { occurrence ->
+                                    val media = occurrence.media
+                                    val sourceLabel = occurrence.sourceAlbumId?.let { albumId ->
+                                        visibleAlbums.firstOrNull { it.id == albumId }?.label ?: "Album $albumId"
+                                    } ?: "Direct placement"
+                                    Column(modifier = Modifier.padding(end = 4.dp)) {
+                                        FolderMediaThumbnail(media, emptyMetadataState, eventHandler)
+                                        Text(media.label, style = MaterialTheme.typography.bodySmall)
+                                        Text(
+                                            "${occurrence.folderPath} · $sourceLabel",
+                                            style = MaterialTheme.typography.labelSmall
+                                        )
+                                        TextButton(onClick = {
+                                            if (occurrence.sourceAlbumId == null) {
+                                                folderViewModel.removeMediaPlacement(
+                                                    occurrence.folderId,
+                                                    profileId,
+                                                    occurrence.entryId
+                                                )
+                                            } else {
+                                                folderViewModel.excludeMediaFromFolder(
+                                                    occurrence.folderId,
+                                                    profileId,
+                                                    media.id
+                                                )
+                                            }
+                                        }) {
+                                            Text(if (occurrence.sourceAlbumId == null) "Remove placement" else "Hide from album")
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    } else {
+                        Text("Direct media placements", style = MaterialTheme.typography.titleSmall)
+                    if (visibleDirectPlacements.isEmpty()) {
+                        Text("No directly added photos or videos.")
+                    } else {
+                        LazyRow(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                            itemsIndexed(visibleDirectPlacements, key = { index, pair -> "direct-${pair.first.id}-$index" }) { index, pair ->
+                                val placement = pair.first
+                                val media = pair.second
+                                Column(modifier = Modifier.padding(end = 4.dp)) {
+                                    FolderMediaThumbnail(media, emptyMetadataState, eventHandler)
+                                    Text("${media.label} · Occurrence ${index + 1}", style = MaterialTheme.typography.bodySmall)
+                                    TextButton(onClick = {
+                                        folderViewModel.removeMediaPlacement(parentFolderId!!, profileId, placement.id)
+                                    }) { Text("Remove") }
+                                }
+                            }
+                        }
+                    }
+                    }
+                    if (currentFolder?.includeDescendantMedia != true) {
+                        Text("Media from linked albums", style = MaterialTheme.typography.titleSmall)
+                        if (visibleAlbumReferences.isEmpty()) {
+                            Text("Link albums from the Groups tab to include their current media here.")
+                        } else {
+                            visibleAlbumReferences.forEach { reference ->
+                                val albumId = reference.albumId ?: return@forEach
+                                FolderLiveAlbumMedia(
+                                    folderId = parentFolderId!!,
+                                    profileId = profileId,
+                                    albumId = albumId,
+                                    visibleMediaIds = visibleMediaIds,
+                                    folderViewModel = folderViewModel,
+                                    metadataState = emptyMetadataState,
+                                    eventHandler = eventHandler
+                                )
+                            }
+                        }
+                    }
+                    Text("Excluded from linked albums", style = MaterialTheme.typography.titleSmall)
+                    if (visibleExcludedMedia.isEmpty()) {
+                        Text("No excluded media.")
+                    } else {
+                        LazyRow(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                            items(visibleExcludedMedia, key = { it.id }) { item ->
+                                Column(modifier = Modifier.padding(end = 4.dp)) {
+                                    FolderMediaThumbnail(item, emptyMetadataState, eventHandler)
+                                    Text(item.label, style = MaterialTheme.typography.bodySmall)
+                                    TextButton(onClick = {
+                                        folderViewModel.includeMediaInFolder(parentFolderId!!, profileId, item.id)
+                                    }) { Text("Restore") }
+                                }
+                            }
+                        }
+                    }
+                } else {
+                    Text("Subfolders", style = MaterialTheme.typography.titleSmall)
+                    if (childFolders.isEmpty()) Text("No subfolders.")
+                    childFolders.forEach { child ->
+                        FolderRow(
+                            folder = child,
+                            onOpen = {
+                                currentFolder?.let { folderNavigationStack = folderNavigationStack + it }
+                                parentFolderId = child.id
+                                parentFolderName = child.name
+                                selectedTab = 0
+                            },
+                            onDelete = { showDeleteDialog = child },
+                            onRename = {
+                                renameFolderTarget = child
+                                renameFolderName = child.name.orEmpty()
+                            },
+                            onMove = {
+                                moveFolderTarget = child
+                                scope.launch {
+                                    val all = folderViewModel.getAllFolders(profileId)
+                                    val descendants = mutableSetOf<Long>()
+                                    var frontier = setOf(child.id)
+                                    while (frontier.isNotEmpty()) {
+                                        val next = all.filter { it.parentFolderId != null && it.parentFolderId in frontier }
+                                            .map { it.id }.toSet() - descendants
+                                        descendants.addAll(next)
+                                        frontier = next
+                                    }
+                                    moveDestinations = all.filter { it.id != child.id && it.id !in descendants }
+                                }
+                            }
+                        )
+                    }
+                    Text("Linked device albums", style = MaterialTheme.typography.titleSmall)
+                    if (visibleAlbumReferences.isEmpty()) Text("No linked albums.")
+                    visibleAlbumReferences.forEach { reference ->
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween
+                        ) {
+                            Text(visibleAlbums.firstOrNull { it.id == reference.albumId }?.label ?: "Album ID: ${reference.albumId}")
+                            TextButton(onClick = {
+                                folderViewModel.removeAlbum(parentFolderId!!, profileId, reference.id)
+                            }) { Text("Remove") }
+                        }
+                    }
+                }
+            }
+
+            if (parentFolderId == null) {
+                Text("Your folders", style = MaterialTheme.typography.titleMedium)
+                if (folders.isEmpty()) {
+                    Text(
+                        "No folders yet. Create one to organize photos, videos, albums, and subfolders.",
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                } else {
+                    LazyColumn(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        items(folders, key = { it.id }) { folder ->
+                            FolderRow(
+                                folder = folder,
+                                onOpen = {
+                                    folderNavigationStack = emptyList()
+                                    parentFolderId = folder.id
+                                    parentFolderName = folder.name
+                                    selectedTab = 0
+                                },
+                                onDelete = { showDeleteDialog = folder },
+                                onRename = {
+                                    renameFolderTarget = folder
+                                    renameFolderName = folder.name.orEmpty()
+                                },
+                                onMove = {
+                                    moveFolderTarget = folder
+                                    scope.launch {
+                                        val all = folderViewModel.getAllFolders(profileId)
+                                        val descendants = mutableSetOf<Long>()
+                                        var frontier = setOf(folder.id)
+                                        while (frontier.isNotEmpty()) {
+                                            val next = all.filter { it.parentFolderId in frontier }
+                                                .map { it.id }.toSet() - descendants
+                                            descendants.addAll(next)
+                                            frontier = next
+                                        }
+                                        moveDestinations = all.filter { it.id != folder.id && it.id !in descendants }
+                                    }
+                                }
+                            )
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+
+    duplicateMediaId?.let { mediaId ->
+        AlertDialog(
+            onDismissRequest = {
+                duplicateMediaId = null
+                duplicatePlacements = emptyList()
+            },
+            title = { Text("Media already in this folder") },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    Text("This photo or video is already present here. You can still add another occurrence.")
+                    duplicatePlacements.forEach { placement ->
+                        val albumName = placement.albumId?.let { id ->
+                            visibleAlbums.firstOrNull { it.id == id }?.label ?: "Album $id"
+                        }
+                        val sourceLabel = if (albumName != null) {
+                            "$albumName · occurrence ${placement.occurrence}"
+                        } else {
+                            "Direct placement · occurrence ${placement.occurrence}"
+                        }
+                        Text("Existing location: ${placement.path} · $sourceLabel")
+                    }
+                }
+            },
+            confirmButton = {
+                TextButton(onClick = {
+                    if (mediaId !in visibleMediaIds) {
+                        showMediaProfileError = true
+                    } else {
+                        parentFolderId?.let { folderId ->
+                            folderViewModel.addMediaPlacement(folderId, profileId, mediaId) { addedId ->
+                                if (addedId == null) scope.launch { showMediaProfileError = true }
+                            }
+                        }
+                    }
+                    duplicateMediaId = null
+                    duplicatePlacements = emptyList()
+                }) { Text("Add again") }
+            },
+            dismissButton = {
+                TextButton(onClick = {
+                    duplicateMediaId = null
+                    duplicatePlacements = emptyList()
+                }) { Text("Cancel") }
+            }
+        )
+    }
+
+    if (showMediaProfileError) {
+        AlertDialog(
+            onDismissRequest = { showMediaProfileError = false },
+            title = { Text("Media unavailable in this profile") },
+            text = { Text("This photo or video is not included in the active profile, so it was not added to the folder.") },
+            confirmButton = {
+                TextButton(onClick = { showMediaProfileError = false }) { Text("OK") }
+            }
+        )
+    }
+
+    if (showCreateDialog) {
+        AlertDialog(
+            onDismissRequest = { showCreateDialog = false },
+            title = { Text("Create folder") },
+            text = {
+                OutlinedTextField(
+                    value = folderName,
+                    onValueChange = { folderName = it },
+                    label = { Text("Folder name") },
+                    singleLine = true
+                )
+            },
+            confirmButton = {
+                TextButton(
+                    enabled = folderName.isNotBlank(),
+                    onClick = {
+                        folderViewModel.createFolder(
+                            name = folderName,
+                            profileId = profileId,
+                            parentFolderId = parentFolderId
+                        )
+                        folderName = ""
+                        showCreateDialog = false
+                    }
+                ) { Text("Create") }
+            },
+            dismissButton = {
+                TextButton(onClick = { showCreateDialog = false }) { Text("Cancel") }
+            }
+        )
+    }
+
+    moveFolderTarget?.let { folder ->
+        AlertDialog(
+            onDismissRequest = { moveFolderTarget = null },
+            title = { Text("Move “${folder.name}”") },
+            text = {
+                LazyColumn {
+                    item {
+                        TextButton(
+                            onClick = {
+                                folderViewModel.moveFolder(folder.id, profileId, null) { success ->
+                                    moveFailed = !success
+                                }
+                                moveFolderTarget = null
+                            }
+                        ) { Text("Move to top level") }
+                    }
+                    items(moveDestinations, key = { it.id }) { destination ->
+                        TextButton(
+                            onClick = {
+                                folderViewModel.moveFolder(folder.id, profileId, destination.id) { success ->
+                                    moveFailed = !success
+                                }
+                                moveFolderTarget = null
+                            }
+                        ) { Text(destination.name.orEmpty()) }
+                    }
+                    if (moveDestinations.isEmpty()) {
+                        item { Text("No other folders are available.") }
+                    }
+                }
+            },
+            confirmButton = {
+                TextButton(onClick = { moveFolderTarget = null }) { Text("Cancel") }
+            }
+        )
+    }
+
+    if (moveFailed) {
+        AlertDialog(
+            onDismissRequest = { moveFailed = false },
+            title = { Text("Folder could not be moved") },
+            text = { Text("The selected destination is no longer valid. No folder data was changed.") },
+            confirmButton = { TextButton(onClick = { moveFailed = false }) { Text("OK") } }
+        )
+    }
+
+    renameFolderTarget?.let { folder ->
+        AlertDialog(
+            onDismissRequest = { renameFolderTarget = null },
+            title = { Text("Rename folder") },
+            text = {
+                OutlinedTextField(
+                    value = renameFolderName,
+                    onValueChange = { renameFolderName = it },
+                    label = { Text("Folder name") },
+                    singleLine = true
+                )
+            },
+            confirmButton = {
+                TextButton(
+                    enabled = renameFolderName.isNotBlank(),
+                    onClick = {
+                        folderViewModel.renameFolder(folder.id, profileId, renameFolderName.trim())
+                        renameFolderTarget = null
+                    }
+                ) { Text("Save") }
+            },
+            dismissButton = {
+                TextButton(onClick = { renameFolderTarget = null }) { Text("Cancel") }
+            }
+        )
+    }
+
+    showDeleteDialog?.let { folder ->
+        AlertDialog(
+            onDismissRequest = { showDeleteDialog = null },
+            title = { Text("Delete folder and its contents?") },
+            text = {
+                Text(
+                    "This will permanently remove “${folder.name}”, all its subfolders, " +
+                        "and every media placement and album link inside them from the folder system. " +
+                        "The original photos, videos, and device albums will not be deleted."
+                )
+            },
+            confirmButton = {
+                TextButton(
+                    onClick = {
+                        folderViewModel.deleteFolderTree(folder.id, profileId)
+                        showDeleteDialog = null
+                    }
+                ) { Text("Delete") }
+            },
+            dismissButton = {
+                TextButton(onClick = { showDeleteDialog = null }) { Text("Cancel") }
+            }
+        )
+    }
+
+    if (showAlbumDialog && parentFolderId != null) {
+        val linkedIds = albumReferences.mapNotNull { it.albumId }.toSet()
+        val availableAlbums = visibleAlbums.filter { isSelectableCollectionAlbumId(it.id) && it.id !in linkedIds }
+        AlertDialog(
+            onDismissRequest = { showAlbumDialog = false },
+            title = { Text("Add device album") },
+            text = {
+                LazyColumn {
+                    items(availableAlbums, key = { it.id }) { album ->
+                        Row(
+                            modifier = Modifier.fillMaxWidth().clickable {
+                                folderViewModel.addAlbum(parentFolderId!!, profileId, album.id)
+                                showAlbumDialog = false
+                            }.padding(vertical = 10.dp),
+                        ) {
+                            Text(album.label)
+                        }
+                    }
+                    if (availableAlbums.isEmpty()) {
+                        item { Text("All available albums are already linked.") }
+                    }
+                }
+            },
+            confirmButton = {
+                TextButton(onClick = { showAlbumDialog = false }) { Text("Close") }
+            }
+        )
+    }
+}
+
+
+@Composable
+private fun FolderMediaThumbnail(
+    media: UriMedia,
+    metadataState: androidx.compose.runtime.State<MediaMetadataState>,
+    eventHandler: com.dot.gallery.domain.util.EventHandler
+) {
+    MediaImage(
+        modifier = Modifier.size(72.dp),
+        media = media,
+        metadataState = metadataState,
+        aspectRatio = 1f,
+        canClick = { true },
+        onMediaClick = { eventHandler.navigate(Screen.MediaViewScreen.idAndAlbum(it.id, -1L)) },
+        onItemSelect = {}
+    )
+}
+
+@Composable
+private fun FolderLiveAlbumMedia(
+    folderId: Long,
+    profileId: Long,
+    albumId: Long,
+    visibleMediaIds: Set<Long>,
+    folderViewModel: FolderViewModel,
+    metadataState: androidx.compose.runtime.State<MediaMetadataState>,
+    eventHandler: com.dot.gallery.domain.util.EventHandler
+) {
+    val media by remember(folderId, profileId, albumId, visibleMediaIds) {
+        folderViewModel.observeAlbumMedia(folderId, profileId, albumId)
+            .map { items -> items.filter { it.id in visibleMediaIds } }
+    }.collectAsStateWithLifecycle(initialValue = emptyList())
+    Text("Live contents: ${media.size} items", style = MaterialTheme.typography.bodySmall)
+    LazyRow(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+        items(media, key = { it.id }) { item ->
+            Column(modifier = Modifier.padding(end = 4.dp)) {
+                FolderMediaThumbnail(item, metadataState, eventHandler)
+                Text(item.label, style = MaterialTheme.typography.bodySmall)
+                TextButton(onClick = {
+                    folderViewModel.excludeMediaFromFolder(folderId, profileId, item.id)
+                }) { Text("Hide") }
+            }
+        }
+    }
+}
+
+@Composable
+private fun FolderRow(
+    folder: FolderEntry,
+    onOpen: () -> Unit,
+    onDelete: () -> Unit,
+    onRename: () -> Unit,
+    onMove: () -> Unit
+) {
+    Card(modifier = Modifier.fillMaxWidth()) {
+        Row(
+            modifier = Modifier.fillMaxWidth().clickable(onClick = onOpen).padding(14.dp),
+            horizontalArrangement = Arrangement.SpaceBetween
+        ) {
+            Column(modifier = Modifier.weight(1f)) {
+                Text(folder.name.orEmpty(), style = MaterialTheme.typography.titleMedium)
+                Text("Open folder", style = MaterialTheme.typography.bodySmall)
+            }
+            Column {
+                TextButton(onClick = onOpen) { Text("Open") }
+                TextButton(onClick = onMove) { Text("Move") }
+                TextButton(onClick = onRename) { Text("Rename") }
+                TextButton(onClick = onDelete) { Text("Delete") }
+            }
+        }
+    }
+}

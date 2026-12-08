@@ -1,29 +1,38 @@
 name: ReFraPro Optimized ARM64 APK
 
 on:
+  workflow_dispatch:
   push:
     branches:
-      - refrapro/profiles-phase1-2
-  pull_request:
-    branches:
-      - refrapro/profiles-phase1-2
-  workflow_dispatch:
+      - refrapro/sort-transition-profile-security-fix
+    paths:
+      - .github/workflows/refrapro-profile-check.yml
 
 permissions:
   contents: read
 
 concurrency:
-  group: refrapro-profile-build-${{ github.ref }}
+  group: refrapro-profile-build-${{ github.event.pull_request.head.ref || github.ref_name }}
   cancel-in-progress: true
 
 jobs:
   build:
+    if: ${{ github.event_name == 'workflow_dispatch' || contains(github.event.head_commit.message, '[run-refrapro-check]') }}
     runs-on: ubuntu-latest
     timeout-minutes: 90
     env:
       CMAKE_POLICY_VERSION_MINIMUM: "3.5"
+      SIGNING_STORE_PASSWORD: ${{ secrets.SIGNING_STORE_PASSWORD }}
+      SIGNING_KEY_ALIAS: ${{ secrets.SIGNING_KEY_ALIAS }}
+      SIGNING_KEY_PASSWORD: ${{ secrets.SIGNING_KEY_PASSWORD }}
+      SIGNING_KEYSTORE_BASE64: ${{ secrets.SIGNING_KEYSTORE_BASE64 }}
     steps:
       - uses: actions/checkout@v6
+      - name: Restore stable release signing key when configured
+        if: ${{ env.SIGNING_KEYSTORE_BASE64 != '' }}
+        run: |
+          printf '%s' "$SIGNING_KEYSTORE_BASE64" | base64 --decode > app/androidApp/release_key.jks
+          chmod 600 app/androidApp/release_key.jks
       - uses: actions/setup-java@v4
         with:
           distribution: temurin
@@ -40,8 +49,8 @@ jobs:
       - uses: gradle/actions/setup-gradle@v4
       - name: Make Gradle wrapper executable
         run: chmod +x ./gradlew
-      - name: Run profile and timeline regression tests
-        run: ./gradlew --no-daemon :app:feature:timeline:testAndroidHostTest :app:feature:vault:testAndroidHostTest
+      - name: Run profile, timeline, and tag regression tests
+        run: ./gradlew --no-daemon :app:commonApp:testAndroidHostTest :app:feature:timeline:testAndroidHostTest :app:feature:vault:testAndroidHostTest
       - name: Build optimized ARM64 NoML APK
         run: ./gradlew --no-daemon :app:androidApp:assembleArm64-v8aNoMLOptimized
       - name: Verify optimized APK output
@@ -61,3 +70,4 @@ jobs:
           path: app/androidApp/build/outputs/apk-renamed/arm64-v8aNoML/optimized/*.apk
           if-no-files-found: error
           retention-days: 14
+# Manual CI trigger marker: validate the latest FolderViewModel DI registration.

@@ -37,12 +37,7 @@ import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.Add
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.FilledTonalIconButton
-import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButtonDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SearchBarDefaults
@@ -330,10 +325,9 @@ fun AlbumsContent(
 
     val availableFilters = remember(albumsState.value, cloudProviderGroups, mediaTypeAlbums) {
         availableAlbumFilters(
-            hasDevice = albumsState.value.albumsUnpinned.isNotEmpty() ||
-                albumsState.value.albumGroups.isNotEmpty(),
+            hasDevice = albumsState.value.albumsUnpinned.isNotEmpty(),
             sectionIds = albumsState.value.albumSections.map { it.section.id },
-            hasCollections = albumsState.value.collections.isNotEmpty(),
+            hasCollections = false,
             hasCloud = cloudProviderGroups.isNotEmpty(),
             hasMediaTypes = mediaTypeAlbums.isNotEmpty(),
         )
@@ -343,10 +337,10 @@ fun AlbumsContent(
     val activeKind = activeFilter.kind
     val showAll = activeKind == AlbumsFilterKind.ALL
     val showDevice = showAll || activeKind == AlbumsFilterKind.DEVICE
-    val showCollections = showAll || activeKind == AlbumsFilterKind.COLLECTIONS
     val showCloud = showAll || activeKind == AlbumsFilterKind.CLOUD
     val showMediaTypes = showAll || activeKind == AlbumsFilterKind.MEDIA_TYPES
-    val visibleGroups = if (showDevice) albumsState.value.albumGroups else emptyList()
+    // Legacy top-level groups and collections now live inside the unified Folders feature.
+    val visibleGroups: List<AlbumGroupWithAlbums> = emptyList()
     // A chip already names its section, so that view drops the header and ignores collapsing.
     val showSectionHeaders = activeKind != AlbumsFilterKind.SECTION
     val visibleSections = remember(activeFilter, albumsState.value.albumSections) {
@@ -358,7 +352,7 @@ fun AlbumsContent(
             else -> emptyList()
         }
     }
-    val visibleCollections = if (showCollections) albumsState.value.collections else emptyList()
+    val visibleCollections: List<CollectionWithCount> = emptyList()
     val visibleCloudGroups = if (showCloud) cloudProviderGroups else emptyList()
     val visibleMediaTypes = if (showMediaTypes) mediaTypeAlbums else emptyList()
     val filterChips: (@Composable (bleed: Dp) -> Unit)? = remember(
@@ -465,7 +459,7 @@ fun AlbumsContent(
         when (mediaContentState(
             isLoading = albumsState.value.isLoading,
             error = albumsState.value.error,
-            isEmpty = albumsState.value.albums.isEmpty() && albumsState.value.collections.isEmpty(),
+            isEmpty = albumsState.value.albums.isEmpty(),
         )) {
             MediaContentState.ERROR -> HeaderAbove(header, innerPaddingValues) {
                 Error(
@@ -1453,21 +1447,7 @@ private fun AlbumsHeading(
                 )
             }
         },
-        actions = {
-            FilledTonalIconButton(
-                onClick = onCreateCollection,
-                shape = RoundedCornerShape(14.dp),
-                colors = IconButtonDefaults.filledTonalIconButtonColors(
-                    containerColor = MaterialTheme.colorScheme.primaryContainer,
-                    contentColor = MaterialTheme.colorScheme.onPrimaryContainer,
-                ),
-            ) {
-                Icon(
-                    imageVector = Icons.Outlined.Add,
-                    contentDescription = stringResource(Res.string.new_collection),
-                )
-            }
-        },
+        actions = {},
     )
 }
 

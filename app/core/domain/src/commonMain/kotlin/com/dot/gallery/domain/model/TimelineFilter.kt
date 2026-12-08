@@ -17,10 +17,12 @@ data class TimelineFilter(
     val favoritesOnly: Boolean = false,
     val selectedYears: Set<Int> = emptySet(),
     val selectedAlbumIds: Set<Long> = emptySet(),
+    val selectedTagIds: Set<Long> = emptySet(),
 ) {
     val isActive: Boolean
         get() = mediaType != MediaTypeFilter.ALL ||
                 favoritesOnly ||
                 selectedYears.isNotEmpty() ||
-                selectedAlbumIds.isNotEmpty()
+                selectedAlbumIds.isNotEmpty() ||
+                selectedTagIds.isNotEmpty()
 }

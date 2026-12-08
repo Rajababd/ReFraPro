@@ -14,6 +14,7 @@ import com.dot.gallery.core.metadata.SanitizationCapability
 import com.dot.gallery.core.metadata.SanitizationResult
 import com.dot.gallery.data.dao.CategoryWithMediaCount
 import com.dot.gallery.data.dao.ImageEmbeddingHeader
+import com.dot.gallery.data.entity.MediaTagEntity
 import com.dot.gallery.domain.model.Album
 import com.dot.gallery.domain.model.AlbumGroup
 import com.dot.gallery.domain.model.AlbumGroupMember
@@ -24,6 +25,8 @@ import com.dot.gallery.domain.model.Category
 import com.dot.gallery.domain.model.Collection
 import com.dot.gallery.domain.model.CollectionWithCount
 import com.dot.gallery.domain.model.Profile
+import com.dot.gallery.domain.model.FolderEntry
+import com.dot.gallery.domain.model.FolderMediaOccurrence
 import com.dot.gallery.domain.model.IgnoredAlbum
 import com.dot.gallery.domain.model.ImageEmbedding
 import com.dot.gallery.domain.model.Media
@@ -397,6 +400,61 @@ interface CoreMediaRepository {
     fun getAlbumIdsInCollection(collectionId: Long): Flow<List<Long>>
 
     fun getExcludedMediaIdsInCollection(collectionId: Long): Flow<List<Long>>
+
+    // ============ Folders ============
+
+    fun getFolders(profileId: Long, parentFolderId: Long? = null): Flow<List<FolderEntry>>
+    suspend fun getAllFoldersForProfile(profileId: Long): List<FolderEntry>
+
+    fun getFolderMediaPlacements(folderId: Long, profileId: Long): Flow<List<FolderEntry>>
+
+    fun getDirectFolderMedia(folderId: Long, profileId: Long): Flow<List<UriMedia>>
+
+    fun getRecursiveFolderMedia(folderId: Long, profileId: Long): Flow<List<FolderMediaOccurrence>>
+
+    fun getFolder(folderId: Long, profileId: Long): Flow<FolderEntry?>
+
+    suspend fun setFolderRecursiveMedia(folderId: Long, profileId: Long, include: Boolean): Boolean
+
+    suspend fun createFolder(name: String, profileId: Long, parentFolderId: Long? = null): Long
+
+    suspend fun renameFolder(folderId: Long, profileId: Long, name: String): Boolean
+
+    suspend fun moveFolder(folderId: Long, profileId: Long, parentFolderId: Long?): Boolean
+
+    suspend fun deleteFolderTree(folderId: Long, profileId: Long): Boolean
+
+    suspend fun getFolderMediaPlacementsForMedia(folderId: Long, profileId: Long, mediaId: Long): List<FolderEntry>
+
+    suspend fun getFolderMediaOccurrences(folderId: Long, profileId: Long, mediaId: Long): List<FolderEntry>
+
+    suspend fun getFolderPath(folderId: Long, profileId: Long): List<String>
+
+    suspend fun addMediaPlacementToFolder(folderId: Long, profileId: Long, mediaId: Long): Long?
+
+    suspend fun removeMediaPlacementFromFolder(folderId: Long, profileId: Long, placementId: Long)
+
+    fun getFolderAlbumReferences(folderId: Long, profileId: Long): Flow<List<FolderEntry>>
+
+    fun getFolderExcludedMedia(folderId: Long, profileId: Long): Flow<List<FolderEntry>>
+    fun getFolderExcludedMediaItems(folderId: Long, profileId: Long): Flow<List<UriMedia>>
+
+    suspend fun setFolderMediaExcluded(folderId: Long, profileId: Long, mediaId: Long, excluded: Boolean)
+
+    suspend fun addAlbumToFolder(folderId: Long, profileId: Long, albumId: Long): Boolean
+
+    suspend fun removeAlbumFromFolder(folderId: Long, profileId: Long, entryId: Long)
+
+    // ============ User Media Tags ============
+
+    fun getMediaTags(profileId: Long): Flow<List<MediaTagEntity>>
+    suspend fun createMediaTag(name: String, profileId: Long? = null): Long
+    suspend fun deleteMediaTag(tagId: Long)
+    suspend fun addTagsToMedia(mediaIds: List<Long>, tagIds: List<Long>, profileId: Long)
+    suspend fun removeTagFromMedia(mediaId: Long, tagId: Long, profileId: Long)
+    suspend fun removeTagsFromMedia(mediaIds: List<Long>, tagIds: List<Long>, profileId: Long)
+    fun getTagsForMedia(mediaId: Long, profileId: Long): Flow<List<MediaTagEntity>>
+    suspend fun getMediaIdsWithAnyTag(tagIds: List<Long>, profileId: Long): List<Long>
 
     // ============ Profiles ============
 

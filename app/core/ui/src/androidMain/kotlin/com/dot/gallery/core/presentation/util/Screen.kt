@@ -193,6 +193,8 @@ sealed class Screen(val route: String) {
 
     }
 
+    data object FoldersScreen : Screen("folders_screen")
+
     data object CollectionViewScreen : Screen("collection_view_screen") {
 
         fun collectionId() = "$route?collectionId={collectionId}"
