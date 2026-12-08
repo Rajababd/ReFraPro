@@ -8,6 +8,28 @@ package com.dot.gallery.app.presentation.albums
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.DragIndicator
 import androidx.compose.material.icons.rounded.Folder
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Card
+import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.ui.Alignment
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.ui.text.style.TextOverflow
 import com.dot.gallery.core.ui.generated.resources.arrange_albums
 import org.jetbrains.compose.resources.stringResource
 import com.dot.gallery.core.ui.generated.resources.Res as UiRes
@@ -49,11 +71,13 @@ import com.dot.gallery.domain.model.Album
 import com.dot.gallery.domain.model.AlbumGroupWithAlbums
 import com.dot.gallery.domain.model.AlbumSectionWithAlbums
 import com.dot.gallery.domain.model.CollectionWithCount
+import com.dot.gallery.domain.model.FolderEntry
 import com.dot.gallery.feature.albums.ui.AlbumThumbnailActions
 import com.dot.gallery.feature.albums.ui.AlbumsContent
 import com.dot.gallery.feature.albums.ui.collections.CollectionThumbnailModel
 import com.dot.gallery.feature.albums.ui.collections.AddToCollectionSheet
 import com.dot.gallery.feature.albums.ui.collections.CollectionViewModel
+import com.dot.gallery.feature.albums.ui.folders.FolderViewModel
 import com.dot.gallery.app.presentation.profiles.ProfileViewModel
 import com.dot.gallery.app.presentation.profiles.ProfileTargetSheet
 import com.dot.gallery.app.presentation.profiles.ProfileTargetAction
@@ -118,6 +142,12 @@ fun AlbumsScreen(
     val startupGate = LocalStartupWorkGate.current
     val profileViewModel = injectViewModel<ProfileViewModel> { profileViewModel }
     val profiles by profileViewModel.profiles.collectAsStateWithLifecycle()
+    val activeProfileId by profileViewModel.activeProfileId.collectAsStateWithLifecycle()
+    val folderViewModel = injectViewModel<FolderViewModel> { folderViewModel }
+    val folders by remember(activeProfileId) { folderViewModel.observeFolders(activeProfileId, null) }
+        .collectAsStateWithLifecycle(initialValue = emptyList())
+    var showCreateFolderDialog by rememberSaveable { mutableStateOf(false) }
+    var newFolderName by rememberSaveable { mutableStateOf("") }
     val collectionViewModel = injectViewModel<CollectionViewModel> { collectionViewModel }
     val collections by collectionViewModel.collectionsWithCount.collectAsStateWithLifecycle()
     var showProfileTargetSheet by rememberSaveable { mutableStateOf(false) }
@@ -146,13 +176,7 @@ fun AlbumsScreen(
         topBar = { onArrange ->
             MainScreenTopBar(
                 isScrolling = isScrolling,
-                menuItems = menuItems + listOf(
-                OptionItem(
-                    icon = Icons.Rounded.Folder,
-                    text = "Folders",
-                    onClick = { eventHandler.navigate(Screen.FoldersScreen()) },
-                )
-            ) + (onArrange?.let { arrange ->
+                menuItems = menuItems + (onArrange?.let { arrange ->
                     listOf(
                         OptionItem(
                             icon = Icons.Rounded.DragIndicator,
@@ -163,7 +187,13 @@ fun AlbumsScreen(
                 } ?: emptyList()),
             )
         },
-        header = header,
+        header = {
+            header?.invoke()
+            FolderEntriesHeader(
+                folders = folders,
+                onFolderClick = { eventHandler.navigate(Screen.FoldersScreen()) }
+            )
+        },
         minCellWidth = minCellWidth,
         onAlbumClick = onAlbumClick,
         onAlbumLongClick = onAlbumLongClick,
@@ -233,6 +263,7 @@ fun AlbumsScreen(
             showProfileTargetSheet = true
         },
         onMultiSelectModeChange = onMultiSelectModeChange,
+        onCreateFolder = { showCreateFolderDialog = true },
         onAddAlbumsToCollection = null,
     )
     ProfileTargetSheet(
@@ -264,6 +295,110 @@ fun AlbumsScreen(
         },
         collectionThumbnailModel = collectionThumbnailModel,
     )
+    if (showCreateFolderDialog) {
+        AlertDialog(
+            onDismissRequest = {
+                showCreateFolderDialog = false
+                newFolderName = ""
+            },
+            title = { Text("Create folder") },
+            text = {
+                OutlinedTextField(
+                    value = newFolderName,
+                    onValueChange = { newFolderName = it },
+                    label = { Text("Folder name") },
+                    singleLine = true
+                )
+            },
+            confirmButton = {
+                TextButton(
+                    enabled = newFolderName.isNotBlank(),
+                    onClick = {
+                        folderViewModel.createFolder(
+                            name = newFolderName.trim(),
+                            profileId = activeProfileId,
+                            parentFolderId = null
+                        )
+                        newFolderName = ""
+                        showCreateFolderDialog = false
+                    }
+                ) { Text("Create") }
+            },
+            dismissButton = {
+                TextButton(onClick = {
+                    showCreateFolderDialog = false
+                    newFolderName = ""
+                }) { Text("Cancel") }
+            }
+        )
+    }
+    }
+}
+
+@Composable
+private fun FolderEntriesHeader(
+    folders: List<FolderEntry>,
+    onFolderClick: (FolderEntry) -> Unit,
+) {
+    if (folders.isEmpty()) return
+    Column(
+        modifier = androidx.compose.ui.Modifier
+            .fillMaxWidth()
+            .padding(horizontal = 8.dp, vertical = 12.dp),
+        verticalArrangement = Arrangement.spacedBy(8.dp)
+    ) {
+        Text(
+            text = "Folders",
+            style = MaterialTheme.typography.bodyLarge,
+            color = MaterialTheme.colorScheme.onSurface
+        )
+        Row(
+            modifier = androidx.compose.ui.Modifier
+                .fillMaxWidth()
+                .horizontalScroll(rememberScrollState()),
+            horizontalArrangement = Arrangement.spacedBy(8.dp)
+        ) {
+            folders.forEach { folder ->
+                Card(
+                    modifier = androidx.compose.ui.Modifier
+                        .width(116.dp)
+                        .height(116.dp)
+                        .clickable { onFolderClick(folder) }
+                ) {
+                    Column(
+                        modifier = androidx.compose.ui.Modifier
+                            .fillMaxWidth()
+                            .padding(10.dp),
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                        verticalArrangement = Arrangement.spacedBy(5.dp)
+                    ) {
+                        Icon(
+                            imageVector = Icons.Rounded.Folder,
+                            contentDescription = null,
+                            tint = MaterialTheme.colorScheme.primary,
+                            modifier = androidx.compose.ui.Modifier.size(30.dp)
+                        )
+                        Text(
+                            text = folder.name.orEmpty(),
+                            style = MaterialTheme.typography.labelLarge,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                        Surface(
+                            color = MaterialTheme.colorScheme.tertiaryContainer,
+                            contentColor = MaterialTheme.colorScheme.onTertiaryContainer,
+                            shape = RoundedCornerShape(6.dp)
+                        ) {
+                            Text(
+                                text = "Folder",
+                                modifier = androidx.compose.ui.Modifier.padding(horizontal = 6.dp, vertical = 2.dp),
+                                style = MaterialTheme.typography.labelSmall
+                            )
+                        }
+                    }
+                }
+            }
+        }
     }
 }
 
