@@ -72,7 +72,7 @@ import com.dot.gallery.feature.albums.ui.collections.isSelectableCollectionAlbum
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun FoldersScreen() {
+fun FoldersScreen(initialFolderId: Long? = null) {
     val folderViewModel = injectViewModel<FolderViewModel> { folderViewModel }
     val eventHandler = LocalEventHandler.current
     val emptyMetadataState = remember { mutableStateOf(MediaMetadataState()) }
@@ -83,7 +83,7 @@ fun FoldersScreen() {
     val visibleMediaIds by remember(profileId) { profileViewModel.mediaIdsInProfile(profileId) }
         .collectAsStateWithLifecycle(initialValue = emptySet())
     val visibleAlbumIds = remember(visibleAlbums) { visibleAlbums.map { it.id }.toSet() }
-    var parentFolderId by rememberSaveable { mutableStateOf<Long?>(null) }
+    var parentFolderId by rememberSaveable { mutableStateOf<Long?>(initialFolderId) }
     var parentFolderName by rememberSaveable { mutableStateOf<String?>(null) }
     var folderNavigationStack by remember { mutableStateOf<List<FolderEntry>>(emptyList()) }
     var selectedTab by rememberSaveable { mutableStateOf(0) }
@@ -188,7 +188,7 @@ fun FoldersScreen() {
     }
 
     LaunchedEffect(profileId) {
-        parentFolderId = null
+        parentFolderId = initialFolderId
         parentFolderName = null
         folderNavigationStack = emptyList()
         selectedTab = 0
@@ -206,12 +206,22 @@ fun FoldersScreen() {
         moveFailed = false
     }
 
+    LaunchedEffect(currentFolder, parentFolderId) {
+        if (parentFolderId != null && currentFolder != null && parentFolderName == null) {
+            parentFolderName = currentFolder?.name
+        }
+    }
+
     BackHandler(enabled = parentFolderId != null) {
         val previousFolder = folderNavigationStack.lastOrNull()
-        folderNavigationStack = folderNavigationStack.dropLast(1)
-        parentFolderId = previousFolder?.id
-        parentFolderName = previousFolder?.name
-        selectedTab = 0
+        if (previousFolder == null && initialFolderId != null) {
+            eventHandler.navigateUpAction()
+        } else {
+            folderNavigationStack = folderNavigationStack.dropLast(1)
+            parentFolderId = previousFolder?.id
+            parentFolderName = previousFolder?.name
+            selectedTab = 0
+        }
     }
 
     Scaffold(
@@ -245,10 +255,14 @@ fun FoldersScreen() {
                     if (parentFolderId != null) {
                         IconButton(onClick = {
                             val previousFolder = folderNavigationStack.lastOrNull()
-                            folderNavigationStack = folderNavigationStack.dropLast(1)
-                            parentFolderId = previousFolder?.id
-                            parentFolderName = previousFolder?.name
-                            selectedTab = 0
+                            if (previousFolder == null && initialFolderId != null) {
+                                eventHandler.navigateUpAction()
+                            } else {
+                                folderNavigationStack = folderNavigationStack.dropLast(1)
+                                parentFolderId = previousFolder?.id
+                                parentFolderName = previousFolder?.name
+                                selectedTab = 0
+                            }
                         }) {
                             Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back")
                         }
