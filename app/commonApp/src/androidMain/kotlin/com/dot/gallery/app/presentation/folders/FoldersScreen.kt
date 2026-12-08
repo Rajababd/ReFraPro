@@ -720,22 +720,68 @@ fun FoldersScreen(initialFolderId: Long? = null) {
         )
     }
 
+    if (showAddMediaOptions && parentFolderId != null) {
+        AlertDialog(
+            onDismissRequest = { showAddMediaOptions = false },
+            title = { Text("Add to folder") },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    TextButton(
+                        modifier = Modifier.fillMaxWidth(),
+                        onClick = {
+                            showAddMediaOptions = false
+                            mediaPicker.launch(null)
+                        }
+                    ) { Text("Photos and videos") }
+                    TextButton(
+                        modifier = Modifier.fillMaxWidth(),
+                        onClick = {
+                            showAddMediaOptions = false
+                            selectedFolderAlbumIds = emptySet()
+                            showAlbumDialog = true
+                        }
+                    ) { Text("Albums") }
+                }
+            },
+            confirmButton = {
+                TextButton(onClick = { showAddMediaOptions = false }) { Text("Cancel") }
+            }
+        )
+    }
+
     if (showAlbumDialog && parentFolderId != null) {
         val linkedIds = albumReferences.mapNotNull { it.albumId }.toSet()
         val availableAlbums = visibleAlbums.filter { isSelectableCollectionAlbumId(it.id) && it.id !in linkedIds }
         AlertDialog(
-            onDismissRequest = { showAlbumDialog = false },
-            title = { Text("Add device album") },
+            onDismissRequest = {
+                showAlbumDialog = false
+                selectedFolderAlbumIds = emptySet()
+            },
+            title = { Text("Select albums") },
             text = {
                 LazyColumn {
                     items(availableAlbums, key = { it.id }) { album ->
                         Row(
                             modifier = Modifier.fillMaxWidth().clickable {
-                                folderViewModel.addAlbum(parentFolderId!!, profileId, album.id)
-                                showAlbumDialog = false
-                            }.padding(vertical = 10.dp),
+                                selectedFolderAlbumIds = if (album.id in selectedFolderAlbumIds) {
+                                    selectedFolderAlbumIds - album.id
+                                } else selectedFolderAlbumIds + album.id
+                            }.padding(vertical = 8.dp),
+                            verticalAlignment = androidx.compose.ui.Alignment.CenterVertically
                         ) {
-                            Text(album.label)
+                            AlbumOptionThumbnail(album = album, size = 56.dp)
+                            Column(modifier = Modifier.weight(1f).padding(horizontal = 10.dp)) {
+                                Text(album.label, maxLines = 1)
+                                Text("${album.count} items", style = MaterialTheme.typography.labelSmall)
+                            }
+                            Checkbox(
+                                checked = album.id in selectedFolderAlbumIds,
+                                onCheckedChange = { checked ->
+                                    selectedFolderAlbumIds = if (checked) {
+                                        selectedFolderAlbumIds + album.id
+                                    } else selectedFolderAlbumIds - album.id
+                                }
+                            )
                         }
                     }
                     if (availableAlbums.isEmpty()) {
@@ -744,7 +790,26 @@ fun FoldersScreen(initialFolderId: Long? = null) {
                 }
             },
             confirmButton = {
-                TextButton(onClick = { showAlbumDialog = false }) { Text("Close") }
+                TextButton(
+                    enabled = selectedFolderAlbumIds.isNotEmpty(),
+                    onClick = {
+                        val folderId = parentFolderId
+                        val albumIds = selectedFolderAlbumIds.toList()
+                        scope.launch {
+                            albumIds.forEach { albumId ->
+                                folderViewModel.addAlbumNow(folderId, profileId, albumId)
+                            }
+                        }
+                        showAlbumDialog = false
+                        selectedFolderAlbumIds = emptySet()
+                    }
+                ) { Text("Add selected") }
+            },
+            dismissButton = {
+                TextButton(onClick = {
+                    showAlbumDialog = false
+                    selectedFolderAlbumIds = emptySet()
+                }) { Text("Cancel") }
             }
         )
     }
