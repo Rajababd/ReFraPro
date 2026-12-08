@@ -37,6 +37,10 @@ import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.Add
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
@@ -218,6 +222,7 @@ fun AlbumsContent(
     lockedCollectionIds: Set<Long> = emptySet(),
     onToggleCollectionLock: ((CollectionWithCount) -> Unit)? = null,
     onCreateCollection: () -> Unit = {},
+    onCreateFolder: () -> Unit = {},
     onMoveToSection: ((Album) -> Unit)? = null,
     onToggleSectionExpanded: (AlbumSectionWithAlbums, Boolean) -> Unit = { _, _ -> },
     startupGate: AlbumsStartupGate? = null,
@@ -542,6 +547,7 @@ fun AlbumsContent(
                                         viewType = viewType,
                                         onViewTypeChange = { viewType = it },
                                         onCreateCollection = onCreateCollection,
+                                        onCreateFolder = onCreateFolder,
                                     )
                                 }
                             }
@@ -1421,6 +1427,7 @@ private fun AlbumsHeading(
     viewType: AlbumViewType,
     onViewTypeChange: (AlbumViewType) -> Unit,
     onCreateCollection: () -> Unit,
+    onCreateFolder: () -> Unit = {},
     modifier: Modifier = Modifier,
 ) {
     FilterButton(
@@ -1447,7 +1454,11 @@ private fun AlbumsHeading(
                 )
             }
         },
-        actions = {},
+        actions = {
+            IconButton(onClick = onCreateFolder) {
+                Icon(Icons.Outlined.Add, contentDescription = "Create folder")
+            }
+        },
     )
 }
 
