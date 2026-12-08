@@ -200,6 +200,12 @@ class FolderViewModel @Inject constructor(
         }
     }
 
+    suspend fun addMediaPlacementNow(
+        folderId: Long,
+        profileId: Long,
+        mediaId: Long
+    ): Long? = repository.addMediaPlacementToFolder(folderId, profileId, mediaId)
+
     fun removeMediaPlacement(folderId: Long, profileId: Long, placementId: Long) {
         viewModelScope.launch(IODispatcher) {
             repository.removeMediaPlacementFromFolder(folderId, profileId, placementId)
@@ -219,6 +225,12 @@ class FolderViewModel @Inject constructor(
             onComplete?.invoke(repository.addAlbumToFolder(folderId, profileId, albumId))
         }
     }
+
+    suspend fun addAlbumNow(
+        folderId: Long,
+        profileId: Long,
+        albumId: Long
+    ): Boolean = repository.addAlbumToFolder(folderId, profileId, albumId)
 
     fun removeAlbum(folderId: Long, profileId: Long, entryId: Long) {
         viewModelScope.launch(IODispatcher) {
