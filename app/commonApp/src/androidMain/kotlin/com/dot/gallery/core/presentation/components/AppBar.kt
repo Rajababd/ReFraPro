@@ -120,7 +120,6 @@ import com.dot.gallery.generated.resources.Res
 import com.dot.gallery.generated.resources.library
 import com.dot.gallery.generated.resources.nav_albums
 import com.dot.gallery.generated.resources.nav_timeline
-import com.dot.gallery.generated.resources.nav_videos
 import kotlinx.coroutines.launch
 
 
