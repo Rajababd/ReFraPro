@@ -157,6 +157,7 @@ fun FoldersScreen(initialFolderId: Long? = null) {
     val visibleExcludedMedia = excludedMedia.filter { it.id in visibleMediaIds }
     val visibleDirectPlacements = placements.zip(directMedia)
         .filter { (_, media) -> media.id in visibleMediaIds }
+    val showGroupsTab = childFolders.isNotEmpty() || visibleAlbumReferences.isNotEmpty()
     val sortedFolders = remember(folders, folderSortMode, folderSortAscending) {
         val sorted = when (folderSortMode) {
             "DATE" -> folders.sortedBy { it.createdAt }
@@ -170,6 +171,10 @@ fun FoldersScreen(initialFolderId: Long? = null) {
             else -> childFolders.sortedBy { it.name.orEmpty().lowercase() }
         }
         if (folderSortAscending) sorted else sorted.reversed()
+    }
+
+    LaunchedEffect(showGroupsTab) {
+        if (!showGroupsTab) selectedTab = 0
     }
 
     LaunchedEffect(profileId) {
