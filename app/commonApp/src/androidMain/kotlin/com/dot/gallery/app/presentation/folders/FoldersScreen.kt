@@ -11,7 +11,9 @@ import com.dot.gallery.app.presentation.picker.PickerActivityContract
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.flow.map
 
+import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -73,7 +75,7 @@ import com.dot.gallery.injection.injectViewModel
 import com.dot.gallery.feature.albums.ui.collections.isSelectableCollectionAlbumId
 import com.dot.gallery.feature.albums.ui.components.AlbumOptionThumbnail
 
-@OptIn(ExperimentalMaterial3Api::class)
+@OptIn(ExperimentalMaterial3Api::class, ExperimentalFoundationApi::class)
 @Composable
 fun FoldersScreen(initialFolderId: Long? = null) {
     val folderViewModel = injectViewModel<FolderViewModel> { folderViewModel }
@@ -820,7 +822,20 @@ fun FoldersScreen(initialFolderId: Long? = null) {
                     LazyColumn {
                         items(availableAlbums, key = { it.id }) { album ->
                             Row(
-                                modifier = Modifier.fillMaxWidth().padding(vertical = 8.dp),
+                                modifier = Modifier.fillMaxWidth()
+                                    .combinedClickable(
+                                        onClick = {
+                                            selectedFolderAlbumIds = if (album.id in selectedFolderAlbumIds) {
+                                                selectedFolderAlbumIds - album.id
+                                            } else selectedFolderAlbumIds + album.id
+                                        },
+                                        onLongClick = {
+                                            selectedFolderAlbumIds = if (album.id in selectedFolderAlbumIds) {
+                                                selectedFolderAlbumIds - album.id
+                                            } else selectedFolderAlbumIds + album.id
+                                        }
+                                    )
+                                    .padding(vertical = 8.dp),
                                 verticalAlignment = androidx.compose.ui.Alignment.CenterVertically
                             ) {
                                 AlbumOptionThumbnail(album = album, size = 56.dp)
@@ -848,10 +863,23 @@ fun FoldersScreen(initialFolderId: Long? = null) {
                     }
                 } else {
                     Column {
-                        TextButton(onClick = {
-                            albumToBrowse = null
-                            selectedFolderMediaIds = emptySet()
-                        }) { Text("Back to albums") }
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = androidx.compose.ui.Alignment.CenterVertically
+                        ) {
+                            TextButton(onClick = {
+                                albumToBrowse = null
+                                selectedFolderMediaIds = emptySet()
+                            }) { Text("Back to albums") }
+                            TextButton(onClick = {
+                                albumToBrowse?.let { album ->
+                                    selectedFolderAlbumIds = selectedFolderAlbumIds + album.id
+                                }
+                                albumToBrowse = null
+                                selectedFolderMediaIds = emptySet()
+                            }) { Text("Select whole album") }
+                        }
                         LazyColumn {
                             items(visibleAlbumBrowseMedia, key = { it.id }) { media ->
                                 Row(
