@@ -129,6 +129,7 @@ fun FilterButton(
                                 text = stringResource(selectedFilter.titleRes)
                             )
                         }
+                        actions?.invoke(this)
                         SortSegment(
                             shape = RoundedCornerShape(topStart = 4.dp, bottomStart = 4.dp, topEnd = 20.dp, bottomEnd = 20.dp),
                             onClick = {
@@ -145,7 +146,6 @@ fun FilterButton(
                             )
                         }
                     }
-                    actions?.invoke(this)
                 }
             } else Row(
                 verticalAlignment = Alignment.CenterVertically
