@@ -911,3 +911,86 @@ private fun FolderRow(
         }
     }
 }
+
+@Composable
+fun AddToFolderSheet(
+    visible: Boolean,
+    profileId: Long,
+    mediaIds: List<Long> = emptyList(),
+    albumIds: List<Long> = emptyList(),
+    onDismiss: () -> Unit,
+) {
+    if (!visible) return
+    val folderViewModel = injectViewModel<FolderViewModel> { folderViewModel }
+    val scope = rememberCoroutineScope()
+    var folders by remember(profileId) { mutableStateOf(emptyList<FolderEntry>()) }
+    var isAdding by remember { mutableStateOf(false) }
+
+    LaunchedEffect(visible, profileId) {
+        if (visible) folders = folderViewModel.getAllFolders(profileId)
+    }
+
+    AlertDialog(
+        onDismissRequest = { if (!isAdding) onDismiss() },
+        title = { Text("Add to folder") },
+        text = {
+            if (folders.isEmpty()) {
+                Text("Create a folder first to organize this selection.")
+            } else {
+                LazyColumn {
+                    items(folders, key = { it.id }) { folder ->
+                        val ancestors = remember(folder, folders) {
+                            val byId = folders.associateBy { it.id }
+                            val names = mutableListOf<String>()
+                            var parentId = folder.parentFolderId
+                            while (parentId != null && names.size <= folders.size) {
+                                val parent = byId[parentId] ?: break
+                                names += parent.name.orEmpty()
+                                parentId = parent.parentFolderId
+                            }
+                            names.asReversed().joinToString(" / ")
+                        }
+                        Row(
+                            modifier = Modifier.fillMaxWidth().clickable(enabled = !isAdding) {
+                                isAdding = true
+                                scope.launch {
+                                    mediaIds.distinct().forEach { mediaId ->
+                                        val existing = folderViewModel.getExistingLocations(
+                                            folder.id, profileId, mediaId
+                                        )
+                                        if (existing.isEmpty()) {
+                                            folderViewModel.addMediaPlacementNow(folder.id, profileId, mediaId)
+                                        }
+                                    }
+                                    albumIds.distinct().forEach { albumId ->
+                                        folderViewModel.addAlbumNow(folder.id, profileId, albumId)
+                                    }
+                                    isAdding = false
+                                    onDismiss()
+                                }
+                            }.padding(vertical = 10.dp),
+                            verticalAlignment = androidx.compose.ui.Alignment.CenterVertically
+                        ) {
+                            Icon(Icons.Outlined.CreateNewFolder, contentDescription = null)
+                            Column(modifier = Modifier.weight(1f).padding(start = 12.dp)) {
+                                Text(folder.name.orEmpty(), style = MaterialTheme.typography.bodyLarge)
+                                if (ancestors.isNotBlank()) {
+                                    Text(ancestors, style = MaterialTheme.typography.labelSmall,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                }
+                            }
+                            Text(
+                                if (folder.parentFolderId == null) "Folder" else "Subfolder",
+                                style = MaterialTheme.typography.labelSmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        }
+                    }
+                }
+            }
+        },
+        confirmButton = {
+            TextButton(onClick = onDismiss, enabled = !isAdding) { Text("Cancel") }
+        }
+    )
+}
