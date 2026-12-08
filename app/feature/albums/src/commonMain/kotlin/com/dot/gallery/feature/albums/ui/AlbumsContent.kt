@@ -199,10 +199,12 @@ fun AlbumsContent(
     onIgnoreAlbum: (Album) -> Unit,
     onAddAlbumToProfile: (Album) -> Unit = {},
     onRemoveAlbumFromProfile: (Album) -> Unit = {},
+    onAddAlbumToFolder: ((Album) -> Unit)? = null,
     onAddAlbumsToProfiles: (List<Long>) -> Unit = {},
     onRemoveAlbumsFromProfiles: (List<Long>) -> Unit = {},
     onMultiSelectModeChange: (Boolean) -> Unit = {},
     onAddAlbumsToCollection: ((List<Long>) -> Unit)? = null,
+    onAddAlbumsToFolder: ((List<Long>) -> Unit)? = null,
     onLockAlbum: (Album) -> Unit,
     onGroupClick: (AlbumGroupWithAlbums) -> Unit = {},
     onRenameGroup: (AlbumGroupWithAlbums) -> Unit = {},
@@ -631,6 +633,7 @@ fun AlbumsContent(
                                             isSelected = item.id in selectedAlbumIds,
                                             onAddToProfile = if (item.relativePath.startsWith("cloud/")) null else onAddAlbumToProfile,
                                             onRemoveFromProfile = if (item.relativePath.startsWith("cloud/")) null else onRemoveAlbumFromProfile,
+                                            onAddToFolder = if (item.relativePath.startsWith("cloud/")) null else onAddAlbumToFolder,
                                             onTogglePinClick = if (multiSelectAlbums) null else onAlbumLongClick,
                                             onMoveAlbumToTrash = onMoveAlbumToTrash,
                                             onToggleIgnoreClick = onIgnoreAlbum,
@@ -670,6 +673,7 @@ fun AlbumsContent(
                                     isSelected = item.id in selectedAlbumIds,
                                     onAddToProfile = if (item.relativePath.startsWith("cloud/")) null else onAddAlbumToProfile,
                                     onRemoveFromProfile = if (item.relativePath.startsWith("cloud/")) null else onRemoveAlbumFromProfile,
+                                            onAddToFolder = if (item.relativePath.startsWith("cloud/")) null else onAddAlbumToFolder,
                                     onTogglePinClick = if (multiSelectAlbums) null else onAlbumLongClick,
                                     onMoveAlbumToTrash = onMoveAlbumToTrash,
                                     onToggleIgnoreClick = onIgnoreAlbum,
@@ -722,6 +726,7 @@ fun AlbumsContent(
                                     isSelected = item.id in selectedAlbumIds,
                                     onAddToProfile = if (item.relativePath.startsWith("cloud/")) null else onAddAlbumToProfile,
                                     onRemoveFromProfile = if (item.relativePath.startsWith("cloud/")) null else onRemoveAlbumFromProfile,
+                                            onAddToFolder = if (item.relativePath.startsWith("cloud/")) null else onAddAlbumToFolder,
                                     onTogglePinClick = if (multiSelectAlbums) null else onAlbumLongClick,
                                     onMoveAlbumToTrash = onMoveAlbumToTrash,
                                     onToggleIgnoreClick = onIgnoreAlbum,
@@ -789,6 +794,7 @@ fun AlbumsContent(
                                         isSelected = item.id in selectedAlbumIds,
                                         onAddToProfile = if (item.relativePath.startsWith("cloud/")) null else onAddAlbumToProfile,
                                         onRemoveFromProfile = if (item.relativePath.startsWith("cloud/")) null else onRemoveAlbumFromProfile,
+                                            onAddToFolder = if (item.relativePath.startsWith("cloud/")) null else onAddAlbumToFolder,
                                         onTogglePinClick = if (multiSelectAlbums) null else onAlbumLongClick,
                                         onMoveAlbumToTrash = onMoveAlbumToTrash,
                                         onToggleIgnoreClick = onIgnoreAlbum,
@@ -994,6 +1000,7 @@ fun AlbumsContent(
                                         isSelected = item.id in selectedAlbumIds,
                                         onAddToProfile = if (item.relativePath.startsWith("cloud/")) null else onAddAlbumToProfile,
                                         onRemoveFromProfile = if (item.relativePath.startsWith("cloud/")) null else onRemoveAlbumFromProfile,
+                                            onAddToFolder = if (item.relativePath.startsWith("cloud/")) null else onAddAlbumToFolder,
                                         onTogglePinClick = if (multiSelectAlbums) null else onAlbumLongClick,
                                         onMoveAlbumToTrash = onMoveAlbumToTrash,
                                         onToggleIgnoreClick = onIgnoreAlbum,
@@ -1033,6 +1040,7 @@ fun AlbumsContent(
                                 isSelected = item.id in selectedAlbumIds,
                                 onAddToProfile = if (item.relativePath.startsWith("cloud/")) null else onAddAlbumToProfile,
                                 onRemoveFromProfile = if (item.relativePath.startsWith("cloud/")) null else onRemoveAlbumFromProfile,
+                                            onAddToFolder = if (item.relativePath.startsWith("cloud/")) null else onAddAlbumToFolder,
                                 onTogglePinClick = if (multiSelectAlbums) null else onAlbumLongClick,
                                 onMoveAlbumToTrash = onMoveAlbumToTrash,
                                 onToggleIgnoreClick = onIgnoreAlbum,
@@ -1081,6 +1089,7 @@ fun AlbumsContent(
                                 isSelected = item.id in selectedAlbumIds,
                                 onAddToProfile = if (item.relativePath.startsWith("cloud/")) null else onAddAlbumToProfile,
                                 onRemoveFromProfile = if (item.relativePath.startsWith("cloud/")) null else onRemoveAlbumFromProfile,
+                                            onAddToFolder = if (item.relativePath.startsWith("cloud/")) null else onAddAlbumToFolder,
                                 onTogglePinClick = if (multiSelectAlbums) null else onAlbumLongClick,
                                 onMoveAlbumToTrash = onMoveAlbumToTrash,
                                 onToggleIgnoreClick = onIgnoreAlbum,
@@ -1142,6 +1151,7 @@ fun AlbumsContent(
                                     isSelected = item.id in selectedAlbumIds,
                                     onAddToProfile = if (item.relativePath.startsWith("cloud/")) null else onAddAlbumToProfile,
                                     onRemoveFromProfile = if (item.relativePath.startsWith("cloud/")) null else onRemoveAlbumFromProfile,
+                                            onAddToFolder = if (item.relativePath.startsWith("cloud/")) null else onAddAlbumToFolder,
                                     onTogglePinClick = if (multiSelectAlbums) null else onAlbumLongClick,
                                     onMoveAlbumToTrash = onMoveAlbumToTrash,
                                     onToggleIgnoreClick = onIgnoreAlbum,
@@ -1262,6 +1272,15 @@ fun AlbumsContent(
                             clearAlbumSelection()
                         }
                     ) { Text(stringResource(Res.string.album_selection_remove_profile), textAlign = TextAlign.Center) }
+                    if (onAddAlbumsToFolder != null) {
+                        TextButton(
+                            modifier = Modifier.weight(1f),
+                            onClick = {
+                                onAddAlbumsToFolder(selectedAlbumIdsForAction)
+                                clearAlbumSelection()
+                            }
+                        ) { Text("Add to folder", textAlign = TextAlign.Center) }
+                    }
                 }
                 Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
                     if (onAddAlbumsToCollection != null) {
