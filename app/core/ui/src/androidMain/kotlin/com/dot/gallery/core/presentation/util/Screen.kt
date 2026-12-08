@@ -14,7 +14,6 @@ import com.dot.gallery.domain.util.isVideo
 
 sealed class Screen(val route: String) {
     data object TimelineScreen : Screen(Routes.TIMELINE)
-    data object VideosScreen : Screen("videos_screen")
     data object AlbumsScreen : Screen(Routes.ALBUMS)
 
     data object AlbumViewScreen : Screen("album_view_screen") {
