@@ -71,4 +71,4 @@ jobs:
           path: app/androidApp/build/outputs/apk-renamed/arm64-v8aNoML/optimized/*.apk
           if-no-files-found: error
           retention-days: 14
-# Manual CI trigger marker: validate restored native Collections/Groups in profile folders, profile isolation, and Timeline sort persistence/transitions.
+# Manual CI trigger marker: final validation of native Collection/Group grid and list UI, profile isolation, content locks, and Timeline sort persistence/transitions.
