@@ -687,7 +687,7 @@ fun FoldersScreen(initialFolderId: Long? = null) {
                                 FolderCollectionCard(
                                     collectionWithCount = collection,
                                     displayMode = folderDisplayMode,
-                                    onOpen = { id -> eventHandler.navigate(Screen.CollectionViewScreen.collectionId(id)) },
+                                    onOpen = { id -> openCollection(collection) },
                                     onRename = { item ->
                                         renameCollectionTarget = item
                                         collectionSheetMode = "rename"
@@ -708,7 +708,9 @@ fun FoldersScreen(initialFolderId: Long? = null) {
                                             folderViewModel.removeCollection(parentFolderId!!, profileId, it.id)
                                         }
                                     },
-                                    thumbnailModel = folderCollectionThumbnailModel
+                                    thumbnailModel = folderCollectionThumbnailModel,
+                                    isLocked = collection.collection.id in lockedCollectionIds,
+                                    onToggleLock = toggleCollectionLock
                                 )
                             }
                         }
@@ -721,7 +723,7 @@ fun FoldersScreen(initialFolderId: Long? = null) {
                                 FolderCollectionCard(
                                     collectionWithCount = collection,
                                     displayMode = folderDisplayMode,
-                                    onOpen = { id -> eventHandler.navigate(Screen.CollectionViewScreen.collectionId(id)) },
+                                    onOpen = { id -> openCollection(collection) },
                                     onRename = { item ->
                                         renameCollectionTarget = item
                                         collectionSheetMode = "rename"
@@ -742,7 +744,9 @@ fun FoldersScreen(initialFolderId: Long? = null) {
                                             folderViewModel.removeCollection(parentFolderId!!, profileId, it.id)
                                         }
                                     },
-                                    thumbnailModel = folderCollectionThumbnailModel
+                                    thumbnailModel = folderCollectionThumbnailModel,
+                                    isLocked = collection.collection.id in lockedCollectionIds,
+                                    onToggleLock = toggleCollectionLock
                                 )
                             }
                         }
@@ -849,7 +853,7 @@ fun FoldersScreen(initialFolderId: Long? = null) {
                                 FolderGroupCard(
                                     group = group,
                                     displayMode = folderDisplayMode,
-                                    onOpen = { selected -> eventHandler.navigate(Screen.AlbumGroupViewScreen.groupId(selected.group.id)) },
+                                    onOpen = openGroup,
                                     onRename = { selected ->
                                         renameGroupTarget = selected
                                         groupSheetMode = "rename"
@@ -859,12 +863,14 @@ fun FoldersScreen(initialFolderId: Long? = null) {
                                         deleteGroupTarget = selected
                                         scope.launch { deleteGroupSheetState.show() }
                                     },
-                                    onEdit = { selected -> eventHandler.navigate(Screen.EditGroupScreen.groupId(selected.group.id)) },
+                                    onEdit = { selected -> if (selected.group.id !in lockedGroupIds) eventHandler.navigate(Screen.EditGroupScreen.groupId(selected.group.id)) },
                                     onRemoveFromFolder = {
                                         groupReferences.firstOrNull { it.albumId == group.group.id }?.let {
                                             folderViewModel.removeGroup(parentFolderId!!, profileId, it.id)
                                         }
-                                    }
+                                    },
+                                    isLocked = group.group.id in lockedGroupIds,
+                                    onToggleLock = toggleGroupLock
                                 )
                             }
                         }
@@ -1615,6 +1621,8 @@ private fun FolderCollectionCard(
     onEditAlbums: (CollectionWithCount) -> Unit,
     onRemoveFromFolder: () -> Unit,
     thumbnailModel: CollectionThumbnailModel,
+    isLocked: Boolean = false,
+    onToggleLock: ((CollectionWithCount) -> Unit)? = null,
 ) {
     val distributor = LocalMediaDistributor.current
     val collectionMediaFlow = remember(distributor, collectionWithCount.collection.id) {
@@ -1642,6 +1650,8 @@ private fun FolderCollectionCard(
                 onTogglePin = onTogglePin,
                 onEditAlbums = onEditAlbums,
                 collectionThumbnailModel = thumbnailModel,
+                isLocked = isLocked,
+                onToggleLock = onToggleLock,
             )
         } else {
             CollectionComponent(
@@ -1652,6 +1662,8 @@ private fun FolderCollectionCard(
                 onTogglePin = onTogglePin,
                 onEditAlbums = onEditAlbums,
                 collectionThumbnailModel = thumbnailModel,
+                isLocked = isLocked,
+                onToggleLock = onToggleLock,
             )
         }
         TextButton(onClick = onRemoveFromFolder) {
@@ -1669,6 +1681,8 @@ private fun FolderGroupCard(
     onDelete: (AlbumGroupWithAlbums) -> Unit,
     onEdit: (AlbumGroupWithAlbums) -> Unit,
     onRemoveFromFolder: () -> Unit,
+    isLocked: Boolean = false,
+    onToggleLock: ((AlbumGroupWithAlbums) -> Unit)? = null,
 ) {
     Column {
         if (displayMode == "LIST") {
@@ -1678,6 +1692,8 @@ private fun FolderGroupCard(
                 onRenameGroup = onRename,
                 onDeleteGroup = onDelete,
                 onEditGroup = onEdit,
+                isLocked = isLocked,
+                onToggleLock = onToggleLock,
             )
         } else {
             AlbumGroupComponent(
@@ -1686,6 +1702,8 @@ private fun FolderGroupCard(
                 onRenameGroup = onRename,
                 onDeleteGroup = onDelete,
                 onEditGroup = onEdit,
+                isLocked = isLocked,
+                onToggleLock = onToggleLock,
             )
         }
         TextButton(onClick = onRemoveFromFolder) {
