@@ -402,6 +402,7 @@ fun AlbumGroupRowComponent(
     onRenameGroup: ((AlbumGroupWithAlbums) -> Unit)? = null,
     onDeleteGroup: ((AlbumGroupWithAlbums) -> Unit)? = null,
     onEditGroup: ((AlbumGroupWithAlbums) -> Unit)? = null,
+    onRemoveFromFolder: ((AlbumGroupWithAlbums) -> Unit)? = null,
     isLocked: Boolean = false,
     onToggleLock: ((AlbumGroupWithAlbums) -> Unit)? = null
 ) {
@@ -419,7 +420,7 @@ fun AlbumGroupRowComponent(
     val secondaryContainer = MaterialTheme.colorScheme.secondaryContainer
     val onSecondaryContainer = MaterialTheme.colorScheme.onSecondaryContainer
 
-    val optionList = remember(onRenameGroup, onDeleteGroup, onEditGroup, onToggleLock, isLocked) {
+    val optionList = remember(onRenameGroup, onDeleteGroup, onEditGroup, onRemoveFromFolder, onToggleLock, isLocked) {
         mutableListOf<OptionItem>().apply {
             if (onEditGroup != null && !isLocked) {
                 add(
@@ -480,6 +481,22 @@ fun AlbumGroupRowComponent(
                             scope.launch {
                                 appBottomSheetState.hide()
                                 onDeleteGroup(groupWithAlbums)
+                            }
+                        }
+                    )
+                )
+            }
+            if (onRemoveFromFolder != null && !isLocked) {
+                add(
+                    OptionItem(
+                        icon = Icons.Outlined.Folder,
+                        text = "Remove from folder",
+                        containerColor = secondaryContainer,
+                        contentColor = onSecondaryContainer,
+                        onClick = {
+                            scope.launch {
+                                appBottomSheetState.hide()
+                                onRemoveFromFolder.invoke(groupWithAlbums)
                             }
                         }
                     )
