@@ -85,6 +85,7 @@ import com.dot.gallery.feature.albums.ui.collections.DeleteCollectionSheet
 import com.dot.gallery.feature.albums.ui.components.AlbumGroupSheet
 import com.dot.gallery.feature.albums.ui.components.DeleteGroupSheet
 import com.dot.gallery.app.presentation.albums.AlbumGroupViewScreen
+import com.dot.gallery.app.presentation.profiles.ProfileViewModel
 import com.dot.gallery.feature.albums.ui.EditGroupContent
 import com.dot.gallery.app.presentation.albums.AlbumsScreen
 import com.dot.gallery.app.presentation.albumtimeline.AlbumTimelineScreen
@@ -1083,6 +1084,14 @@ fun NavigationComp(
                     backStackEntry.arguments?.getLong("groupId") ?: -1L
                 }
                 val albumsViewModel = injectViewModel<AlbumsViewModel> {albumsViewModel}
+                val profileViewModel = injectViewModel<ProfileViewModel> { profileViewModel }
+                val activeProfileId by profileViewModel.activeProfileId.collectAsStateWithLifecycle()
+                val visibleProfileAlbums by remember(activeProfileId) {
+                    profileViewModel.albumsInProfile(activeProfileId)
+                }.collectAsStateWithLifecycle(initialValue = emptyList())
+                val visibleProfileAlbumIds = remember(visibleProfileAlbums) {
+                    visibleProfileAlbums.mapTo(hashSetOf()) { it.id }
+                }
                 val groupViewScope = rememberCoroutineScope()
                 val onGroupAlbumClick = rememberAlbumOpenWithLock { album ->
                     albumsViewModel.onAlbumClick(eventHandler::navigate)(album)
@@ -1115,6 +1124,7 @@ fun NavigationComp(
                         groupViewScope.launch { groupViewRenameSheetState.show() }
                     },
                     onAddAlbums = { id -> eventHandler.navigate(Screen.EditGroupScreen.groupId(id)) },
+                    visibleAlbumIds = visibleProfileAlbumIds,
                     sharedTransitionScope = sharedTransitionScope,
                     animatedContentScope = this
                 )
