@@ -451,6 +451,7 @@ fun PickerContent(
                                     emptySummary = emptySummary,
                                     showPrivateFolderSource = privateFolderUri.isNotEmpty(),
                                     onAlbumClick = onAlbumClickWithLock,
+                                     onSelectWholeAlbum = selectWholeAlbum,
                                     onPrivateFolderClick = {
                                         actions.onPrivateFolder { showPrivateFolder = true }
                                     },
@@ -740,6 +741,7 @@ private fun PickerNavContent(
                     contentPadding = gridPadding,
                     gridState = gridStateFor(nav),
                     onAlbumClick = onAlbumClick,
+                    onSelectWholeAlbum = onSelectWholeAlbum,
                     showPrivateFolder = showPrivateFolderSource,
                     onPrivateFolderClick = onPrivateFolderClick,
                     showCloud = state.cloudAvailable,
