@@ -108,6 +108,7 @@ fun <T : Media> MediaImage(
     canClick: () -> Boolean,
     onMediaClick: (T) -> Unit,
     onItemSelect: (T) -> Unit,
+    onMediaLongClick: (() -> Unit)? = null,
 ) {
     val selector = LocalMediaSelector.current
     val cellState = LocalMediaCellState.current
@@ -201,7 +202,10 @@ fun <T : Media> MediaImage(
                 onLongClick = if (selectionState) {
                     null // No long click action when selection is active
                 } else {
-                    { onItemSelect(media) }
+                    {
+                        if (onMediaLongClick != null) onMediaLongClick()
+                        else onItemSelect(media)
+                    }
                 }
             )
             .aspectRatio(aspectRatio)
