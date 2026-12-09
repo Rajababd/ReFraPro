@@ -636,7 +636,7 @@ private fun <T : Media> GridPinchZoomScope.MediaGridContent(
             MediaImage(
                 modifier = sharedElementModifier
                     .then(
-                        if (canScroll) Modifier.animateItem(
+                        if (canScroll && animateItemChanges) Modifier.animateItem(
                             fadeInSpec = null,
                             fadeOutSpec = if (isScrolling) null else spring()
                         ) else Modifier
