@@ -7,12 +7,14 @@ import android.net.Uri
 import android.content.ContentUris
 import android.provider.MediaStore
 import androidx.datastore.preferences.core.stringSetPreferencesKey
+import androidx.datastore.preferences.core.edit
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import com.dot.gallery.core.activeDataStore
 import com.dot.gallery.feature.vault.utils.VaultPasswordManager
 import com.dot.gallery.feature.vault.utils.rememberBiometricState
 import com.dot.gallery.feature.vault.domain.model.VerifyResult
+import com.dot.gallery.feature.vault.domain.model.VaultAuthType
 import kotlin.uuid.Uuid
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -230,6 +232,7 @@ fun FoldersScreen(initialFolderId: Long? = null) {
     var pendingContentLock by remember { mutableStateOf<PendingFolderContentLock?>(null) }
     var pendingBiometricOpen by remember { mutableStateOf<(() -> Unit)?>(null) }
     var contentLockPassword by rememberSaveable { mutableStateOf("") }
+    var contentLockPasswordConfirm by rememberSaveable { mutableStateOf("") }
     var contentLockError by rememberSaveable { mutableStateOf("") }
     var showContentLockSetup by remember { mutableStateOf(false) }
     val contentBiometricState = rememberBiometricState(
@@ -241,6 +244,7 @@ fun FoldersScreen(initialFolderId: Long? = null) {
             pendingContentLock = null
             pendingBiometricOpen = null
             contentLockPassword = ""
+            contentLockPasswordConfirm = ""
             contentLockError = ""
         },
         onFailed = { contentLockError = "Authentication failed. Try again." }
@@ -253,6 +257,7 @@ fun FoldersScreen(initialFolderId: Long? = null) {
             scope.launch {
                 val credentialId = folderContentCredentialUuid("collection", item.collection.id)
                 contentLockPassword = ""
+                contentLockPasswordConfirm = ""
                 contentLockError = ""
                 if (VaultPasswordManager.hasCustomPassword(context, credentialId)) {
                     pendingContentLock = PendingFolderContentLock(
@@ -277,21 +282,90 @@ fun FoldersScreen(initialFolderId: Long? = null) {
             scope.launch {
                 val credentialId = folderContentCredentialUuid("group", item.group.id)
                 contentLockPassword = ""
+                contentLockPasswordConfirm = ""
                 contentLockError = ""
                 if (VaultPasswordManager.hasCustomPassword(context, credentialId)) {
                     pendingContentLock = PendingFolderContentLock(
                         credentialId = credentialId,
                         title = item.group.label,
+                        isSetting = false,
                         onAuthorized = navigate
                     )
                 } else if (contentBiometricState.isSupported) {
                     pendingBiometricOpen = navigate
                     contentBiometricState.authenticate()
                 } else {
-                    showContentLockSetup = true
+                    pendingContentLock = PendingFolderContentLock(
+                        credentialId = credentialId,
+                        title = item.group.label,
+                        isSetting = true,
+                        onAuthorized = navigate
+                    )
                 }
             }
         }
+    }
+    val toggleCollectionLock: (CollectionWithCount) -> Unit = { item ->
+        val id = item.collection.id
+        val credentialId = folderContentCredentialUuid("collection", id)
+        if (id in lockedCollectionIds) {
+            pendingContentLock = PendingFolderContentLock(
+                credentialId, item.collection.label, isSetting = false
+            ) {
+                scope.launch {
+                    context.activeDataStore.edit { prefs ->
+                        prefs[stringSetPreferencesKey("locked_collection_ids")] =
+                            prefs[stringSetPreferencesKey("locked_collection_ids")].orEmpty() - id.toString()
+                    }
+                    VaultPasswordManager.clearVaultSecrets(context, credentialId)
+                }
+            }
+        } else {
+            pendingContentLock = PendingFolderContentLock(
+                credentialId, item.collection.label, isSetting = true
+            ) {
+                scope.launch {
+                    context.activeDataStore.edit { prefs ->
+                        prefs[stringSetPreferencesKey("locked_collection_ids")] =
+                            prefs[stringSetPreferencesKey("locked_collection_ids")].orEmpty() + id.toString()
+                    }
+                }
+            }
+        }
+        contentLockPassword = ""
+        contentLockPasswordConfirm = ""
+        contentLockError = ""
+    }
+    val toggleGroupLock: (AlbumGroupWithAlbums) -> Unit = { item ->
+        val id = item.group.id
+        val credentialId = folderContentCredentialUuid("group", id)
+        if (id in lockedGroupIds) {
+            pendingContentLock = PendingFolderContentLock(
+                credentialId, item.group.label, isSetting = false
+            ) {
+                scope.launch {
+                    context.activeDataStore.edit { prefs ->
+                        prefs[stringSetPreferencesKey("locked_group_ids")] =
+                            prefs[stringSetPreferencesKey("locked_group_ids")].orEmpty() - id.toString()
+                    }
+                    VaultPasswordManager.clearVaultSecrets(context, credentialId)
+                }
+            }
+        } else {
+            pendingContentLock = PendingFolderContentLock(
+                credentialId, item.group.label, isSetting = true
+            ) {
+                scope.launch {
+                    context.activeDataStore.edit { prefs ->
+                        prefs[stringSetPreferencesKey("locked_group_ids")] =
+                            prefs[stringSetPreferencesKey("locked_group_ids")].orEmpty() + id.toString()
+                    }
+                }
+            }
+        }
+        contentLockPassword = ""
+        contentLockPasswordConfirm = ""
+        contentLockError = ""
     }
     val linkedCollectionIds = remember(collectionReferences) {
         collectionReferences.mapNotNull { it.mediaId }.toSet()
