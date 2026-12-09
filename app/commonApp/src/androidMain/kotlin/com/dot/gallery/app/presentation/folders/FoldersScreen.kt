@@ -973,6 +973,65 @@ private fun FolderMediaThumbnail(
 }
 
 @Composable
+private fun FolderMediaItems(
+    media: List<UriMedia>,
+    displayMode: String,
+    metadataState: androidx.compose.runtime.State<MediaMetadataState>,
+    eventHandler: com.dot.gallery.domain.util.EventHandler,
+    actionLabel: String = "Remove from folder",
+    detailLabel: ((Int, UriMedia) -> String?)? = null,
+    onLongPressAction: (Int, UriMedia) -> Unit,
+) {
+    if (displayMode == "GRID") {
+        LazyVerticalGrid(
+            columns = GridCells.Adaptive(104.dp),
+            modifier = Modifier.fillMaxWidth().heightIn(max = 360.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp),
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            itemsIndexed(media, key = { index, item -> "${index}-${item.id}" }) { index, item ->
+                Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                    FolderMediaThumbnail(
+                        item, metadataState, eventHandler,
+                        onLongPressAction = { onLongPressAction(index, item) },
+                        actionLabel = actionLabel,
+                    )
+                    Text(item.label, style = MaterialTheme.typography.bodySmall, maxLines = 1)
+                    detailLabel?.invoke(index, item)?.takeIf { it.isNotBlank() }?.let {
+                        Text(it, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 2)
+                    }
+                }
+            }
+        }
+    } else {
+        LazyColumn(
+            modifier = Modifier.fillMaxWidth().heightIn(max = 360.dp),
+            verticalArrangement = Arrangement.spacedBy(6.dp),
+        ) {
+            itemsIndexed(media, key = { index, item -> "${index}-${item.id}" }) { index, item ->
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = androidx.compose.ui.Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(10.dp),
+                ) {
+                    FolderMediaThumbnail(
+                        item, metadataState, eventHandler,
+                        onLongPressAction = { onLongPressAction(index, item) },
+                        actionLabel = actionLabel,
+                    )
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text(item.label, style = MaterialTheme.typography.bodyMedium, maxLines = 1)
+                        detailLabel?.invoke(index, item)?.takeIf { it.isNotBlank() }?.let {
+                            Text(it, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 2)
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
 private fun FolderLiveAlbumMedia(
     folderId: Long,
     profileId: Long,
