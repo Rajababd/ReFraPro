@@ -206,7 +206,7 @@ class WidgetConfigActivity : FragmentActivity() {
             allowedMedia = AllowedMedia.PHOTOS,
             allowSelection = allowMultiple,
             onClose = ::finish,
-            sendMediaAsResult = { uris -> pendingUris = uris },
+            sendMediaAsResult = { uris, _ -> pendingUris = uris },
             sendMediaAsMediaResult = { media -> onMediaSelected(pendingUris, media) }
         )
     }
