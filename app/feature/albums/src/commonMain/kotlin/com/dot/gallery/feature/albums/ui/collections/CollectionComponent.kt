@@ -348,6 +348,7 @@ fun CollectionRowComponent(
     onDelete: ((CollectionWithCount) -> Unit)? = null,
     onTogglePin: ((CollectionWithCount) -> Unit)? = null,
     onEditAlbums: ((CollectionWithCount) -> Unit)? = null,
+    onRemoveFromFolder: ((CollectionWithCount) -> Unit)? = null,
     collectionThumbnailModel: CollectionThumbnailModel = { null },
     isLocked: Boolean = false,
     onToggleLock: ((CollectionWithCount) -> Unit)? = null,
@@ -371,7 +372,7 @@ fun CollectionRowComponent(
     val tertiaryContainer = MaterialTheme.colorScheme.tertiaryContainer
     val onTertiaryContainer = MaterialTheme.colorScheme.onTertiaryContainer
 
-    val optionList = remember(collection.isPinned, onRename, onDelete, onTogglePin, onEditAlbums, isLocked, onToggleLock) {
+    val optionList = remember(collection.isPinned, onRename, onDelete, onTogglePin, onEditAlbums, onRemoveFromFolder, isLocked, onToggleLock) {
         mutableListOf(
             OptionItem(
                 icon = Icons.Outlined.LibraryAdd,
@@ -438,7 +439,24 @@ fun CollectionRowComponent(
                     }
                 }
             )
-        ).toMutableStateList()
+        ).apply {
+            if (onRemoveFromFolder != null && !isLocked) {
+                add(
+                    OptionItem(
+                        icon = Icons.Outlined.Folder,
+                        text = "Remove from folder",
+                        containerColor = secondaryContainer,
+                        contentColor = onSecondaryContainer,
+                        onClick = {
+                            scope.launch {
+                                appBottomSheetState.hide()
+                                onRemoveFromFolder.invoke(collectionWithCount)
+                            }
+                        }
+                    )
+                )
+            }
+        }.toMutableStateList()
     }
 
     OptionSheet(
