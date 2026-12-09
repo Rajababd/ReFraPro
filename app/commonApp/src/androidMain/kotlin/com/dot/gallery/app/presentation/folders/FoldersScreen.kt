@@ -1774,7 +1774,7 @@ private fun FolderCollectionCard(
         distributor.collectionMediaFlow(collectionWithCount.collection.id)
     }
     val profileCollectionMedia by collectionMediaFlow.collectAsStateWithLifecycle()
-    val profileScopedCollection = remember(collectionWithCount, profileCollectionMedia.media) {
+    val profileScopedCollection = remember(collectionWithCount, profileCollectionMedia.media, isLocked) {
         val visibleIds = profileCollectionMedia.media.mapTo(hashSetOf()) { it.id }
         val visibleCover = collectionWithCount.collection.coverMediaId
             ?.takeIf { it in visibleIds }
