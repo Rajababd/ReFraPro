@@ -1351,6 +1351,48 @@ private fun FolderAlbumReferencesGridOrList(
     }
 }
 
+/** Native collection cover resolver, matching the original Albums screen. */
+private val folderCollectionThumbnailModel: CollectionThumbnailModel = { thumbnailMediaId ->
+    ContentUris.withAppendedId(MediaStore.Files.getContentUri("external"), thumbnailMediaId)
+}
+
+@Composable
+private fun FolderCollectionCard(
+    collectionWithCount: CollectionWithCount,
+    onOpen: (Long) -> Unit,
+    onRename: (CollectionWithCount) -> Unit,
+    onDelete: (CollectionWithCount) -> Unit,
+    onTogglePin: (CollectionWithCount) -> Unit,
+    onEditAlbums: (CollectionWithCount) -> Unit,
+    onRemoveFromFolder: () -> Unit,
+    thumbnailModel: CollectionThumbnailModel,
+) {
+    val profileCollectionMedia by LocalMediaDistributor.current
+        .collectionMediaFlow(collectionWithCount.collection.id)
+        .collectAsStateWithLifecycle()
+    val profileScopedCollection = remember(collectionWithCount, profileCollectionMedia.media) {
+        collectionWithCount.copy(
+            mediaCount = profileCollectionMedia.media.size,
+            thumbnailMediaId = profileCollectionMedia.media.firstOrNull()?.id,
+            totalSize = profileCollectionMedia.media.sumOf { it.size }
+        )
+    }
+    Column {
+        CollectionComponent(
+            collectionWithCount = profileScopedCollection,
+            onItemClick = { onOpen(it.collection.id) },
+            onRename = onRename,
+            onDelete = onDelete,
+            onTogglePin = onTogglePin,
+            onEditAlbums = onEditAlbums,
+            collectionThumbnailModel = thumbnailModel,
+        )
+        TextButton(onClick = onRemoveFromFolder) {
+            Text("Remove from folder")
+        }
+    }
+}
+
 @Composable
 private fun FolderMediaThumbnail(
     media: UriMedia,
