@@ -755,6 +755,190 @@ fun FoldersScreen(initialFolderId: Long? = null) {
     }
 
 
+    CollectionSheet(
+        sheetState = collectionSheetState,
+        mode = collectionSheetMode,
+        initialName = renameCollectionTarget?.collection?.label.orEmpty(),
+        onCreateCollection = { name ->
+            val folderId = parentFolderId
+            if (folderId != null) {
+                collectionViewModel.createCollection(name) { collectionId ->
+                    scope.launch { folderViewModel.addCollectionNow(folderId, profileId, collectionId) }
+                }
+            }
+        },
+        onRenameCollection = { name ->
+            renameCollectionTarget?.let { collectionViewModel.renameCollection(it.collection.id, name) }
+            renameCollectionTarget = null
+        }
+    )
+    DeleteCollectionSheet(
+        sheetState = deleteCollectionSheetState,
+        onConfirmDelete = {
+            deleteCollectionTarget?.let { target ->
+                collectionViewModel.deleteCollection(target.collection.id)
+                collectionReferences.firstOrNull { it.mediaId == target.collection.id }?.let { reference ->
+                    parentFolderId?.let { folderViewModel.removeCollection(it, profileId, reference.id) }
+                }
+            }
+            deleteCollectionTarget = null
+        }
+    )
+    AlbumGroupSheet(
+        sheetState = groupSheetState,
+        mode = groupSheetMode,
+        initialName = renameGroupTarget?.group?.label.orEmpty(),
+        onCreateGroup = { name ->
+            val folderId = parentFolderId
+            if (folderId != null) {
+                albumsViewModel.createGroup(name, emptyList()) { groupId ->
+                    scope.launch { folderViewModel.addGroupNow(folderId, profileId, groupId) }
+                }
+            }
+        },
+        onRenameGroup = { name ->
+            renameGroupTarget?.let { albumsViewModel.renameGroup(it.group.id, name) }
+            renameGroupTarget = null
+        }
+    )
+    DeleteGroupSheet(
+        sheetState = deleteGroupSheetState,
+        onConfirmDelete = {
+            deleteGroupTarget?.let { target ->
+                albumsViewModel.deleteGroup(target.group.id)
+                groupReferences.firstOrNull { it.albumId == target.group.id }?.let { reference ->
+                    parentFolderId?.let { folderViewModel.removeGroup(it, profileId, reference.id) }
+                }
+            }
+            deleteGroupTarget = null
+        }
+    )
+
+    if (showLinkCollectionsDialog) {
+        AlertDialog(
+            onDismissRequest = {
+                showLinkCollectionsDialog = false
+                selectedCollectionIds = emptySet()
+            },
+            title = { Text("Add existing collections") },
+            text = {
+                if (availableCollections.isEmpty()) {
+                    Text("There are no other collections available.")
+                } else {
+                    LazyColumn(modifier = Modifier.heightIn(max = 360.dp)) {
+                        items(availableCollections, key = { it.collection.id }) { item ->
+                            Row(
+                                modifier = Modifier.fillMaxWidth().clickable {
+                                    selectedCollectionIds = if (item.collection.id in selectedCollectionIds) {
+                                        selectedCollectionIds - item.collection.id
+                                    } else selectedCollectionIds + item.collection.id
+                                },
+                                verticalAlignment = androidx.compose.ui.Alignment.CenterVertically
+                            ) {
+                                Checkbox(
+                                    checked = item.collection.id in selectedCollectionIds,
+                                    onCheckedChange = { checked ->
+                                        selectedCollectionIds = if (checked) {
+                                            selectedCollectionIds + item.collection.id
+                                        } else selectedCollectionIds - item.collection.id
+                                    }
+                                )
+                                Text(item.collection.label, modifier = Modifier.weight(1f))
+                            }
+                        }
+                    }
+                }
+            },
+            confirmButton = {
+                TextButton(
+                    enabled = selectedCollectionIds.isNotEmpty(),
+                    onClick = {
+                        val folderId = parentFolderId
+                        if (folderId != null) scope.launch {
+                            selectedCollectionIds.forEach { id ->
+                                folderViewModel.addCollectionNow(folderId, profileId, id)
+                            }
+                        }
+                        showLinkCollectionsDialog = false
+                        selectedCollectionIds = emptySet()
+                    }
+                ) { Text("Add") }
+            },
+            dismissButton = {
+                TextButton(onClick = {
+                    showLinkCollectionsDialog = false
+                    selectedCollectionIds = emptySet()
+                }) { Text("Cancel") }
+            }
+        )
+    }
+
+    if (showLinkGroupsDialog) {
+        AlertDialog(
+            onDismissRequest = {
+                showLinkGroupsDialog = false
+                selectedGroupIds = emptySet()
+            },
+            title = { Text("Add existing groups") },
+            text = {
+                if (availableGroups.isEmpty()) {
+                    Text("There are no other groups available.")
+                } else {
+                    LazyColumn(modifier = Modifier.heightIn(max = 360.dp)) {
+                        items(availableGroups, key = { it.group.id }) { item ->
+                            Row(
+                                modifier = Modifier.fillMaxWidth().clickable {
+                                    selectedGroupIds = if (item.group.id in selectedGroupIds) {
+                                        selectedGroupIds - item.group.id
+                                    } else selectedGroupIds + item.group.id
+                                },
+                                verticalAlignment = androidx.compose.ui.Alignment.CenterVertically
+                            ) {
+                                Checkbox(
+                                    checked = item.group.id in selectedGroupIds,
+                                    onCheckedChange = { checked ->
+                                        selectedGroupIds = if (checked) {
+                                            selectedGroupIds + item.group.id
+                                        } else selectedGroupIds - item.group.id
+                                    }
+                                )
+                                Column(modifier = Modifier.weight(1f)) {
+                                    Text(item.group.label)
+                                    Text(
+                                        "${item.albums.size} albums",
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                                    )
+                                }
+                            }
+                        }
+                    }
+                }
+            },
+            confirmButton = {
+                TextButton(
+                    enabled = selectedGroupIds.isNotEmpty(),
+                    onClick = {
+                        val folderId = parentFolderId
+                        if (folderId != null) scope.launch {
+                            selectedGroupIds.forEach { id ->
+                                folderViewModel.addGroupNow(folderId, profileId, id)
+                            }
+                        }
+                        showLinkGroupsDialog = false
+                        selectedGroupIds = emptySet()
+                    }
+                ) { Text("Add") }
+            },
+            dismissButton = {
+                TextButton(onClick = {
+                    showLinkGroupsDialog = false
+                    selectedGroupIds = emptySet()
+                }) { Text("Cancel") }
+            }
+        )
+    }
+
     duplicateMediaId?.let { mediaId ->
         AlertDialog(
             onDismissRequest = {
