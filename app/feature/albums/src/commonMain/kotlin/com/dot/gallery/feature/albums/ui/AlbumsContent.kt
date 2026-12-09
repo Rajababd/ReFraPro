@@ -12,6 +12,8 @@ import androidx.compose.animation.SharedTransitionScope
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -39,6 +41,7 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Add
+import androidx.compose.material.icons.outlined.Folder
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -106,6 +109,7 @@ import com.dot.gallery.domain.model.AlbumSectionWithAlbums
 import com.dot.gallery.domain.model.AlbumViewType
 import com.dot.gallery.domain.model.CollectionWithCount
 import com.dot.gallery.domain.model.MediaState
+import com.dot.gallery.domain.model.FolderEntry
 import com.dot.gallery.domain.model.MergedSubfolderAlbum
 import com.dot.gallery.domain.model.UriMedia
 import com.dot.gallery.domain.settings.SettingsKeys
@@ -115,6 +119,7 @@ import com.dot.gallery.feature.albums.ui.collections.CollectionComponent
 import com.dot.gallery.feature.albums.ui.collections.CollectionRowComponent
 import com.dot.gallery.feature.albums.ui.collections.CollectionThumbnailModel
 import com.dot.gallery.feature.albums.ui.components.AlbumComponent
+import com.dot.gallery.feature.albums.ui.components.AlbumImage
 import com.dot.gallery.feature.albums.ui.components.AlbumGroupComponent
 import com.dot.gallery.feature.albums.ui.components.AlbumGroupRowComponent
 import com.dot.gallery.feature.albums.ui.components.AlbumRowComponent
@@ -225,6 +230,9 @@ fun AlbumsContent(
     onToggleCollectionLock: ((CollectionWithCount) -> Unit)? = null,
     onCreateCollection: () -> Unit = {},
     onCreateFolder: () -> Unit = {},
+    folders: List<FolderEntry> = emptyList(),
+    onFolderClick: (FolderEntry) -> Unit = {},
+    onFolderLongClick: (FolderEntry) -> Unit = {},
     onMoveToSection: ((Album) -> Unit)? = null,
     onToggleSectionExpanded: (AlbumSectionWithAlbums, Boolean) -> Unit = { _, _ -> },
     startupGate: AlbumsStartupGate? = null,
@@ -466,7 +474,7 @@ fun AlbumsContent(
         when (mediaContentState(
             isLoading = albumsState.value.isLoading,
             error = albumsState.value.error,
-            isEmpty = albumsState.value.albums.isEmpty(),
+            isEmpty = albumsState.value.albums.isEmpty() && folders.isEmpty(),
         )) {
             MediaContentState.ERROR -> HeaderAbove(header, innerPaddingValues) {
                 Error(
