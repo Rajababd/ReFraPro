@@ -530,17 +530,14 @@ fun FoldersScreen(initialFolderId: Long? = null) {
                     )
                     Text("Linked device albums", style = MaterialTheme.typography.titleSmall)
                     if (visibleAlbumReferences.isEmpty()) Text("No linked albums.")
-                    visibleAlbumReferences.forEach { reference ->
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.SpaceBetween
-                        ) {
-                            Text(visibleAlbums.firstOrNull { it.id == reference.albumId }?.label ?: "Album ID: ${reference.albumId}")
-                            TextButton(onClick = {
-                                folderViewModel.removeAlbum(parentFolderId!!, profileId, reference.id)
-                            }) { Text("Remove") }
-                        }
-                    }
+                    else FolderAlbumReferencesGridOrList(
+                        references = visibleAlbumReferences,
+                        albums = visibleAlbums,
+                        displayMode = folderDisplayMode,
+                        onRemove = { reference ->
+                            folderViewModel.removeAlbum(parentFolderId!!, profileId, reference.id)
+                        },
+                    )
                 }
             }
 
@@ -918,6 +915,88 @@ fun FoldersScreen(initialFolderId: Long? = null) {
     }
 }
 
+
+@Composable
+private fun FolderEntriesGridOrList(
+    folders: List<FolderEntry>,
+    displayMode: String,
+    onOpen: (FolderEntry) -> Unit,
+    onDelete: (FolderEntry) -> Unit,
+    onRename: (FolderEntry) -> Unit,
+    onMove: (FolderEntry) -> Unit,
+) {
+    if (displayMode == "GRID") {
+        LazyVerticalGrid(
+            columns = GridCells.Adaptive(156.dp),
+            modifier = Modifier.fillMaxWidth().heightIn(max = 380.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp),
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            items(folders, key = { it.id }) { folder ->
+                FolderRow(folder, onOpen = { onOpen(folder) }, onDelete = { onDelete(folder) },
+                    onRename = { onRename(folder) }, onMove = { onMove(folder) }, grid = true)
+            }
+        }
+    } else {
+        LazyColumn(
+            modifier = Modifier.fillMaxWidth().heightIn(max = 380.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            items(folders, key = { it.id }) { folder ->
+                FolderRow(folder, onOpen = { onOpen(folder) }, onDelete = { onDelete(folder) },
+                    onRename = { onRename(folder) }, onMove = { onMove(folder) }, grid = false)
+            }
+        }
+    }
+}
+
+@Composable
+private fun FolderAlbumReferencesGridOrList(
+    references: List<FolderEntry>,
+    albums: List<Album>,
+    displayMode: String,
+    onRemove: (FolderEntry) -> Unit,
+) {
+    if (displayMode == "GRID") {
+        LazyVerticalGrid(
+            columns = GridCells.Adaptive(156.dp),
+            modifier = Modifier.fillMaxWidth().heightIn(max = 380.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp),
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            items(references, key = { it.id }) { reference ->
+                val album = albums.firstOrNull { it.id == reference.albumId }
+                if (album != null) Card {
+                    Column(
+                        modifier = Modifier.fillMaxWidth().padding(8.dp),
+                        verticalArrangement = Arrangement.spacedBy(6.dp),
+                    ) {
+                        AlbumOptionThumbnail(album = album, size = 88.dp)
+                        Text(album.label, style = MaterialTheme.typography.bodyMedium, maxLines = 1)
+                        TextButton(onClick = { onRemove(reference) }) { Text("Remove") }
+                    }
+                }
+            }
+        }
+    } else {
+        LazyColumn(
+            modifier = Modifier.fillMaxWidth().heightIn(max = 380.dp),
+            verticalArrangement = Arrangement.spacedBy(6.dp),
+        ) {
+            items(references, key = { it.id }) { reference ->
+                val album = albums.firstOrNull { it.id == reference.albumId }
+                if (album != null) Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = androidx.compose.ui.Alignment.CenterVertically,
+                ) {
+                    AlbumOptionThumbnail(album = album, size = 64.dp)
+                    Text(album.label, modifier = Modifier.weight(1f).padding(horizontal = 10.dp), maxLines = 1)
+                    TextButton(onClick = { onRemove(reference) }) { Text("Remove") }
+                }
+            }
+        }
+    }
+}
 
 @Composable
 private fun FolderMediaThumbnail(
