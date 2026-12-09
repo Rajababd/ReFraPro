@@ -24,6 +24,9 @@ object FolderEntryType {
     const val MEDIA = "MEDIA"
     const val ALBUM = "ALBUM"
     const val EXCLUDED_MEDIA = "EXCLUDED_MEDIA"
+    // References to native Collections and Groups; the owning folder supplies profile scope.
+    const val COLLECTION = "COLLECTION"
+    const val GROUP = "GROUP"
 }
 
 @Entity(
@@ -104,6 +107,20 @@ data class FolderEntry(
             entryType = FolderEntryType.EXCLUDED_MEDIA,
             folderId = folderId,
             mediaId = mediaId
+        )
+
+        fun collectionReference(folderId: Long, collectionId: Long, sortOrder: Int = 0) = FolderEntry(
+            entryType = FolderEntryType.COLLECTION,
+            folderId = folderId,
+            mediaId = collectionId,
+            sortOrder = sortOrder
+        )
+
+        fun groupReference(folderId: Long, groupId: Long, sortOrder: Int = 0) = FolderEntry(
+            entryType = FolderEntryType.GROUP,
+            folderId = folderId,
+            albumId = groupId,
+            sortOrder = sortOrder
         )
     }
 }
