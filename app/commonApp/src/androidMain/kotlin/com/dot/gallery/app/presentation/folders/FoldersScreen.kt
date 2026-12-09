@@ -457,7 +457,8 @@ fun FoldersScreen(initialFolderId: Long? = null) {
                                     visibleMediaIds = visibleMediaIds,
                                     folderViewModel = folderViewModel,
                                     metadataState = emptyMetadataState,
-                                    eventHandler = eventHandler
+                                    eventHandler = eventHandler,
+                                    displayMode = folderDisplayMode,
                                 )
                             }
                         }
@@ -1025,26 +1026,25 @@ private fun FolderLiveAlbumMedia(
     visibleMediaIds: Set<Long>,
     folderViewModel: FolderViewModel,
     metadataState: androidx.compose.runtime.State<MediaMetadataState>,
-    eventHandler: com.dot.gallery.domain.util.EventHandler
+    eventHandler: com.dot.gallery.domain.util.EventHandler,
+    displayMode: String,
 ) {
     val media by remember(folderId, profileId, albumId, visibleMediaIds) {
         folderViewModel.observeAlbumMedia(folderId, profileId, albumId)
             .map { items -> items.filter { it.id in visibleMediaIds } }
     }.collectAsStateWithLifecycle(initialValue = emptyList())
     Text("Live contents: ${media.size} items", style = MaterialTheme.typography.bodySmall)
-    LazyRow(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-        items(media, key = { it.id }) { item ->
-            Column(modifier = Modifier.padding(end = 4.dp)) {
-                FolderMediaThumbnail(
-                    item, metadataState, eventHandler,
-                    onLongPressAction = {
-                        folderViewModel.excludeMediaFromFolder(folderId, profileId, item.id)
-                    },
-                    actionLabel = "Hide from linked album"
-                )
-                Text(item.label, style = MaterialTheme.typography.bodySmall)
-            }
-        }
+    if (media.isNotEmpty()) {
+        FolderMediaItems(
+            media = media,
+            displayMode = displayMode,
+            metadataState = metadataState,
+            eventHandler = eventHandler,
+            actionLabel = "Hide from linked album",
+            onLongPressAction = { _, item ->
+                folderViewModel.excludeMediaFromFolder(folderId, profileId, item.id)
+            },
+        )
     }
 }
 
