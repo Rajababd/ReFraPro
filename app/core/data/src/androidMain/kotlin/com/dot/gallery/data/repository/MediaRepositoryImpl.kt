@@ -2081,6 +2081,23 @@ class MediaRepositoryImpl(
         ) > 0
     }
 
+    override suspend fun setFolderCoverMedia(
+        folderId: Long,
+        profileId: Long,
+        mediaId: Long?
+    ): Boolean {
+        if (!folderEntryDao.belongsToProfile(folderId, profileId)) return false
+        if (mediaId != null && profileId != Profile.ALL_PHOTOS_ID &&
+            !folderEntryDao.isMediaAvailableToProfile(profileId, mediaId)
+        ) return false
+        return folderEntryDao.updateFolderCover(
+            folderId,
+            profileId,
+            mediaId,
+            kotlin.time.Clock.System.now().toEpochMilliseconds()
+        ) > 0
+    }
+
     override suspend fun deleteFolderTree(folderId: Long, profileId: Long): Boolean =
         folderEntryDao.deleteFolderTree(folderId, profileId)
 
