@@ -635,6 +635,7 @@ private fun PickerTopBar(
 private fun PickerNavContent(
     navState: PickerNavState,
     state: PickerState,
+    allowSelection: Boolean,
     gridStateFor: (PickerNavState) -> LazyGridState,
     gridPadding: PaddingValues,
     mediaGridPadding: PaddingValues,
@@ -757,6 +758,7 @@ private fun PickerNavContent(
                     gridState = gridStateFor(nav),
                     onAlbumClick = onAlbumClick,
                     onSelectWholeAlbum = onSelectWholeAlbum,
+                    allowSelection = allowSelection,
                     showPrivateFolder = showPrivateFolderSource,
                     onPrivateFolderClick = onPrivateFolderClick,
                     showCloud = state.cloudAvailable,
@@ -890,6 +892,7 @@ private fun PickerAlbumsGrid(
     contentPadding: PaddingValues,
     onAlbumClick: (Album) -> Unit,
     onSelectWholeAlbum: (Album) -> Unit,
+    allowSelection: Boolean,
     showPrivateFolder: Boolean,
     onPrivateFolderClick: () -> Unit,
     showCloud: Boolean,
@@ -988,7 +991,7 @@ private fun PickerAlbumsGrid(
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                             maxLines = 1
                         )
-                        if (!album.isLocked) {
+                        if (allowSelection && !album.isLocked) {
                             TextButton(
                                 onClick = { onSelectWholeAlbum(album) },
                                 contentPadding = PaddingValues(horizontal = 4.dp, vertical = 0.dp),
