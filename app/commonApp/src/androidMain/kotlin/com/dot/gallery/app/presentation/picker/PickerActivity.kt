@@ -89,6 +89,31 @@ class PickerActivityContract(
     }
 }
 
+data class FolderPickerResult(
+    val mediaUris: List<String> = emptyList(),
+    val albumIds: List<Long> = emptyList(),
+)
+
+/** Folder-specific result keeps live album selections distinct from individual media picks. */
+class FolderPickerActivityContract : ActivityResultContract<Any?, FolderPickerResult>() {
+    override fun createIntent(context: Context, input: Any?): Intent =
+        Intent(context, PickerActivity::class.java).apply {
+            type = "*/*"
+            putExtra(Intent.EXTRA_ALLOW_MULTIPLE, true)
+        }
+
+    override fun parseResult(resultCode: Int, intent: Intent?): FolderPickerResult {
+        if (resultCode != Activity.RESULT_OK || intent == null) return FolderPickerResult()
+        val mediaUris = buildList {
+            intent.clipData?.let { clip ->
+                for (index in 0 until clip.itemCount) add(clip.getItemAt(index).uri.toString())
+            } ?: intent.data?.let { add(it.toString()) }
+        }
+        val albumIds = intent.getLongArrayExtra(PickerActivity.SELECTED_ALBUM_IDS)?.toList().orEmpty()
+        return FolderPickerResult(mediaUris, albumIds)
+    }
+}
+
 class PickerActivity : FragmentActivity() {
 
     private val component get() = (application as ComponentOwner).component
