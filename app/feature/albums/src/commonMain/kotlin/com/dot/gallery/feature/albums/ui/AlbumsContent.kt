@@ -928,6 +928,7 @@ fun AlbumsContent(
                                     viewType = viewType,
                                     onViewTypeChange = { viewType = it },
                                     onCreateCollection = onCreateCollection,
+                                    onCreateFolder = onCreateFolder,
                                 )
                             }
                         }
