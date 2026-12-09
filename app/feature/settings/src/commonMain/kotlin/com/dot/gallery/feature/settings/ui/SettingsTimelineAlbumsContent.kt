@@ -92,6 +92,7 @@ import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableIntStateOf
@@ -300,7 +301,13 @@ fun SettingsTimelineAlbumsContent(
     var groupByMonth by rememberPreference(SettingsKeys.timelineGroupByMonth)
     var groupByYear by rememberPreference(SettingsKeys.timelineGroupByYear)
     var timelineLayoutType by rememberPreference(SettingsKeys.timelineLayoutType)
-    var timelineSort by rememberPreference(SettingsKeys.timelineSort)
+    // Keep the settings choice immediately visible while the shared preference
+    // store persists it; the flow also reconciles changes made from Timeline itself.
+    val timelineSortPreference = rememberPreference(SettingsKeys.timelineSort)
+    var timelineSort by remember { mutableStateOf(timelineSortPreference.value) }
+    LaunchedEffect(timelineSortPreference.value) {
+        timelineSort = timelineSortPreference.value
+    }
     var groupSimilarMedia by rememberPreference(SettingsKeys.groupSimilarMedia)
     var groupRawJpg by rememberPreference(SettingsKeys.groupRawJpg)
     var groupEditedCopies by rememberPreference(SettingsKeys.groupEditedCopies)
@@ -367,7 +374,10 @@ fun SettingsTimelineAlbumsContent(
                         description = if (capture) captureSummary else modifiedSummary,
                     )
                 },
-                onOptionSelected = { timelineSort = it },
+                onOptionSelected = {
+                    timelineSort = it
+                    timelineSortPreference.value = it
+                },
             )
         }
         DETAIL_GROUP_SIMILAR -> {
