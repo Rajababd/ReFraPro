@@ -210,13 +210,32 @@ fun FoldersScreen(initialFolderId: Long? = null) {
     val linkedGroupIds = remember(groupReferences) {
         groupReferences.mapNotNull { it.albumId }.toSet()
     }
-    val folderCollections = remember(allCollections, linkedCollectionIds) {
-        allCollections.filter { it.collection.id in linkedCollectionIds }
+    val folderCollections = remember(
+        allCollections, linkedCollectionIds, folderSortMode, folderSortAscending
+    ) {
+        val linked = allCollections.filter { it.collection.id in linkedCollectionIds }
+        val sorted = if (folderSortMode == "DATE") {
+            linked.sortedWith(
+                compareByDescending<CollectionWithCount> { it.collection.isPinned }
+                    .thenBy { it.collection.updatedAt }
+            )
+        } else {
+            linked.sortedWith(
+                compareByDescending<CollectionWithCount> { it.collection.isPinned }
+                    .thenBy { it.collection.label.lowercase() }
+            )
+        }
+        if (folderSortAscending) sorted else sorted.reversed()
     }
-    val folderGroups = remember(albumsState.albumGroups, linkedGroupIds, visibleAlbumIds) {
-        albumsState.albumGroups
+    val folderGroups = remember(
+        albumsState.albumGroups, linkedGroupIds, visibleAlbumIds, folderSortMode, folderSortAscending
+    ) {
+        val linked = albumsState.albumGroups
             .filter { it.group.id in linkedGroupIds }
             .map { group -> group.copy(albums = group.albums.filter { it.id in visibleAlbumIds }) }
+        val sorted = if (folderSortMode == "DATE") linked.sortedBy { it.group.timestamp }
+        else linked.sortedBy { it.group.label.lowercase() }
+        if (folderSortAscending) sorted else sorted.reversed()
     }
     val availableCollections = remember(allCollections, linkedCollectionIds) {
         allCollections.filterNot { it.collection.id in linkedCollectionIds }
