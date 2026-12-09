@@ -455,13 +455,73 @@ fun FoldersScreen(initialFolderId: Long? = null) {
                     style = MaterialTheme.typography.bodyMedium
                 )
             } else {
-                if (showGroupsTab) {
-                    TabRow(selectedTabIndex = selectedTab) {
-                        Tab(selected = selectedTab == 0, onClick = { selectedTab = 0 }, text = { Text("Collections") })
-                        Tab(selected = selectedTab == 1, onClick = { selectedTab = 1 }, text = { Text("Groups") })
+                TabRow(selectedTabIndex = selectedTab) {
+                    Tab(selected = selectedTab == 0, onClick = { selectedTab = 0 }, text = { Text("Collections") })
+                    Tab(selected = selectedTab == 1, onClick = { selectedTab = 1 }, text = { Text("Groups") })
+                }
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    if (selectedTab == 0) {
+                        TextButton(onClick = {
+                            collectionSheetMode = "create"
+                            renameCollectionTarget = null
+                            scope.launch { collectionSheetState.show() }
+                        }) { Text("New collection") }
+                        TextButton(onClick = {
+                            selectedCollectionIds = emptySet()
+                            showLinkCollectionsDialog = true
+                        }) { Text("Add existing") }
+                    } else {
+                        TextButton(onClick = {
+                            groupSheetMode = "create"
+                            renameGroupTarget = null
+                            scope.launch { groupSheetState.show() }
+                        }) { Text("New group") }
+                        TextButton(onClick = {
+                            selectedGroupIds = emptySet()
+                            showLinkGroupsDialog = true
+                        }) { Text("Add existing") }
                     }
                 }
                 if (selectedTab == 0) {
+                    Text("Collections", style = MaterialTheme.typography.titleSmall)
+                    if (folderCollections.isEmpty()) {
+                        Text("No collections linked to this folder yet.")
+                    } else {
+                        LazyVerticalGrid(
+                            columns = GridCells.Adaptive(144.dp),
+                            modifier = Modifier.fillMaxWidth().heightIn(max = 360.dp),
+                            verticalArrangement = Arrangement.spacedBy(8.dp),
+                            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            items(folderCollections, key = { it.collection.id }) { collection ->
+                                FolderCollectionCard(
+                                    collectionWithCount = collection,
+                                    onOpen = { id -> eventHandler.navigate(Screen.CollectionViewScreen.collectionId(id)) },
+                                    onRename = { item ->
+                                        renameCollectionTarget = item
+                                        collectionSheetMode = "rename"
+                                        scope.launch { collectionSheetState.show() }
+                                    },
+                                    onDelete = { item ->
+                                        deleteCollectionTarget = item
+                                        scope.launch { deleteCollectionSheetState.show() }
+                                    },
+                                    onTogglePin = { item ->
+                                        collectionViewModel.togglePin(item.collection.id, !item.collection.isPinned)
+                                    },
+                                    onEditAlbums = { item ->
+                                        eventHandler.navigate(Screen.CollectionAlbumSelectorScreen.collectionId(item.collection.id))
+                                    },
+                                    onRemoveFromFolder = {
+                                        collectionReferences.firstOrNull { it.mediaId == collection.collection.id }?.let {
+                                            folderViewModel.removeCollection(parentFolderId!!, profileId, it.id)
+                                        }
+                                    },
+                                    thumbnailModel = folderCollectionThumbnailModel
+                                )
+                            }
+                        }
+                    }
                     if (currentFolder?.includeDescendantMedia == true) {
                         Text("Recursive media contents", style = MaterialTheme.typography.titleSmall)
                         if (visibleRecursiveMedia.isEmpty()) {
@@ -550,6 +610,45 @@ fun FoldersScreen(initialFolderId: Long? = null) {
                         )
                     }
                 } else {
+                    Text("Groups", style = MaterialTheme.typography.titleSmall)
+                    if (folderGroups.isEmpty()) {
+                        Text("No groups linked to this folder yet.")
+                    } else {
+                        LazyVerticalGrid(
+                            columns = GridCells.Adaptive(144.dp),
+                            modifier = Modifier.fillMaxWidth().heightIn(max = 360.dp),
+                            verticalArrangement = Arrangement.spacedBy(8.dp),
+                            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            items(folderGroups, key = { it.group.id }) { group ->
+                                Column {
+                                    AlbumGroupComponent(
+                                        groupWithAlbums = group,
+                                        onGroupClick = { selected ->
+                                            eventHandler.navigate(Screen.AlbumGroupViewScreen.groupId(selected.group.id))
+                                        },
+                                        onRenameGroup = { selected ->
+                                            renameGroupTarget = selected
+                                            groupSheetMode = "rename"
+                                            scope.launch { groupSheetState.show() }
+                                        },
+                                        onDeleteGroup = { selected ->
+                                            deleteGroupTarget = selected
+                                            scope.launch { deleteGroupSheetState.show() }
+                                        },
+                                        onEditGroup = { selected ->
+                                            eventHandler.navigate(Screen.EditGroupScreen.groupId(selected.group.id))
+                                        }
+                                    )
+                                    TextButton(onClick = {
+                                        groupReferences.firstOrNull { it.albumId == group.group.id }?.let {
+                                            folderViewModel.removeGroup(parentFolderId!!, profileId, it.id)
+                                        }
+                                    }) { Text("Remove from folder") }
+                                }
+                            }
+                        }
+                    }
                     Text("Unclassified", style = MaterialTheme.typography.titleSmall)
                     if (visibleDirectPlacements.isEmpty()) {
                         Text("No unclassified photos or videos.")
