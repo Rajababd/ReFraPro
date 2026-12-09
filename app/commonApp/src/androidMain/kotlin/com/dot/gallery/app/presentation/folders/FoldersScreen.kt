@@ -313,16 +313,28 @@ fun FoldersScreen(initialFolderId: Long? = null) {
     val toggleCollectionLock: (CollectionWithCount) -> Unit = { item ->
         val id = item.collection.id
         val credentialId = folderContentCredentialUuid("collection", id)
+        val unlock: () -> Unit = {
+            scope.launch {
+                context.activeDataStore.edit { prefs ->
+                    prefs[stringSetPreferencesKey("locked_collection_ids")] =
+                        prefs[stringSetPreferencesKey("locked_collection_ids")].orEmpty() - id.toString()
+                }
+                VaultPasswordManager.clearVaultSecrets(context, credentialId)
+            }
+        }
         if (id in lockedCollectionIds) {
-            pendingContentLock = PendingFolderContentLock(
-                credentialId, item.collection.label, isSetting = false
-            ) {
-                scope.launch {
-                    context.activeDataStore.edit { prefs ->
-                        prefs[stringSetPreferencesKey("locked_collection_ids")] =
-                            prefs[stringSetPreferencesKey("locked_collection_ids")].orEmpty() - id.toString()
-                    }
-                    VaultPasswordManager.clearVaultSecrets(context, credentialId)
+            scope.launch {
+                if (VaultPasswordManager.hasCustomPassword(context, credentialId)) {
+                    pendingContentLock = PendingFolderContentLock(
+                        credentialId, item.collection.label, isSetting = false, onAuthorized = unlock
+                    )
+                } else if (contentBiometricState.isSupported) {
+                    pendingBiometricOpen = unlock
+                    contentBiometricState.authenticate()
+                } else {
+                    pendingContentLock = PendingFolderContentLock(
+                        credentialId, item.collection.label, isSetting = true, onAuthorized = unlock
+                    )
                 }
             }
         } else {
@@ -344,16 +356,28 @@ fun FoldersScreen(initialFolderId: Long? = null) {
     val toggleGroupLock: (AlbumGroupWithAlbums) -> Unit = { item ->
         val id = item.group.id
         val credentialId = folderContentCredentialUuid("group", id)
+        val unlock: () -> Unit = {
+            scope.launch {
+                context.activeDataStore.edit { prefs ->
+                    prefs[stringSetPreferencesKey("locked_group_ids")] =
+                        prefs[stringSetPreferencesKey("locked_group_ids")].orEmpty() - id.toString()
+                }
+                VaultPasswordManager.clearVaultSecrets(context, credentialId)
+            }
+        }
         if (id in lockedGroupIds) {
-            pendingContentLock = PendingFolderContentLock(
-                credentialId, item.group.label, isSetting = false
-            ) {
-                scope.launch {
-                    context.activeDataStore.edit { prefs ->
-                        prefs[stringSetPreferencesKey("locked_group_ids")] =
-                            prefs[stringSetPreferencesKey("locked_group_ids")].orEmpty() - id.toString()
-                    }
-                    VaultPasswordManager.clearVaultSecrets(context, credentialId)
+            scope.launch {
+                if (VaultPasswordManager.hasCustomPassword(context, credentialId)) {
+                    pendingContentLock = PendingFolderContentLock(
+                        credentialId, item.group.label, isSetting = false, onAuthorized = unlock
+                    )
+                } else if (contentBiometricState.isSupported) {
+                    pendingBiometricOpen = unlock
+                    contentBiometricState.authenticate()
+                } else {
+                    pendingContentLock = PendingFolderContentLock(
+                        credentialId, item.group.label, isSetting = true, onAuthorized = unlock
+                    )
                 }
             }
         } else {
