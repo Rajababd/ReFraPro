@@ -522,6 +522,11 @@ fun FoldersScreen(initialFolderId: Long? = null) {
         deleteCollectionTarget = null
         renameGroupTarget = null
         deleteGroupTarget = null
+        pendingContentLock = null
+        pendingBiometricOpen = null
+        contentLockPassword = ""
+        contentLockPasswordConfirm = ""
+        contentLockError = ""
     }
 
     LaunchedEffect(currentFolder, parentFolderId) {
