@@ -1886,8 +1886,10 @@ class MediaRepositoryImpl(
     override suspend fun updateAlbumGroup(group: AlbumGroup) =
         database.getAlbumGroupDao().updateGroup(group)
 
-    override suspend fun deleteAlbumGroup(groupId: Long) =
+    override suspend fun deleteAlbumGroup(groupId: Long) {
+        database.getFolderEntryDao().deleteGroupReferences(groupId)
         database.getAlbumGroupDao().deleteGroup(groupId)
+    }
 
     override fun getAllAlbumGroups(): Flow<List<AlbumGroup>> =
         database.getAlbumGroupDao().getAllGroups()
@@ -1940,8 +1942,10 @@ class MediaRepositoryImpl(
     override suspend fun updateCollection(collection: Collection) =
         collectionDao.updateCollection(collection)
 
-    override suspend fun deleteCollection(collectionId: Long) =
+    override suspend fun deleteCollection(collectionId: Long) {
+        database.getFolderEntryDao().deleteCollectionReferences(collectionId)
         collectionDao.deleteCollection(collectionId)
+    }
 
     override fun getCollection(collectionId: Long): Flow<Collection?> =
         collectionDao.getCollectionFlow(collectionId)
