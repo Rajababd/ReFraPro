@@ -98,7 +98,6 @@ fun FoldersScreen(initialFolderId: Long? = null) {
     var showCreateDialog by rememberSaveable { mutableStateOf(false) }
     var showDeleteDialog by remember { mutableStateOf<FolderEntry?>(null) }
     var showAlbumDialog by remember { mutableStateOf(false) }
-    var showAddMediaOptions by rememberSaveable { mutableStateOf(false) }
     var selectedFolderAlbumIds by remember { mutableStateOf(emptySet<Long>()) }
     var selectedFolderMediaIds by remember { mutableStateOf(emptySet<Long>()) }
     var albumToBrowse by remember { mutableStateOf<Album?>(null) }
@@ -221,7 +220,6 @@ fun FoldersScreen(initialFolderId: Long? = null) {
         showDeleteDialog = null
         renameFolderTarget = null
         showAlbumDialog = false
-        showAddMediaOptions = false
         selectedFolderAlbumIds = emptySet()
         selectedFolderMediaIds = emptySet()
         albumToBrowse = null
@@ -771,35 +769,6 @@ fun FoldersScreen(initialFolderId: Long? = null) {
             },
             dismissButton = {
                 TextButton(onClick = { showDeleteDialog = null }) { Text("Cancel") }
-            }
-        )
-    }
-
-    if (showAddMediaOptions && parentFolderId != null) {
-        AlertDialog(
-            onDismissRequest = { showAddMediaOptions = false },
-            title = { Text("Add to folder") },
-            text = {
-                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    TextButton(
-                        modifier = Modifier.fillMaxWidth(),
-                        onClick = {
-                            showAddMediaOptions = false
-                            mediaPicker.launch(null)
-                        }
-                    ) { Text("Photos and videos") }
-                    TextButton(
-                        modifier = Modifier.fillMaxWidth(),
-                        onClick = {
-                            showAddMediaOptions = false
-                            selectedFolderAlbumIds = emptySet()
-                            showAlbumDialog = true
-                        }
-                    ) { Text("Albums") }
-                }
-            },
-            confirmButton = {
-                TextButton(onClick = { showAddMediaOptions = false }) { Text("Cancel") }
             }
         )
     }
