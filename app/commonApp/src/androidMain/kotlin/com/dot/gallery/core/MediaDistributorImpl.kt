@@ -1837,7 +1837,10 @@ class MediaDistributorImpl @Inject constructor(
             albumMediaSortFlow,
             groupSimilarMedia,
             enabledGroupTypes,
-            _lockedAlbumsInternal
+            _lockedAlbumsInternal,
+            profileMediaIdsFlow,
+            allPhotosExcludedMediaIdsFlow,
+            allPhotosExcludedAlbumIdsFlow
         ) { values ->
             @Suppress("UNCHECKED_CAST")
             val mediaIds = values[0] as List<Long>
@@ -1855,6 +1858,12 @@ class MediaDistributorImpl @Inject constructor(
             val groupTypes = values[8] as Set<MediaGroupType>
             @Suppress("UNCHECKED_CAST")
             val lockedAlbums = values[9] as List<LockedAlbum>?
+            @Suppress("UNCHECKED_CAST")
+            val profileMediaIds = values[10] as Set<Long>?
+            @Suppress("UNCHECKED_CAST")
+            val allPhotosExcludedMediaIds = values[11] as Set<Long>
+            @Suppress("UNCHECKED_CAST")
+            val allPhotosExcludedAlbumIds = values[12] as Set<Long>
 
             if (lockedAlbums == null) return@combine MediaState()
             val lockedAlbumIds = lockedAlbums.mapTo(HashSet()) { it.id }
@@ -1865,13 +1874,20 @@ class MediaDistributorImpl @Inject constructor(
             val memberAlbumIds = albumIds.toHashSet()
             val excludedMediaIds = excludedIds.toHashSet()
             val collectionMedia = allMedia.filter { media ->
-                media.albumID !in lockedAlbumIds && isCollectionMember(
-                    mediaId = media.id,
-                    albumId = media.albumID,
-                    explicitMediaIds = explicitMediaIds,
-                    memberAlbumIds = memberAlbumIds,
-                    excludedMediaIds = excludedMediaIds,
-                )
+                val profileVisible = if (profileMediaIds != null) {
+                    media.id in profileMediaIds
+                } else {
+                    media.id !in allPhotosExcludedMediaIds &&
+                        media.albumID !in allPhotosExcludedAlbumIds
+                }
+                profileVisible &&
+                    media.albumID !in lockedAlbumIds && isCollectionMember(
+                        mediaId = media.id,
+                        albumId = media.albumID,
+                        explicitMediaIds = explicitMediaIds,
+                        memberAlbumIds = memberAlbumIds,
+                        excludedMediaIds = excludedMediaIds,
+                    )
             }
 
             val sorter = albumSort.toMediaOrder()
