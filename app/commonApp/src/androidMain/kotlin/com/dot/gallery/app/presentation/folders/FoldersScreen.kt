@@ -1287,7 +1287,7 @@ fun FoldersScreen(initialFolderId: Long? = null) {
                                 Column(modifier = Modifier.weight(1f)) {
                                     Text(item.group.label)
                                     Text(
-                                        "${item.albums.size} albums",
+                                        if (item.group.id in lockedGroupIds) "Locked" else "${item.albums.size} albums",
                                         style = MaterialTheme.typography.bodySmall,
                                         color = MaterialTheme.colorScheme.onSurfaceVariant
                                     )
