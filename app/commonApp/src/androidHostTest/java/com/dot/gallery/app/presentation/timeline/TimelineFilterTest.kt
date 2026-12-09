@@ -143,6 +143,34 @@ class TimelineFilterTest {
         assertEquals(source, sort(FilterKind.CUSTOM, OrderType.Descending))
     }
 
+    @Test
+    fun switchingFromCustomOrderToDateSortRebuildsTheTimelineOrder() {
+        val newestCapture = TestMedia(
+            id = 1L, albumId = 10L, timestampSeconds = 300L,
+            modifiedTimestamp = 100L, label = "Bravo"
+        )
+        val newestModified = TestMedia(
+            id = 2L, albumId = 10L, timestampSeconds = 100L,
+            modifiedTimestamp = 300L, label = "Alpha"
+        )
+        val middle = TestMedia(
+            id = 3L, albumId = 10L, timestampSeconds = 200L,
+            modifiedTimestamp = 200L, label = "Charlie"
+        )
+        val customOrder = listOf(middle, newestModified, newestCapture)
+
+        val dateOrder = sortTimelineItems(
+            items = customOrder,
+            sort = LastSort(OrderType.Descending, FilterKind.DATE),
+            captureTimestamp = TestMedia::timestampSeconds,
+            modifiedTimestamp = TestMedia::modifiedTimestamp,
+            label = TestMedia::label,
+            id = TestMedia::id,
+        )
+
+        assertEquals(listOf(newestCapture, middle, newestModified), dateOrder)
+    }
+
     private fun filter(
         items: List<TestMedia>,
         filter: TimelineFilter,
