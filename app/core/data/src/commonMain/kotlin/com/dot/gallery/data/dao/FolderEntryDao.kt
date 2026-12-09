@@ -355,6 +355,53 @@ interface FolderEntryDao {
     """)
     suspend fun hasAlbumReference(folderId: Long, albumId: Long): Boolean
 
+    /** Native Collections/Groups are referenced by id and remain owned by their original tables. */
+    @Query("""
+        SELECT * FROM folder_entries
+        WHERE folderId = :folderId AND entryType = :entryType
+          AND EXISTS (
+              SELECT 1 FROM folder_entries owner
+              WHERE owner.id = :folderId AND owner.entryType = 'FOLDER' AND owner.profileId = :profileId
+          )
+        ORDER BY sortOrder ASC, addedAt ASC, id ASC
+    """)
+    fun observeFolderReferences(folderId: Long, profileId: Long, entryType: String): Flow<List<FolderEntry>>
+
+    @Query("""
+        SELECT EXISTS(
+            SELECT 1 FROM folder_entries
+            WHERE folderId = :folderId AND entryType = :entryType
+              AND mediaId IS :mediaId AND albumId IS :albumId
+        )
+    """)
+    suspend fun hasFolderReference(folderId: Long, entryType: String, mediaId: Long?, albumId: Long?): Boolean
+
+    @Query("""
+        DELETE FROM folder_entries
+        WHERE id = :entryId AND folderId = :folderId AND entryType = :entryType
+          AND EXISTS (
+              SELECT 1 FROM folder_entries owner
+              WHERE owner.id = :folderId AND owner.entryType = 'FOLDER' AND owner.profileId = :profileId
+          )
+    """)
+    suspend fun removeFolderReference(folderId: Long, profileId: Long, entryId: Long, entryType: String)
+
+    @Transaction
+    suspend fun addCollectionReference(folderId: Long, profileId: Long, collectionId: Long): Boolean {
+        if (!belongsToProfile(folderId, profileId)) return false
+        if (hasFolderReference(folderId, "COLLECTION", collectionId, null)) return false
+        insert(FolderEntry.collectionReference(folderId, collectionId))
+        return true
+    }
+
+    @Transaction
+    suspend fun addGroupReference(folderId: Long, profileId: Long, groupId: Long): Boolean {
+        if (!belongsToProfile(folderId, profileId)) return false
+        if (hasFolderReference(folderId, "GROUP", null, groupId)) return false
+        insert(FolderEntry.groupReference(folderId, groupId))
+        return true
+    }
+
     @Query("""
         SELECT * FROM folder_entries
         WHERE folderId = :folderId AND entryType = 'EXCLUDED_MEDIA'
