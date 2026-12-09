@@ -152,6 +152,7 @@ import com.dot.gallery.cloud.core.ProviderType
 import com.dot.gallery.domain.model.CollectionAlbum
 import com.dot.gallery.domain.model.Profile
 import com.dot.gallery.domain.model.FolderEntry
+import com.dot.gallery.domain.model.FolderEntryType
 import com.dot.gallery.domain.model.ProfileAlbum
 import com.dot.gallery.domain.model.ProfileExcludedMedia
 import com.dot.gallery.domain.model.ProfileMedia
@@ -2146,6 +2147,30 @@ class MediaRepositoryImpl(
 
     override suspend fun removeAlbumFromFolder(folderId: Long, profileId: Long, entryId: Long) =
         folderEntryDao.removeAlbumReference(folderId, profileId, entryId)
+
+    override fun getFolderCollectionReferences(folderId: Long, profileId: Long) =
+        folderEntryDao.observeFolderReferences(folderId, profileId, FolderEntryType.COLLECTION)
+
+    override fun getFolderGroupReferences(folderId: Long, profileId: Long) =
+        folderEntryDao.observeFolderReferences(folderId, profileId, FolderEntryType.GROUP)
+
+    override suspend fun addCollectionToFolder(folderId: Long, profileId: Long, collectionId: Long): Boolean {
+        if (!folderEntryDao.belongsToProfile(folderId, profileId)) return false
+        if (collectionDao.getCollectionAsync(collectionId) == null) return false
+        return folderEntryDao.addCollectionReference(folderId, profileId, collectionId)
+    }
+
+    override suspend fun addGroupToFolder(folderId: Long, profileId: Long, groupId: Long): Boolean {
+        if (!folderEntryDao.belongsToProfile(folderId, profileId)) return false
+        if (database.getAlbumGroupDao().getGroupAsync(groupId) == null) return false
+        return folderEntryDao.addGroupReference(folderId, profileId, groupId)
+    }
+
+    override suspend fun removeCollectionFromFolder(folderId: Long, profileId: Long, entryId: Long) =
+        folderEntryDao.removeFolderReference(folderId, profileId, entryId, FolderEntryType.COLLECTION)
+
+    override suspend fun removeGroupFromFolder(folderId: Long, profileId: Long, entryId: Long) =
+        folderEntryDao.removeFolderReference(folderId, profileId, entryId, FolderEntryType.GROUP)
 
     // ============ User Media Tags ============
 
