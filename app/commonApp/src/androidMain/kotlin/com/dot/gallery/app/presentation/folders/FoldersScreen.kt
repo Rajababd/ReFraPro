@@ -390,29 +390,26 @@ fun FoldersScreen(initialFolderId: Long? = null) {
                                         visibleAlbums.firstOrNull { it.id == albumId }?.label ?: "Album $albumId"
                                     } ?: "Direct placement"
                                     Column(modifier = Modifier.padding(end = 4.dp)) {
-                                        FolderMediaThumbnail(media, emptyMetadataState, eventHandler)
+                                        FolderMediaThumbnail(
+                                            media, emptyMetadataState, eventHandler,
+                                            onLongPressAction = {
+                                                if (occurrence.sourceAlbumId == null) {
+                                                    folderViewModel.removeMediaPlacement(
+                                                        occurrence.folderId, profileId, occurrence.entryId
+                                                    )
+                                                } else {
+                                                    folderViewModel.excludeMediaFromFolder(
+                                                        occurrence.folderId, profileId, media.id
+                                                    )
+                                                }
+                                            },
+                                            actionLabel = if (occurrence.sourceAlbumId == null) "Remove from folder" else "Hide from linked album"
+                                        )
                                         Text(media.label, style = MaterialTheme.typography.bodySmall)
                                         Text(
                                             "${occurrence.folderPath} · $sourceLabel",
                                             style = MaterialTheme.typography.labelSmall
                                         )
-                                        TextButton(onClick = {
-                                            if (occurrence.sourceAlbumId == null) {
-                                                folderViewModel.removeMediaPlacement(
-                                                    occurrence.folderId,
-                                                    profileId,
-                                                    occurrence.entryId
-                                                )
-                                            } else {
-                                                folderViewModel.excludeMediaFromFolder(
-                                                    occurrence.folderId,
-                                                    profileId,
-                                                    media.id
-                                                )
-                                            }
-                                        }) {
-                                            Text(if (occurrence.sourceAlbumId == null) "Remove placement" else "Hide from album")
-                                        }
                                     }
                                 }
                             }
@@ -427,11 +424,13 @@ fun FoldersScreen(initialFolderId: Long? = null) {
                                 val placement = pair.first
                                 val media = pair.second
                                 Column(modifier = Modifier.padding(end = 4.dp)) {
-                                    FolderMediaThumbnail(media, emptyMetadataState, eventHandler)
+                                    FolderMediaThumbnail(
+                                        media, emptyMetadataState, eventHandler,
+                                        onLongPressAction = {
+                                            folderViewModel.removeMediaPlacement(parentFolderId!!, profileId, placement.id)
+                                        }
+                                    )
                                     Text("${media.label} · Occurrence ${index + 1}", style = MaterialTheme.typography.bodySmall)
-                                    TextButton(onClick = {
-                                        folderViewModel.removeMediaPlacement(parentFolderId!!, profileId, placement.id)
-                                    }) { Text("Remove") }
                                 }
                             }
                         }
@@ -463,11 +462,14 @@ fun FoldersScreen(initialFolderId: Long? = null) {
                         LazyRow(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                             items(visibleExcludedMedia, key = { it.id }) { item ->
                                 Column(modifier = Modifier.padding(end = 4.dp)) {
-                                    FolderMediaThumbnail(item, emptyMetadataState, eventHandler)
+                                    FolderMediaThumbnail(
+                                        item, emptyMetadataState, eventHandler,
+                                        onLongPressAction = {
+                                            folderViewModel.includeMediaInFolder(parentFolderId!!, profileId, item.id)
+                                        },
+                                        actionLabel = "Restore to folder"
+                                    )
                                     Text(item.label, style = MaterialTheme.typography.bodySmall)
-                                    TextButton(onClick = {
-                                        folderViewModel.includeMediaInFolder(parentFolderId!!, profileId, item.id)
-                                    }) { Text("Restore") }
                                 }
                             }
                         }
@@ -483,7 +485,12 @@ fun FoldersScreen(initialFolderId: Long? = null) {
                                 key = { index, pair -> "unclassified-${pair.first.id}-$index" }
                             ) { _, pair ->
                                 Column(modifier = Modifier.padding(end = 4.dp)) {
-                                    FolderMediaThumbnail(pair.second, emptyMetadataState, eventHandler)
+                                    FolderMediaThumbnail(
+                                        pair.second, emptyMetadataState, eventHandler,
+                                        onLongPressAction = {
+                                            folderViewModel.removeMediaPlacement(parentFolderId!!, profileId, pair.first.id)
+                                        }
+                                    )
                                     Text(pair.second.label, style = MaterialTheme.typography.bodySmall)
                                 }
                             }
@@ -920,17 +927,37 @@ fun FoldersScreen(initialFolderId: Long? = null) {
 private fun FolderMediaThumbnail(
     media: UriMedia,
     metadataState: androidx.compose.runtime.State<MediaMetadataState>,
-    eventHandler: com.dot.gallery.domain.util.EventHandler
+    eventHandler: com.dot.gallery.domain.util.EventHandler,
+    onLongPressAction: (() -> Unit)? = null,
+    actionLabel: String = "Remove from folder"
 ) {
-    MediaImage(
-        modifier = Modifier.size(72.dp),
-        media = media,
-        metadataState = metadataState,
-        aspectRatio = 1f,
-        canClick = { true },
-        onMediaClick = { eventHandler.navigate(Screen.MediaViewScreen.idAndAlbum(it.id, -1L)) },
-        onItemSelect = {}
-    )
+    var showActions by remember(media.id) { mutableStateOf(false) }
+    Box {
+        MediaImage(
+            modifier = Modifier.size(88.dp),
+            media = media,
+            metadataState = metadataState,
+            aspectRatio = 1f,
+            canClick = { true },
+            onMediaClick = { eventHandler.navigate(Screen.MediaViewScreen.idAndAlbum(it.id, -1L)) },
+            onItemSelect = {},
+            onMediaLongClick = { if (onLongPressAction != null) showActions = true }
+        )
+        DropdownMenu(
+            expanded = showActions,
+            onDismissRequest = { showActions = false }
+        ) {
+            if (onLongPressAction != null) {
+                DropdownMenuItem(
+                    text = { Text(actionLabel) },
+                    onClick = {
+                        showActions = false
+                        onLongPressAction()
+                    }
+                )
+            }
+        }
+    }
 }
 
 @Composable
@@ -951,11 +978,14 @@ private fun FolderLiveAlbumMedia(
     LazyRow(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
         items(media, key = { it.id }) { item ->
             Column(modifier = Modifier.padding(end = 4.dp)) {
-                FolderMediaThumbnail(item, metadataState, eventHandler)
+                FolderMediaThumbnail(
+                    item, metadataState, eventHandler,
+                    onLongPressAction = {
+                        folderViewModel.excludeMediaFromFolder(folderId, profileId, item.id)
+                    },
+                    actionLabel = "Hide from linked album"
+                )
                 Text(item.label, style = MaterialTheme.typography.bodySmall)
-                TextButton(onClick = {
-                    folderViewModel.excludeMediaFromFolder(folderId, profileId, item.id)
-                }) { Text("Hide") }
             }
         }
     }
