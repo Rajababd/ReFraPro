@@ -72,11 +72,13 @@ import com.dot.gallery.core.LocalMediaDistributor
 import com.dot.gallery.core.ui.util.rememberAppBottomSheetState
 import com.dot.gallery.feature.albums.AlbumsViewModel
 import com.dot.gallery.feature.albums.ui.collections.CollectionComponent
+import com.dot.gallery.feature.albums.ui.collections.CollectionRowComponent
 import com.dot.gallery.feature.albums.ui.collections.CollectionSheet
 import com.dot.gallery.feature.albums.ui.collections.DeleteCollectionSheet
 import com.dot.gallery.feature.albums.ui.collections.CollectionThumbnailModel
 import com.dot.gallery.feature.albums.ui.collections.CollectionViewModel
 import com.dot.gallery.feature.albums.ui.components.AlbumGroupComponent
+import com.dot.gallery.feature.albums.ui.components.AlbumGroupRowComponent
 import com.dot.gallery.feature.albums.ui.components.AlbumGroupSheet
 import com.dot.gallery.feature.albums.ui.components.DeleteGroupSheet
 import com.dot.gallery.domain.model.CollectionWithCount
@@ -508,7 +510,7 @@ fun FoldersScreen(initialFolderId: Long? = null) {
                     Text("Collections", style = MaterialTheme.typography.titleSmall)
                     if (folderCollections.isEmpty()) {
                         Text("No collections linked to this folder yet.")
-                    } else {
+                    } else if (folderDisplayMode == "GRID") {
                         LazyVerticalGrid(
                             columns = GridCells.Adaptive(144.dp),
                             modifier = Modifier.fillMaxWidth().heightIn(max = 360.dp),
@@ -518,6 +520,41 @@ fun FoldersScreen(initialFolderId: Long? = null) {
                             items(folderCollections, key = { it.collection.id }) { collection ->
                                 FolderCollectionCard(
                                     collectionWithCount = collection,
+                                    displayMode = folderDisplayMode,
+                                    onOpen = { id -> eventHandler.navigate(Screen.CollectionViewScreen.collectionId(id)) },
+                                    onRename = { item ->
+                                        renameCollectionTarget = item
+                                        collectionSheetMode = "rename"
+                                        scope.launch { collectionSheetState.show() }
+                                    },
+                                    onDelete = { item ->
+                                        deleteCollectionTarget = item
+                                        scope.launch { deleteCollectionSheetState.show() }
+                                    },
+                                    onTogglePin = { item ->
+                                        collectionViewModel.togglePin(item.collection.id, !item.collection.isPinned)
+                                    },
+                                    onEditAlbums = { item ->
+                                        eventHandler.navigate(Screen.CollectionAlbumSelectorScreen.collectionId(item.collection.id))
+                                    },
+                                    onRemoveFromFolder = {
+                                        collectionReferences.firstOrNull { it.mediaId == collection.collection.id }?.let {
+                                            folderViewModel.removeCollection(parentFolderId!!, profileId, it.id)
+                                        }
+                                    },
+                                    thumbnailModel = folderCollectionThumbnailModel
+                                )
+                            }
+                        }
+                    } else {
+                        LazyColumn(
+                            modifier = Modifier.fillMaxWidth().heightIn(max = 360.dp),
+                            verticalArrangement = Arrangement.spacedBy(6.dp)
+                        ) {
+                            items(folderCollections, key = { it.collection.id }) { collection ->
+                                FolderCollectionCard(
+                                    collectionWithCount = collection,
+                                    displayMode = folderDisplayMode,
                                     onOpen = { id -> eventHandler.navigate(Screen.CollectionViewScreen.collectionId(id)) },
                                     onRename = { item ->
                                         renameCollectionTarget = item
@@ -635,7 +672,7 @@ fun FoldersScreen(initialFolderId: Long? = null) {
                     Text("Groups", style = MaterialTheme.typography.titleSmall)
                     if (folderGroups.isEmpty()) {
                         Text("No groups linked to this folder yet.")
-                    } else {
+                    } else if (folderDisplayMode == "GRID") {
                         LazyVerticalGrid(
                             columns = GridCells.Adaptive(144.dp),
                             modifier = Modifier.fillMaxWidth().heightIn(max = 360.dp),
@@ -643,31 +680,54 @@ fun FoldersScreen(initialFolderId: Long? = null) {
                             horizontalArrangement = Arrangement.spacedBy(8.dp)
                         ) {
                             items(folderGroups, key = { it.group.id }) { group ->
-                                Column {
-                                    AlbumGroupComponent(
-                                        groupWithAlbums = group,
-                                        onGroupClick = { selected ->
-                                            eventHandler.navigate(Screen.AlbumGroupViewScreen.groupId(selected.group.id))
-                                        },
-                                        onRenameGroup = { selected ->
-                                            renameGroupTarget = selected
-                                            groupSheetMode = "rename"
-                                            scope.launch { groupSheetState.show() }
-                                        },
-                                        onDeleteGroup = { selected ->
-                                            deleteGroupTarget = selected
-                                            scope.launch { deleteGroupSheetState.show() }
-                                        },
-                                        onEditGroup = { selected ->
-                                            eventHandler.navigate(Screen.EditGroupScreen.groupId(selected.group.id))
-                                        }
-                                    )
-                                    TextButton(onClick = {
+                                FolderGroupCard(
+                                    group = group,
+                                    displayMode = folderDisplayMode,
+                                    onOpen = { selected -> eventHandler.navigate(Screen.AlbumGroupViewScreen.groupId(selected.group.id)) },
+                                    onRename = { selected ->
+                                        renameGroupTarget = selected
+                                        groupSheetMode = "rename"
+                                        scope.launch { groupSheetState.show() }
+                                    },
+                                    onDelete = { selected ->
+                                        deleteGroupTarget = selected
+                                        scope.launch { deleteGroupSheetState.show() }
+                                    },
+                                    onEdit = { selected -> eventHandler.navigate(Screen.EditGroupScreen.groupId(selected.group.id)) },
+                                    onRemoveFromFolder = {
                                         groupReferences.firstOrNull { it.albumId == group.group.id }?.let {
                                             folderViewModel.removeGroup(parentFolderId!!, profileId, it.id)
                                         }
-                                    }) { Text("Remove from folder") }
-                                }
+                                    }
+                                )
+                            }
+                        }
+                    } else {
+                        LazyColumn(
+                            modifier = Modifier.fillMaxWidth().heightIn(max = 360.dp),
+                            verticalArrangement = Arrangement.spacedBy(6.dp)
+                        ) {
+                            items(folderGroups, key = { it.group.id }) { group ->
+                                FolderGroupCard(
+                                    group = group,
+                                    displayMode = folderDisplayMode,
+                                    onOpen = { selected -> eventHandler.navigate(Screen.AlbumGroupViewScreen.groupId(selected.group.id)) },
+                                    onRename = { selected ->
+                                        renameGroupTarget = selected
+                                        groupSheetMode = "rename"
+                                        scope.launch { groupSheetState.show() }
+                                    },
+                                    onDelete = { selected ->
+                                        deleteGroupTarget = selected
+                                        scope.launch { deleteGroupSheetState.show() }
+                                    },
+                                    onEdit = { selected -> eventHandler.navigate(Screen.EditGroupScreen.groupId(selected.group.id)) },
+                                    onRemoveFromFolder = {
+                                        groupReferences.firstOrNull { it.albumId == group.group.id }?.let {
+                                            folderViewModel.removeGroup(parentFolderId!!, profileId, it.id)
+                                        }
+                                    }
+                                )
                             }
                         }
                     }
