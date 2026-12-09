@@ -89,7 +89,7 @@ fun PickerScreen(
     allowSelection: Boolean,
     excludedVaultUuid: String? = null,
     onClose: () -> Unit,
-    sendMediaAsResult: (List<Uri>) -> Unit,
+    sendMediaAsResult: (List<Uri>, Set<Long>) -> Unit,
     sendMediaAsMediaResult: (List<Media>) -> Unit
 ) {
     val scope = rememberCoroutineScope()
@@ -306,12 +306,12 @@ fun PickerScreen(
                     }
                 }
             },
-            onPickConfirmed = { selected, onProgress ->
+            onPickConfirmed = { selected, selectedAlbumIds, onProgress ->
                 val uris = mediaVM.materializeToShareableUris(selected, onProgress)
                 if (uris.isEmpty()) {
                     false
                 } else {
-                    sendMediaAsResult(uris)
+                    sendMediaAsResult(uris, selectedAlbumIds)
                     sendMediaAsMediaResult(selected)
                     true
                 }
