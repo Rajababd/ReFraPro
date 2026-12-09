@@ -1030,7 +1030,7 @@ private fun FolderMediaThumbnail(
             canClick = { true },
             onMediaClick = { eventHandler.navigate(Screen.MediaViewScreen.idAndAlbum(it.id, -1L)) },
             onItemSelect = {},
-            onMediaLongClick = { if (onLongPressAction != null) showActions = true }
+            onMediaLongClick = onLongPressAction?.let { { showActions = true } }
         )
         DropdownMenu(
             expanded = showActions,
