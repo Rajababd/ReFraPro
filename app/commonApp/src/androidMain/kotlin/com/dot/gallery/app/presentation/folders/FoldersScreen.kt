@@ -1441,6 +1441,7 @@ private val folderCollectionThumbnailModel: CollectionThumbnailModel = { thumbna
 @Composable
 private fun FolderCollectionCard(
     collectionWithCount: CollectionWithCount,
+    displayMode: String,
     onOpen: (Long) -> Unit,
     onRename: (CollectionWithCount) -> Unit,
     onDelete: (CollectionWithCount) -> Unit,
@@ -1466,15 +1467,61 @@ private fun FolderCollectionCard(
         )
     }
     Column {
-        CollectionComponent(
-            collectionWithCount = profileScopedCollection,
-            onItemClick = { onOpen(it.collection.id) },
-            onRename = onRename,
-            onDelete = onDelete,
-            onTogglePin = onTogglePin,
-            onEditAlbums = onEditAlbums,
-            collectionThumbnailModel = thumbnailModel,
-        )
+        if (displayMode == "LIST") {
+            CollectionRowComponent(
+                collectionWithCount = profileScopedCollection,
+                onItemClick = { onOpen(it.collection.id) },
+                onRename = onRename,
+                onDelete = onDelete,
+                onTogglePin = onTogglePin,
+                onEditAlbums = onEditAlbums,
+                collectionThumbnailModel = thumbnailModel,
+            )
+        } else {
+            CollectionComponent(
+                collectionWithCount = profileScopedCollection,
+                onItemClick = { onOpen(it.collection.id) },
+                onRename = onRename,
+                onDelete = onDelete,
+                onTogglePin = onTogglePin,
+                onEditAlbums = onEditAlbums,
+                collectionThumbnailModel = thumbnailModel,
+            )
+        }
+        TextButton(onClick = onRemoveFromFolder) {
+            Text("Remove from folder")
+        }
+    }
+}
+
+@Composable
+private fun FolderGroupCard(
+    group: AlbumGroupWithAlbums,
+    displayMode: String,
+    onOpen: (AlbumGroupWithAlbums) -> Unit,
+    onRename: (AlbumGroupWithAlbums) -> Unit,
+    onDelete: (AlbumGroupWithAlbums) -> Unit,
+    onEdit: (AlbumGroupWithAlbums) -> Unit,
+    onRemoveFromFolder: () -> Unit,
+) {
+    Column {
+        if (displayMode == "LIST") {
+            AlbumGroupRowComponent(
+                groupWithAlbums = group,
+                onGroupClick = onOpen,
+                onRenameGroup = onRename,
+                onDeleteGroup = onDelete,
+                onEditGroup = onEdit,
+            )
+        } else {
+            AlbumGroupComponent(
+                groupWithAlbums = group,
+                onGroupClick = onOpen,
+                onRenameGroup = onRename,
+                onDeleteGroup = onDelete,
+                onEditGroup = onEdit,
+            )
+        }
         TextButton(onClick = onRemoveFromFolder) {
             Text("Remove from folder")
         }
