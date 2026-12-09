@@ -316,11 +316,11 @@ fun TimelineContent(
                 ) {
                     // Inside pull-to-refresh, so a pull at the top opens backup progress first.
                     Box(Modifier.nestedScroll(headerReveal.nestedScrollConnection)) {
-                        // Recreate the grid only when switching into or out of manual ordering.
-                        // Date-sort changes keep the same media item model and stable lazy-grid
-                        // keys; tearing down the grid on every sort toggle caused intermittent
-                        // stale-index/layout crashes during rapid DataStore emissions.
-                        key(customOrderActive) {
+                        // A sort changes the order and sometimes the date-header topology of the
+                        // lazy grid. Recreate its state for every sort revision, and disable
+                        // placement animations in the timeline grids so the old and new index
+                        // maps are never animated against one another.
+                        key(timelineSort) {
                         TimelineMediaContent(
                             mediaState = displayedMediaState,
                             metadataState = metadataState,
