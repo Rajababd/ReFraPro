@@ -153,6 +153,7 @@ fun <T : Media> GridPinchZoomScope.MediaGrid(
     reorderEnabled: Boolean = false,
     onReorderMedia: (fromIndex: Int, toIndex: Int) -> Unit = { _, _ -> },
     onReorderFinished: () -> Unit = {},
+    animateItemChanges: Boolean = true,
     onMediaClick: @DisallowComposableCalls (media: T) -> Unit
 ) {
     LaunchedEffect(gridState.isScrollInProgress) {
@@ -219,7 +220,8 @@ fun <T : Media> GridPinchZoomScope.MediaGrid(
             sharedTransitionScope = sharedTransitionScope,
             animatedContentScope = animatedContentScope,
             allowSharedElements = allowSharedElements,
-            metadataState = metadataState
+            metadataState = metadataState,
+            animateItemChanges = animateItemChanges
         )
     } else {
         MediaGridContent(
@@ -237,7 +239,8 @@ fun <T : Media> GridPinchZoomScope.MediaGrid(
             metadataState = metadataState,
             reorderEnabled = reorderEnabled,
             onReorderMedia = onReorderMedia,
-            onReorderFinished = onReorderFinished
+            onReorderFinished = onReorderFinished,
+            animateItemChanges = animateItemChanges
         )
     }
 
@@ -260,6 +263,7 @@ private fun <T : Media> GridPinchZoomScope.MediaGridContentWithHeaders(
     sharedTransitionScope: SharedTransitionScope,
     animatedContentScope: AnimatedContentScope,
     allowSharedElements: Boolean = true,
+    animateItemChanges: Boolean = true,
 ) {
     val feedbackManager = rememberFeedbackManager()
     val headers by rememberedDerivedState(mediaState.value) {
@@ -495,6 +499,7 @@ private fun <T : Media> GridPinchZoomScope.MediaGridContent(
     reorderEnabled: Boolean = false,
     onReorderMedia: (fromIndex: Int, toIndex: Int) -> Unit = { _, _ -> },
     onReorderFinished: () -> Unit = {},
+    animateItemChanges: Boolean = true,
 ) {
     val feedbackManager = rememberFeedbackManager()
     val items by rememberedDerivedState(mediaState.value) {
