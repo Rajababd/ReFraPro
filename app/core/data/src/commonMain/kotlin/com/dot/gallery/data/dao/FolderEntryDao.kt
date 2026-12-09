@@ -601,4 +601,10 @@ interface FolderEntryDao {
         WHERE folderId = :folderId AND mediaId = :mediaId AND entryType = 'EXCLUDED_MEDIA'
     """)
     suspend fun removeExcludedMedia(folderId: Long, mediaId: Long)
+
+    @Query("DELETE FROM folder_entries WHERE entryType = 'COLLECTION' AND mediaId = :collectionId")
+    suspend fun deleteCollectionReferences(collectionId: Long)
+
+    @Query("DELETE FROM folder_entries WHERE entryType = 'GROUP' AND albumId = :groupId")
+    suspend fun deleteGroupReferences(groupId: Long)
 }
