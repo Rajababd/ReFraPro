@@ -1540,6 +1540,128 @@ private fun AlbumsFilterChips(
 }
 
 @Composable
+private fun FolderLibraryComponent(
+    modifier: Modifier = Modifier,
+    folder: FolderEntry,
+    cover: UriMedia?,
+    grid: Boolean,
+    onClick: () -> Unit,
+    onLongClick: () -> Unit,
+) {
+    val coverAlbum = remember(folder, cover) {
+        cover?.let { media ->
+            Album(
+                id = folder.id,
+                label = folder.name.orEmpty(),
+                uri = media.uri,
+                pathToThumbnail = media.path,
+                relativePath = media.relativePath,
+                timestamp = media.timestamp,
+                count = 1L,
+            )
+        }
+    }
+    val thumbnailShape = RoundedCornerShape(16.dp)
+    if (grid) {
+        Column(modifier = modifier.padding(horizontal = 8.dp)) {
+            Box(modifier = Modifier.fillMaxWidth().aspectRatio(1f)) {
+                if (coverAlbum != null) {
+                    AlbumImage(
+                        modifier = Modifier.fillMaxSize(),
+                        album = coverAlbum,
+                        isEnabled = true,
+                        onItemClick = { onClick() },
+                        onItemLongClick = { onLongClick() },
+                    )
+                } else {
+                    Box(
+                        modifier = Modifier
+                            .fillMaxSize()
+                            .clip(thumbnailShape)
+                            .background(MaterialTheme.colorScheme.surfaceContainerHigh)
+                            .combinedClickable(onClick = onClick, onLongClick = onLongClick),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        Icon(
+                            imageVector = Icons.Outlined.Folder,
+                            contentDescription = null,
+                            tint = MaterialTheme.colorScheme.primary,
+                            modifier = Modifier.size(44.dp),
+                        )
+                    }
+                }
+                Surface(
+                    modifier = Modifier.align(Alignment.TopStart).padding(6.dp),
+                    color = MaterialTheme.colorScheme.tertiaryContainer,
+                    contentColor = MaterialTheme.colorScheme.onTertiaryContainer,
+                    shape = RoundedCornerShape(6.dp),
+                ) {
+                    Text(
+                        "Folder",
+                        modifier = Modifier.padding(horizontal = 6.dp, vertical = 3.dp),
+                        style = MaterialTheme.typography.labelSmall,
+                    )
+                }
+            }
+            Text(
+                text = folder.name.orEmpty(),
+                modifier = Modifier.fillMaxWidth().padding(horizontal = 4.dp, vertical = 6.dp),
+                style = MaterialTheme.typography.bodyMedium,
+                maxLines = 2,
+                overflow = TextOverflow.Ellipsis,
+            )
+        }
+    } else {
+        Row(
+            modifier = modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 6.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(12.dp),
+        ) {
+            Box(modifier = Modifier.size(72.dp)) {
+                if (coverAlbum != null) {
+                    AlbumImage(
+                        modifier = Modifier.fillMaxSize(),
+                        album = coverAlbum,
+                        isEnabled = true,
+                        onItemClick = { onClick() },
+                        onItemLongClick = { onLongClick() },
+                    )
+                } else {
+                    Box(
+                        modifier = Modifier
+                            .fillMaxSize()
+                            .clip(thumbnailShape)
+                            .background(MaterialTheme.colorScheme.surfaceContainerHigh)
+                            .combinedClickable(onClick = onClick, onLongClick = onLongClick),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        Icon(
+                            imageVector = Icons.Outlined.Folder,
+                            contentDescription = null,
+                            tint = MaterialTheme.colorScheme.primary,
+                            modifier = Modifier.size(32.dp),
+                        )
+                    }
+                }
+            }
+            Column(modifier = Modifier.weight(1f)) {
+                Text(
+                    folder.name.orEmpty(),
+                    style = MaterialTheme.typography.bodyLarge,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+                Text(
+                    "Folder",
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
+        }
+    }
+}
+
+@Composable
 private fun LoadingAlbum(
     grid: Int,
     modifier: Modifier = Modifier,
