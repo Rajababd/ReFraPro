@@ -100,6 +100,7 @@ fun <T : Media> GridPinchZoomScope.MediaGridView(
     reorderEnabled: Boolean = false,
     onReorderMedia: (fromIndex: Int, toIndex: Int) -> Unit = { _, _ -> },
     onReorderFinished: () -> Unit = {},
+    animateItemChanges: Boolean = true,
     onMediaClick: @DisallowComposableCalls (media: T) -> Unit = {},
 ) {
     val mappedData by rememberedDerivedState(mediaState, groupMethod) {
@@ -264,6 +265,7 @@ fun <T : Media> GridPinchZoomScope.MediaGridView(
                 reorderEnabled = reorderEnabled,
                 onReorderMedia = onReorderMedia,
                 onReorderFinished = onReorderFinished,
+                animateItemChanges = animateItemChanges,
             )
             FloatingTopBarScrim(
                 barZoneHeight = searchBarPadding,
