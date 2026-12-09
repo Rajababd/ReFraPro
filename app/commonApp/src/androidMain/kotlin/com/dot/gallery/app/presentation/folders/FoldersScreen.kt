@@ -26,6 +26,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
+import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.itemsIndexed
@@ -497,37 +498,36 @@ fun FoldersScreen(initialFolderId: Long? = null) {
                     }
                     Text("Subfolders", style = MaterialTheme.typography.titleSmall)
                     if (childFolders.isEmpty()) Text("No subfolders.")
-                    sortedChildFolders.forEach { child ->
-                        FolderRow(
-                            folder = child,
-                            onOpen = {
-                                currentFolder?.let { folderNavigationStack = folderNavigationStack + it }
-                                parentFolderId = child.id
-                                parentFolderName = child.name
-                                selectedTab = 0
-                            },
-                            onDelete = { showDeleteDialog = child },
-                            onRename = {
-                                renameFolderTarget = child
-                                renameFolderName = child.name.orEmpty()
-                            },
-                            onMove = {
-                                moveFolderTarget = child
-                                scope.launch {
-                                    val all = folderViewModel.getAllFolders(profileId)
-                                    val descendants = mutableSetOf<Long>()
-                                    var frontier = setOf(child.id)
-                                    while (frontier.isNotEmpty()) {
-                                        val next = all.filter { it.parentFolderId != null && it.parentFolderId in frontier }
-                                            .map { it.id }.toSet() - descendants
-                                        descendants.addAll(next)
-                                        frontier = next
-                                    }
-                                    moveDestinations = all.filter { it.id != child.id && it.id !in descendants }
+                    FolderEntriesGridOrList(
+                        folders = sortedChildFolders,
+                        displayMode = folderDisplayMode,
+                        onOpen = { child ->
+                            currentFolder?.let { folderNavigationStack = folderNavigationStack + it }
+                            parentFolderId = child.id
+                            parentFolderName = child.name
+                            selectedTab = 0
+                        },
+                        onDelete = { showDeleteDialog = it },
+                        onRename = {
+                            renameFolderTarget = it
+                            renameFolderName = it.name.orEmpty()
+                        },
+                        onMove = { child ->
+                            moveFolderTarget = child
+                            scope.launch {
+                                val all = folderViewModel.getAllFolders(profileId)
+                                val descendants = mutableSetOf<Long>()
+                                var frontier = setOf(child.id)
+                                while (frontier.isNotEmpty()) {
+                                    val next = all.filter { it.parentFolderId != null && it.parentFolderId in frontier }
+                                        .map { it.id }.toSet() - descendants
+                                    descendants.addAll(next)
+                                    frontier = next
                                 }
+                                moveDestinations = all.filter { it.id != child.id && it.id !in descendants }
                             }
-                        )
-                    }
+                        },
+                    )
                     Text("Linked device albums", style = MaterialTheme.typography.titleSmall)
                     if (visibleAlbumReferences.isEmpty()) Text("No linked albums.")
                     visibleAlbumReferences.forEach { reference ->
@@ -553,39 +553,36 @@ fun FoldersScreen(initialFolderId: Long? = null) {
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
                 } else {
-                    LazyColumn(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                        items(sortedFolders, key = { it.id }) { folder ->
-                            FolderRow(
-                                folder = folder,
-                                onOpen = {
-                                    folderNavigationStack = emptyList()
-                                    parentFolderId = folder.id
-                                    parentFolderName = folder.name
-                                    selectedTab = 0
-                                },
-                                onDelete = { showDeleteDialog = folder },
-                                onRename = {
-                                    renameFolderTarget = folder
-                                    renameFolderName = folder.name.orEmpty()
-                                },
-                                onMove = {
-                                    moveFolderTarget = folder
-                                    scope.launch {
-                                        val all = folderViewModel.getAllFolders(profileId)
-                                        val descendants = mutableSetOf<Long>()
-                                        var frontier = setOf(folder.id)
-                                        while (frontier.isNotEmpty()) {
-                                            val next = all.filter { it.parentFolderId in frontier }
-                                                .map { it.id }.toSet() - descendants
-                                            descendants.addAll(next)
-                                            frontier = next
-                                        }
-                                        moveDestinations = all.filter { it.id != folder.id && it.id !in descendants }
-                                    }
+                    FolderEntriesGridOrList(
+                        folders = sortedFolders,
+                        displayMode = folderDisplayMode,
+                        onOpen = { folder ->
+                            folderNavigationStack = emptyList()
+                            parentFolderId = folder.id
+                            parentFolderName = folder.name
+                            selectedTab = 0
+                        },
+                        onDelete = { showDeleteDialog = it },
+                        onRename = {
+                            renameFolderTarget = it
+                            renameFolderName = it.name.orEmpty()
+                        },
+                        onMove = { folder ->
+                            moveFolderTarget = folder
+                            scope.launch {
+                                val all = folderViewModel.getAllFolders(profileId)
+                                val descendants = mutableSetOf<Long>()
+                                var frontier = setOf(folder.id)
+                                while (frontier.isNotEmpty()) {
+                                    val next = all.filter { it.parentFolderId in frontier }
+                                        .map { it.id }.toSet() - descendants
+                                    descendants.addAll(next)
+                                    frontier = next
                                 }
-                            )
-                        }
-                    }
+                                moveDestinations = all.filter { it.id != folder.id && it.id !in descendants }
+                            }
+                        },
+                    )
                 }
             }
         }
