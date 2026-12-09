@@ -71,4 +71,4 @@ jobs:
           path: app/androidApp/build/outputs/apk-renamed/arm64-v8aNoML/optimized/*.apk
           if-no-files-found: error
           retention-days: 14
-# Manual CI trigger marker: validate album-picker wiring, folder layouts, and timeline sort stability.
+# Manual CI trigger marker: validate album-picker wiring, folder layouts, widget callback compatibility, and timeline sort stability.
