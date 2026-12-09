@@ -33,6 +33,7 @@ fun AlbumGroupViewScreen(
     onRemoveFromGroup: (Album) -> Unit,
     onRenameGroup: (AlbumGroupWithAlbums) -> Unit,
     onAddAlbums: ((groupId: Long) -> Unit)? = null,
+    visibleAlbumIds: Set<Long>? = null,
     sharedTransitionScope: SharedTransitionScope,
     animatedContentScope: AnimatedContentScope,
 ) {
@@ -47,6 +48,7 @@ fun AlbumGroupViewScreen(
         onRenameGroup = onRenameGroup,
         supportsTrash = SdkCompat.supportsTrash,
         onAddAlbums = onAddAlbums,
+        visibleAlbumIds = visibleAlbumIds,
         thumbnailActions = rememberAlbumThumbnailActions(),
         sharedTransitionScope = sharedTransitionScope,
         animatedContentScope = animatedContentScope,
