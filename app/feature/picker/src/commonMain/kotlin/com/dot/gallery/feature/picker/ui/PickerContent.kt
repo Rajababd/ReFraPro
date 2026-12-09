@@ -456,6 +456,7 @@ fun PickerContent(
                                 PickerNavContent(
                                     navState = navState,
                                     state = state,
+                                    allowSelection = state.allowSelection,
                                     gridStateFor = gridStateFor,
                                     gridPadding = gridPadding,
                                     mediaGridPadding = mediaGridPadding,
