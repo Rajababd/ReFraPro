@@ -303,6 +303,14 @@ fun FoldersScreen(initialFolderId: Long? = null) {
         moveFolderTarget = null
         moveDestinations = emptyList()
         moveFailed = false
+        showLinkCollectionsDialog = false
+        showLinkGroupsDialog = false
+        selectedCollectionIds = emptySet()
+        selectedGroupIds = emptySet()
+        renameCollectionTarget = null
+        deleteCollectionTarget = null
+        renameGroupTarget = null
+        deleteGroupTarget = null
     }
 
     LaunchedEffect(currentFolder, parentFolderId) {
