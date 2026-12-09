@@ -306,6 +306,7 @@ fun PickerContent(
     // URI) — otherwise picks from a previously-opened vault would be dropped on Add. Cross-vault
     // decryption is safe: KeychainHolder resolves the vault + key from each file's own path.
     val visitedVaultMedia = remember { mutableStateMapOf<String, Media>() }
+    val visitedAlbumMedia = remember { mutableStateMapOf<Long, Media>() }
     LaunchedEffect(currentVaultMediaState.media) {
         currentVaultMediaState.media.forEach { visitedVaultMedia[it.getUri().toString()] = it }
     }
@@ -318,16 +319,17 @@ fun PickerContent(
     // loaded source (including all vaults visited this session) so cross-source picks are honored.
     val allSourceMedia = remember(
         collectedMediaState.media, privateFolderState.media,
-        cloudState.media, vaultMediaForSelection
+        cloudState.media, vaultMediaForSelection, visitedAlbumMedia.values.toList()
     ) {
         (collectedMediaState.media + privateFolderState.media +
-                cloudState.media + vaultMediaForSelection)
+                cloudState.media + vaultMediaForSelection + visitedAlbumMedia.values)
             .distinctBy { it.id }
     }
 
     val selectWholeAlbum: (Album) -> Unit = { album ->
         scope.launch {
             val albumState = state.mediaStateFor(album.id).first { !it.isLoading }
+            albumState.media.forEach { visitedAlbumMedia[it.id] = it }
             val albumIds = albumState.media.mapTo(hashSetOf()) { it.id }
             if (albumIds.isNotEmpty()) {
                 selector.rawUpdateSelection(selectedMedia.value + albumIds)
