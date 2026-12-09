@@ -40,6 +40,13 @@ interface FolderEntryDao {
     suspend fun updateFolderParent(folderId: Long, profileId: Long, parentFolderId: Long?, updatedAt: Long): Int
 
     @Query("""
+        UPDATE folder_entries
+        SET coverMediaId = :mediaId, updatedAt = :updatedAt
+        WHERE id = :folderId AND entryType = 'FOLDER' AND profileId = :profileId
+    """)
+    suspend fun updateFolderCover(folderId: Long, profileId: Long, mediaId: Long?, updatedAt: Long): Int
+
+    @Query("""
         DELETE FROM folder_entries
         WHERE id = :entryId AND folderId = :folderId AND entryType = 'ALBUM'
           AND EXISTS (
