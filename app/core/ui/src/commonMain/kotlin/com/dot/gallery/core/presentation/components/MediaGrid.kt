@@ -431,7 +431,7 @@ private fun <T : Media> GridPinchZoomScope.MediaGridContentWithHeaders(
                         onMediaClick = { media -> onMediaClick(media) },
                         modifier = Modifier
                             .then(
-                                if (canScroll) Modifier.animateItem(fadeInSpec = null)
+                                if (canScroll && animateItemChanges) Modifier.animateItem(fadeInSpec = null)
                                 else Modifier
                             )
                             .pinchItem(key = it.key),
@@ -449,7 +449,7 @@ private fun <T : Media> GridPinchZoomScope.MediaGridContentWithHeaders(
                     MediaImage(
                         modifier = sharedElementModifier
                             .then(
-                                if (canScroll) Modifier.animateItem(
+                                if (canScroll && animateItemChanges) Modifier.animateItem(
                                     fadeInSpec = null,
                                     fadeOutSpec = if (isScrolling) null else spring()
                                 ) else Modifier
