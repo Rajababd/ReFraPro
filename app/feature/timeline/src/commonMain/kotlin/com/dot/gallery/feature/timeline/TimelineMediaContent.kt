@@ -226,6 +226,7 @@ fun TimelineMediaContent(
                 onRetry = onRetry,
                 reorderEnabled = reorderEnabled,
                 onReorderMedia = onReorderMedia,
+                animateItemChanges = false,
             )
         }
         return@Box
@@ -355,6 +356,7 @@ fun TimelineMediaContent(
                     animatedContentScope = animatedContentScope,
                     onMediaClick = onMediaClick,
                     onRetry = onRetry,
+                    animateItemChanges = false,
                 )
             }
         }
