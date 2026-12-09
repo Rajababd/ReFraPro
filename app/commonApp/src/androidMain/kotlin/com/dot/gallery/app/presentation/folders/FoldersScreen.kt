@@ -246,7 +246,10 @@ fun FoldersScreen(initialFolderId: Long? = null) {
             contentLockPasswordConfirm = ""
             contentLockError = ""
         },
-        onFailed = { contentLockError = "Authentication failed. Try again." }
+        onFailed = {
+            pendingBiometricOpen = null
+            contentLockError = "Authentication failed. Try again."
+        }
     )
     val openCollection: (CollectionWithCount) -> Unit = { item ->
         val navigate = { eventHandler.navigate(Screen.CollectionViewScreen.collectionId(item.collection.id)) }
