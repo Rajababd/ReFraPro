@@ -1475,8 +1475,18 @@ private fun AlbumsHeading(
             }
         },
         actions = {
-            IconButton(onClick = onCreateFolder) {
-                Icon(Icons.Outlined.Add, contentDescription = "Create folder")
+            IconButton(
+                onClick = onCreateFolder,
+                modifier = Modifier
+                    .size(40.dp)
+                    .clip(RoundedCornerShape(4.dp))
+                    .background(MaterialTheme.colorScheme.surfaceContainerHigh),
+            ) {
+                Icon(
+                    Icons.Outlined.Add,
+                    contentDescription = "Create folder",
+                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
             }
         },
     )
