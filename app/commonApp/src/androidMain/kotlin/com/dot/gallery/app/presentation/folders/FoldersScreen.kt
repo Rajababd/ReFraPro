@@ -100,6 +100,11 @@ import com.dot.gallery.feature.albums.ui.components.AlbumOptionThumbnail
 @Composable
 fun FoldersScreen(initialFolderId: Long? = null) {
     val folderViewModel = injectViewModel<FolderViewModel> { folderViewModel }
+    val collectionViewModel = injectViewModel<CollectionViewModel> { collectionViewModel }
+    val albumsViewModel = injectViewModel<AlbumsViewModel> { albumsViewModel }
+    val mediaDistributor = LocalMediaDistributor.current
+    val allCollections by collectionViewModel.collectionsWithCount.collectAsStateWithLifecycle()
+    val albumsState by mediaDistributor.albumsFlow.collectAsStateWithLifecycle()
     val eventHandler = LocalEventHandler.current
     val emptyMetadataState = remember { mutableStateOf(MediaMetadataState()) }
     val profileViewModel = injectViewModel<ProfileViewModel> { profileViewModel }
@@ -133,6 +138,20 @@ fun FoldersScreen(initialFolderId: Long? = null) {
     var duplicateMediaId by remember { mutableStateOf<Long?>(null) }
     var duplicatePlacements by remember { mutableStateOf(emptyList<FolderDuplicateLocation>()) }
     var showMediaProfileError by remember { mutableStateOf(false) }
+    var showLinkCollectionsDialog by remember { mutableStateOf(false) }
+    var showLinkGroupsDialog by remember { mutableStateOf(false) }
+    var selectedCollectionIds by remember { mutableStateOf(emptySet<Long>()) }
+    var selectedGroupIds by remember { mutableStateOf(emptySet<Long>()) }
+    var collectionSheetMode by remember { mutableStateOf("create") }
+    var renameCollectionTarget by remember { mutableStateOf<CollectionWithCount?>(null) }
+    var deleteCollectionTarget by remember { mutableStateOf<CollectionWithCount?>(null) }
+    var groupSheetMode by remember { mutableStateOf("create") }
+    var renameGroupTarget by remember { mutableStateOf<AlbumGroupWithAlbums?>(null) }
+    var deleteGroupTarget by remember { mutableStateOf<AlbumGroupWithAlbums?>(null) }
+    val collectionSheetState = rememberAppBottomSheetState()
+    val deleteCollectionSheetState = rememberAppBottomSheetState()
+    val groupSheetState = rememberAppBottomSheetState()
+    val deleteGroupSheetState = rememberAppBottomSheetState()
     val scope = rememberCoroutineScope()
     val mediaPicker = rememberLauncherForActivityResult(
         contract = FolderPickerActivityContract()
@@ -177,6 +196,34 @@ fun FoldersScreen(initialFolderId: Long? = null) {
         parentFolderId?.let { folderViewModel.observeAlbumReferences(it, profileId) }
             ?: kotlinx.coroutines.flow.flowOf(emptyList())
     }.collectAsStateWithLifecycle(initialValue = emptyList())
+    val collectionReferences by remember(parentFolderId, profileId) {
+        parentFolderId?.let { folderViewModel.observeCollectionReferences(it, profileId) }
+            ?: kotlinx.coroutines.flow.flowOf(emptyList())
+    }.collectAsStateWithLifecycle(initialValue = emptyList())
+    val groupReferences by remember(parentFolderId, profileId) {
+        parentFolderId?.let { folderViewModel.observeGroupReferences(it, profileId) }
+            ?: kotlinx.coroutines.flow.flowOf(emptyList())
+    }.collectAsStateWithLifecycle(initialValue = emptyList())
+    val linkedCollectionIds = remember(collectionReferences) {
+        collectionReferences.mapNotNull { it.mediaId }.toSet()
+    }
+    val linkedGroupIds = remember(groupReferences) {
+        groupReferences.mapNotNull { it.albumId }.toSet()
+    }
+    val folderCollections = remember(allCollections, linkedCollectionIds) {
+        allCollections.filter { it.collection.id in linkedCollectionIds }
+    }
+    val folderGroups = remember(albumsState.albumGroups, linkedGroupIds, visibleAlbumIds) {
+        albumsState.albumGroups
+            .filter { it.group.id in linkedGroupIds }
+            .map { group -> group.copy(albums = group.albums.filter { it.id in visibleAlbumIds }) }
+    }
+    val availableCollections = remember(allCollections, linkedCollectionIds) {
+        allCollections.filterNot { it.collection.id in linkedCollectionIds }
+    }
+    val availableGroups = remember(albumsState.albumGroups, linkedGroupIds) {
+        albumsState.albumGroups.filterNot { it.group.id in linkedGroupIds }
+    }
     val albumBrowseMedia by remember(albumToBrowse?.id) {
         albumToBrowse?.let { folderViewModel.observeAlbumMediaRaw(it.id) }
             ?: kotlinx.coroutines.flow.flowOf(emptyList())
@@ -220,7 +267,6 @@ fun FoldersScreen(initialFolderId: Long? = null) {
         } else filtered.sortedBy { it.second.label.lowercase() }
         if (folderSortAscending) sorted else sorted.reversed()
     }
-    val showGroupsTab = childFolders.isNotEmpty() || visibleAlbumReferences.isNotEmpty()
     val sortedFolders = remember(folders, folderSortMode, folderSortAscending) {
         val sorted = when (folderSortMode) {
             "DATE" -> folders.sortedBy { it.createdAt }
@@ -234,10 +280,6 @@ fun FoldersScreen(initialFolderId: Long? = null) {
             else -> childFolders.sortedBy { it.name.orEmpty().lowercase() }
         }
         if (folderSortAscending) sorted else sorted.reversed()
-    }
-
-    LaunchedEffect(showGroupsTab) {
-        if (!showGroupsTab) selectedTab = 0
     }
 
     LaunchedEffect(profileId) {
