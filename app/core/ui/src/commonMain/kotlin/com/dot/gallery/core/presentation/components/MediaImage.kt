@@ -199,13 +199,10 @@ fun <T : Media> MediaImage(
                         onMediaClick(media)
                     }
                 },
-                onLongClick = if (selectionState) {
-                    null // No long click action when selection is active
-                } else {
-                    {
-                        if (onMediaLongClick != null) onMediaLongClick()
-                        else onItemSelect(media)
-                    }
+                onLongClick = when {
+                    onMediaLongClick != null -> onMediaLongClick
+                    selectionState -> null // No default long click action while selecting
+                    else -> { { onItemSelect(media) } }
                 }
             )
             .aspectRatio(aspectRatio)
