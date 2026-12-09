@@ -422,6 +422,8 @@ interface CoreMediaRepository {
 
     suspend fun moveFolder(folderId: Long, profileId: Long, parentFolderId: Long?): Boolean
 
+    suspend fun setFolderCoverMedia(folderId: Long, profileId: Long, mediaId: Long?): Boolean
+
     suspend fun deleteFolderTree(folderId: Long, profileId: Long): Boolean
 
     suspend fun getFolderMediaPlacementsForMedia(folderId: Long, profileId: Long, mediaId: Long): List<FolderEntry>
