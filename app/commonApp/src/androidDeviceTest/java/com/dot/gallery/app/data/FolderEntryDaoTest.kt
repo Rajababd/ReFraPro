@@ -8,6 +8,7 @@ import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import com.dot.gallery.data.InternalDatabase
 import com.dot.gallery.domain.model.FolderEntry
+import com.dot.gallery.domain.model.FolderEntryType
 import com.dot.gallery.domain.model.Profile
 import com.dot.gallery.domain.model.ProfileAlbum
 import com.dot.gallery.domain.model.ProfileExcludedMedia
@@ -65,6 +66,47 @@ class FolderEntryDaoTest {
         assertEquals(4, recursiveIds.size)
         assertEquals(3, recursiveIds.count { it == firstMediaId })
         assertEquals(1, recursiveIds.count { it == secondMediaId })
+    }
+
+    @Test
+    fun nativeCollectionAndGroupReferencesStayInsideTheirOwningProfileFolder() = runBlocking {
+        seedProfile()
+        db.getProfileDao().insertProfile(Profile(id = 22L, name = "Other"))
+        val dao = db.getFolderEntryDao()
+        val folderId = dao.insert(FolderEntry.folder("Native resources", profileId))
+
+        assertTrue(dao.addCollectionReference(folderId, profileId, 701L))
+        assertTrue(dao.addGroupReference(folderId, profileId, 801L))
+        assertFalse(dao.addCollectionReference(folderId, profileId, 701L))
+        assertFalse(dao.addGroupReference(folderId, profileId, 801L))
+
+        assertEquals(
+            listOf(701L),
+            dao.observeFolderReferences(folderId, profileId, FolderEntryType.COLLECTION)
+                .first().mapNotNull { it.mediaId }
+        )
+        assertEquals(
+            listOf(801L),
+            dao.observeFolderReferences(folderId, profileId, FolderEntryType.GROUP)
+                .first().mapNotNull { it.albumId }
+        )
+        assertTrue(
+            dao.observeFolderReferences(folderId, 22L, FolderEntryType.COLLECTION)
+                .first().isEmpty()
+        )
+        assertTrue(
+            dao.observeFolderReferences(folderId, 22L, FolderEntryType.GROUP)
+                .first().isEmpty()
+        )
+
+        val collectionReference = dao.observeFolderReferences(
+            folderId, profileId, FolderEntryType.COLLECTION
+        ).first().single()
+        dao.removeFolderReference(folderId, profileId, collectionReference.id, FolderEntryType.COLLECTION)
+        assertTrue(
+            dao.observeFolderReferences(folderId, profileId, FolderEntryType.COLLECTION)
+                .first().isEmpty()
+        )
     }
 
     @Test
