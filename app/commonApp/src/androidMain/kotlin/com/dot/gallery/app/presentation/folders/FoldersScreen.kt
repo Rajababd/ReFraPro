@@ -1367,9 +1367,11 @@ private fun FolderCollectionCard(
     onRemoveFromFolder: () -> Unit,
     thumbnailModel: CollectionThumbnailModel,
 ) {
-    val profileCollectionMedia by LocalMediaDistributor.current
-        .collectionMediaFlow(collectionWithCount.collection.id)
-        .collectAsStateWithLifecycle()
+    val distributor = LocalMediaDistributor.current
+    val collectionMediaFlow = remember(distributor, collectionWithCount.collection.id) {
+        distributor.collectionMediaFlow(collectionWithCount.collection.id)
+    }
+    val profileCollectionMedia by collectionMediaFlow.collectAsStateWithLifecycle()
     val profileScopedCollection = remember(collectionWithCount, profileCollectionMedia.media) {
         collectionWithCount.copy(
             mediaCount = profileCollectionMedia.media.size,
