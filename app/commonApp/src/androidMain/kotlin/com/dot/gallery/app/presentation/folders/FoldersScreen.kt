@@ -1102,7 +1102,7 @@ fun FoldersScreen(initialFolderId: Long? = null) {
                                     contentLockError = ""
                                 }
                             } else {
-                                when (VaultPasswordManager.verifyPassword(
+                                when (val result = VaultPasswordManager.verifyPassword(
                                     context, prompt.credentialId, contentLockPassword
                                 )) {
                                     VerifyResult.Success -> {
@@ -1111,8 +1111,10 @@ fun FoldersScreen(initialFolderId: Long? = null) {
                                         contentLockPassword = ""
                                         contentLockError = ""
                                     }
-                                    is VerifyResult.Failed, is VerifyResult.LockedOut ->
-                                        contentLockError = "Incorrect password."
+                                    is VerifyResult.Failed ->
+                                        contentLockError = "Incorrect password. ${result.attemptsLeft} attempts left."
+                                    is VerifyResult.LockedOut ->
+                                        contentLockError = "Try again in ${result.cooldownMs / 1000} seconds."
                                 }
                             }
                         }
