@@ -379,7 +379,7 @@ fun FoldersScreen(initialFolderId: Long? = null) {
                         Icon(Icons.Outlined.CreateNewFolder, contentDescription = "New folder")
                     }
                     if (parentFolderId != null) {
-                        IconButton(onClick = { showAddMediaOptions = true }) {
+                        IconButton(onClick = { mediaPicker.launch(null) }) {
                             Icon(Icons.Outlined.AddPhotoAlternate, contentDescription = "Add media")
                         }
                     }
