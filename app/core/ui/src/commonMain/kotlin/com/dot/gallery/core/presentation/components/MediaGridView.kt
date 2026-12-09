@@ -302,6 +302,7 @@ fun <T : Media> GridPinchZoomScope.MediaGridView(
                 reorderEnabled = reorderEnabled,
                 onReorderMedia = onReorderMedia,
                 onReorderFinished = onReorderFinished,
+                animateItemChanges = animateItemChanges,
             )
             FloatingTopBarScrim(
                 barZoneHeight = searchBarPadding,
