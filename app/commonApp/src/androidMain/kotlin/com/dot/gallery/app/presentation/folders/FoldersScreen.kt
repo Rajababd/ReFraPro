@@ -234,7 +234,6 @@ fun FoldersScreen(initialFolderId: Long? = null) {
     var contentLockPassword by rememberSaveable { mutableStateOf("") }
     var contentLockPasswordConfirm by rememberSaveable { mutableStateOf("") }
     var contentLockError by rememberSaveable { mutableStateOf("") }
-    var showContentLockSetup by remember { mutableStateOf(false) }
     val contentBiometricState = rememberBiometricState(
         title = "Biometric authentication",
         subtitle = "Unlock this protected collection or group",
@@ -263,13 +262,19 @@ fun FoldersScreen(initialFolderId: Long? = null) {
                     pendingContentLock = PendingFolderContentLock(
                         credentialId = credentialId,
                         title = item.collection.label,
+                        isSetting = false,
                         onAuthorized = navigate
                     )
                 } else if (contentBiometricState.isSupported) {
                     pendingBiometricOpen = navigate
                     contentBiometricState.authenticate()
                 } else {
-                    showContentLockSetup = true
+                    pendingContentLock = PendingFolderContentLock(
+                        credentialId = credentialId,
+                        title = item.collection.label,
+                        isSetting = true,
+                        onAuthorized = navigate
+                    )
                 }
             }
         }
