@@ -307,6 +307,8 @@ fun PickerContent(
     // decryption is safe: KeychainHolder resolves the vault + key from each file's own path.
     val visitedVaultMedia = remember { mutableStateMapOf<String, Media>() }
     val visitedAlbumMedia = remember { mutableStateMapOf<Long, Media>() }
+    val selectedAlbumMediaIds = remember { mutableStateMapOf<Long, Set<Long>>() }
+    var selectedWholeAlbumIds by remember { mutableStateOf(emptySet<Long>()) }
     LaunchedEffect(currentVaultMediaState.media) {
         currentVaultMediaState.media.forEach { visitedVaultMedia[it.getUri().toString()] = it }
     }
@@ -332,8 +334,19 @@ fun PickerContent(
             albumState.media.forEach { visitedAlbumMedia[it.id] = it }
             val albumIds = albumState.media.mapTo(hashSetOf()) { it.id }
             if (albumIds.isNotEmpty()) {
+                selectedAlbumMediaIds[album.id] = albumIds
+                selectedWholeAlbumIds = selectedWholeAlbumIds + album.id
                 selector.rawUpdateSelection(selectedMedia.value + albumIds)
             }
+        }
+    }
+
+    LaunchedEffect(selectedMedia.value, selectedWholeAlbumIds) {
+        val stillFullySelected = selectedWholeAlbumIds.filterTo(hashSetOf()) { albumId ->
+            selectedAlbumMediaIds[albumId]?.all { it in selectedMedia.value } == true
+        }
+        if (stillFullySelected != selectedWholeAlbumIds) {
+            selectedWholeAlbumIds = stillFullySelected
         }
     }
 
@@ -349,7 +362,7 @@ fun PickerContent(
         scope.launch {
             materializing = 0 to selectedMediaList.size
             val delivered = try {
-                actions.onPickConfirmed(selectedMediaList) { done, total ->
+                actions.onPickConfirmed(selectedMediaList, selectedWholeAlbumIds) { done, total ->
                     materializing = done to total
                 }
             } finally {
