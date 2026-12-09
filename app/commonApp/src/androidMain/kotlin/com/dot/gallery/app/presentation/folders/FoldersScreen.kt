@@ -215,17 +215,12 @@ fun FoldersScreen(initialFolderId: Long? = null) {
     ) {
         val linked = allCollections.filter { it.collection.id in linkedCollectionIds }
         val sorted = if (folderSortMode == "DATE") {
-            linked.sortedWith(
-                compareByDescending<CollectionWithCount> { it.collection.isPinned }
-                    .thenBy { it.collection.updatedAt }
-            )
+            linked.sortedBy { it.collection.updatedAt }
         } else {
-            linked.sortedWith(
-                compareByDescending<CollectionWithCount> { it.collection.isPinned }
-                    .thenBy { it.collection.label.lowercase() }
-            )
+            linked.sortedBy { it.collection.label.lowercase() }
         }
-        if (folderSortAscending) sorted else sorted.reversed()
+        (if (folderSortAscending) sorted else sorted.reversed())
+            .sortedByDescending { it.collection.isPinned }
     }
     val folderGroups = remember(
         albumsState.albumGroups, linkedGroupIds, visibleAlbumIds, folderSortMode, folderSortAscending
