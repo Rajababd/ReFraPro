@@ -123,6 +123,17 @@ class FolderViewModel @Inject constructor(
         }
     }
 
+    fun setFolderCoverMedia(
+        folderId: Long,
+        profileId: Long,
+        mediaId: Long?,
+        onComplete: ((Boolean) -> Unit)? = null
+    ) {
+        viewModelScope.launch(IODispatcher) {
+            onComplete?.invoke(repository.setFolderCoverMedia(folderId, profileId, mediaId))
+        }
+    }
+
     fun renameFolder(
         folderId: Long,
         profileId: Long,
