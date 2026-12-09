@@ -103,7 +103,7 @@ fun AlbumGroupViewContent(
     val listState = rememberLazyListState()
     val collapsed by rememberDetailHeaderCollapsed(listState)
     val albumCount = pluralStringResource(Res.plurals.group_album_count, groupAlbums.size, groupAlbums.size)
-    val itemCount = stringResource(Res.string.s_items, (group?.totalCount ?: 0L).toString())
+    val itemCount = stringResource(Res.string.s_items, groupAlbums.sumOf { it.count }.toString())
     val groupLabel = stringResource(Res.string.detail_album_group)
     val renameLabel = stringResource(Res.string.detail_rename)
     val addLabel = stringResource(Res.string.group_add_albums)
