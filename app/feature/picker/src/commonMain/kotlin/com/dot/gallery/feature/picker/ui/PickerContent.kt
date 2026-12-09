@@ -68,6 +68,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
@@ -118,6 +119,7 @@ import com.dot.gallery.ui.theme.GalleryChrome
 import com.dot.gallery.ui.theme.Spacing
 import dev.chrisbanes.haze.hazeSource
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import org.jetbrains.compose.resources.pluralStringResource
 import org.jetbrains.compose.resources.stringResource
@@ -321,6 +323,16 @@ fun PickerContent(
         (collectedMediaState.media + privateFolderState.media +
                 cloudState.media + vaultMediaForSelection)
             .distinctBy { it.id }
+    }
+
+    val selectWholeAlbum: (Album) -> Unit = { album ->
+        scope.launch {
+            val albumState = state.mediaStateFor(album.id).first { !it.isLoading }
+            val albumIds = albumState.media.mapTo(hashSetOf()) { it.id }
+            if (albumIds.isNotEmpty()) {
+                selector.rawUpdateSelection(selectedMedia.value + albumIds)
+            }
+        }
     }
 
     val selectionCount = selectedMedia.value.size
@@ -617,6 +629,7 @@ private fun PickerNavContent(
     emptySummary: String,
     showPrivateFolderSource: Boolean,
     onAlbumClick: (Album) -> Unit,
+    onSelectWholeAlbum: (Album) -> Unit,
     onPrivateFolderClick: () -> Unit,
     onCloudClick: () -> Unit,
     onVaultSourceClick: () -> Unit,
@@ -859,6 +872,7 @@ private fun PickerAlbumsGrid(
     albums: List<Album>,
     contentPadding: PaddingValues,
     onAlbumClick: (Album) -> Unit,
+    onSelectWholeAlbum: (Album) -> Unit,
     showPrivateFolder: Boolean,
     onPrivateFolderClick: () -> Unit,
     showCloud: Boolean,
@@ -957,6 +971,14 @@ private fun PickerAlbumsGrid(
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                             maxLines = 1
                         )
+                        if (!album.isLocked) {
+                            TextButton(
+                                onClick = { onSelectWholeAlbum(album) },
+                                contentPadding = PaddingValues(horizontal = 4.dp, vertical = 0.dp),
+                            ) {
+                                Text("Select entire album", style = MaterialTheme.typography.labelMedium)
+                            }
+                        }
                     }
                 }
             }
