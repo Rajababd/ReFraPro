@@ -447,6 +447,13 @@ interface CoreMediaRepository {
 
     suspend fun removeAlbumFromFolder(folderId: Long, profileId: Long, entryId: Long)
 
+    fun getFolderCollectionReferences(folderId: Long, profileId: Long): Flow<List<FolderEntry>>
+    fun getFolderGroupReferences(folderId: Long, profileId: Long): Flow<List<FolderEntry>>
+    suspend fun addCollectionToFolder(folderId: Long, profileId: Long, collectionId: Long): Boolean
+    suspend fun addGroupToFolder(folderId: Long, profileId: Long, groupId: Long): Boolean
+    suspend fun removeCollectionFromFolder(folderId: Long, profileId: Long, entryId: Long)
+    suspend fun removeGroupFromFolder(folderId: Long, profileId: Long, entryId: Long)
+
     // ============ User Media Tags ============
 
     fun getMediaTags(profileId: Long): Flow<List<MediaTagEntity>>
