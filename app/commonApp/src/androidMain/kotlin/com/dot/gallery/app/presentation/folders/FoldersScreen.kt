@@ -1784,6 +1784,7 @@ private fun FolderCollectionCard(
                 onDelete = onDelete,
                 onTogglePin = onTogglePin,
                 onEditAlbums = onEditAlbums,
+                onRemoveFromFolder = { onRemoveFromFolder() },
                 collectionThumbnailModel = thumbnailModel,
                 isLocked = isLocked,
                 onToggleLock = onToggleLock,
@@ -1796,15 +1797,11 @@ private fun FolderCollectionCard(
                 onDelete = onDelete,
                 onTogglePin = onTogglePin,
                 onEditAlbums = onEditAlbums,
+                onRemoveFromFolder = { onRemoveFromFolder() },
                 collectionThumbnailModel = thumbnailModel,
                 isLocked = isLocked,
                 onToggleLock = onToggleLock,
             )
-        }
-        if (!isLocked) {
-            TextButton(onClick = onRemoveFromFolder) {
-                Text("Remove from folder")
-            }
         }
     }
 }
@@ -1829,6 +1826,7 @@ private fun FolderGroupCard(
                 onRenameGroup = onRename,
                 onDeleteGroup = onDelete,
                 onEditGroup = onEdit,
+                onRemoveFromFolder = { onRemoveFromFolder() },
                 isLocked = isLocked,
                 onToggleLock = onToggleLock,
             )
@@ -1839,14 +1837,10 @@ private fun FolderGroupCard(
                 onRenameGroup = onRename,
                 onDeleteGroup = onDelete,
                 onEditGroup = onEdit,
+                onRemoveFromFolder = { onRemoveFromFolder() },
                 isLocked = isLocked,
                 onToggleLock = onToggleLock,
             )
-        }
-        if (!isLocked) {
-            TextButton(onClick = onRemoveFromFolder) {
-                Text("Remove from folder")
-            }
         }
     }
 }
