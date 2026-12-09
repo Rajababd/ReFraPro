@@ -27,6 +27,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Collections
 import androidx.compose.material.icons.outlined.Delete
 import androidx.compose.material.icons.outlined.Edit
+import androidx.compose.material.icons.outlined.Folder
 import androidx.compose.material.icons.outlined.Lock
 import androidx.compose.material.icons.outlined.LockOpen
 import androidx.compose.material3.Icon
@@ -70,6 +71,7 @@ fun AlbumGroupComponent(
     onRenameGroup: ((AlbumGroupWithAlbums) -> Unit)? = null,
     onDeleteGroup: ((AlbumGroupWithAlbums) -> Unit)? = null,
     onEditGroup: ((AlbumGroupWithAlbums) -> Unit)? = null,
+    onRemoveFromFolder: ((AlbumGroupWithAlbums) -> Unit)? = null,
     isLocked: Boolean = false,
     onToggleLock: ((AlbumGroupWithAlbums) -> Unit)? = null
 ) {
@@ -89,7 +91,7 @@ fun AlbumGroupComponent(
     val secondaryContainer = MaterialTheme.colorScheme.secondaryContainer
     val onSecondaryContainer = MaterialTheme.colorScheme.onSecondaryContainer
 
-    val optionList = remember(onRenameGroup, onDeleteGroup, onEditGroup, onToggleLock, isLocked) {
+    val optionList = remember(onRenameGroup, onDeleteGroup, onEditGroup, onRemoveFromFolder, onToggleLock, isLocked) {
         mutableListOf<OptionItem>().apply {
             if (onEditGroup != null && !isLocked) {
                 add(
@@ -150,6 +152,22 @@ fun AlbumGroupComponent(
                             scope.launch {
                                 appBottomSheetState.hide()
                                 onDeleteGroup(groupWithAlbums)
+                            }
+                        }
+                    )
+                )
+            }
+            if (onRemoveFromFolder != null && !isLocked) {
+                add(
+                    OptionItem(
+                        icon = Icons.Outlined.Folder,
+                        text = "Remove from folder",
+                        containerColor = secondaryContainer,
+                        contentColor = onSecondaryContainer,
+                        onClick = {
+                            scope.launch {
+                                appBottomSheetState.hide()
+                                onRemoveFromFolder.invoke(groupWithAlbums)
                             }
                         }
                     )
