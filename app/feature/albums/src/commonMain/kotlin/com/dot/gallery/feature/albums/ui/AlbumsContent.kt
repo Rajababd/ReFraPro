@@ -164,6 +164,18 @@ import com.dot.gallery.feature.albums.generated.resources.new_collection
 import com.dot.gallery.feature.albums.generated.resources.images_videos
 import com.dot.gallery.feature.albums.generated.resources.media_type_albums_section
 
+private sealed interface LibraryAlbumFolderItem {
+    val key: String
+
+    data class AlbumEntry(val album: Album) : LibraryAlbumFolderItem {
+        override val key: String = "album_${album.id}"
+    }
+
+    data class FolderEntryItem(val folder: FolderEntry) : LibraryAlbumFolderItem {
+        override val key: String = "folder_${folder.id}"
+    }
+}
+
 /**
  * Pure-Compose port of the Albums tab.
  *
@@ -436,6 +448,36 @@ fun AlbumsContent(
     val visibleArranged = if (showDevice) arrangement.arranged else emptyList()
     val visibleOthers = if (showDevice) arrangement.others else emptyList()
     val showOthersHeader = arrangement.hasArrangement && visibleOthers.isNotEmpty()
+    val visibleFolders = if (showDevice) folders.filter { it.parentFolderId == null } else emptyList()
+    val unifiedAlbumFolderItems = remember(visibleArranged, visibleOthers, visibleFolders, lastSort) {
+        val albums = visibleArranged + visibleOthers
+        val mixed = albums.map { LibraryAlbumFolderItem.AlbumEntry(it) } +
+            visibleFolders.map { LibraryAlbumFolderItem.FolderEntryItem(it) }
+        when (lastSort.kind) {
+            FilterKind.NAME -> {
+                val sorted = mixed.sortedBy {
+                    when (it) {
+                        is LibraryAlbumFolderItem.AlbumEntry -> it.album.label.lowercase()
+                        is LibraryAlbumFolderItem.FolderEntryItem -> it.folder.name.orEmpty().lowercase()
+                    }
+                }
+                if (lastSort.orderType == com.dot.gallery.domain.util.OrderType.Descending) sorted.reversed() else sorted
+            }
+            FilterKind.DATE, FilterKind.DATE_MODIFIED -> {
+                val sorted = mixed.sortedBy {
+                    when (it) {
+                        is LibraryAlbumFolderItem.AlbumEntry -> it.album.timestamp
+                        is LibraryAlbumFolderItem.FolderEntryItem -> it.folder.createdAt / 1000L
+                    }
+                }
+                if (lastSort.orderType == com.dot.gallery.domain.util.OrderType.Descending) sorted.reversed() else sorted
+            }
+            FilterKind.CUSTOM -> visibleArranged.map { LibraryAlbumFolderItem.AlbumEntry(it) } +
+                visibleFolders.sortedBy { it.name.orEmpty().lowercase() }
+                    .map { LibraryAlbumFolderItem.FolderEntryItem(it) } +
+                visibleOthers.map { LibraryAlbumFolderItem.AlbumEntry(it) }
+        }
+    }
     val canArrange = albumsState.value.albumSections.isEmpty() &&
             albumsState.value.albumsUnpinned.size > 1
     var arranging by rememberSaveable { mutableStateOf(false) }
