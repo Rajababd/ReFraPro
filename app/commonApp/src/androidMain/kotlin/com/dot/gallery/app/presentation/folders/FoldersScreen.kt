@@ -1011,6 +1011,98 @@ fun FoldersScreen(initialFolderId: Long? = null) {
     }
 
 
+    pendingContentLock?.let { prompt ->
+        AlertDialog(
+            onDismissRequest = {
+                pendingContentLock = null
+                contentLockPassword = ""
+                contentLockPasswordConfirm = ""
+                contentLockError = ""
+            },
+            title = { Text(if (prompt.isSetting) "Set content password" else prompt.title) },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    OutlinedTextField(
+                        value = contentLockPassword,
+                        onValueChange = { contentLockPassword = it; contentLockError = "" },
+                        label = { Text("Password") },
+                        singleLine = true,
+                        visualTransformation = PasswordVisualTransformation()
+                    )
+                    if (prompt.isSetting) {
+                        OutlinedTextField(
+                            value = contentLockPasswordConfirm,
+                            onValueChange = { contentLockPasswordConfirm = it; contentLockError = "" },
+                            label = { Text("Confirm password") },
+                            singleLine = true,
+                            visualTransformation = PasswordVisualTransformation()
+                        )
+                    }
+                    if (contentLockError.isNotBlank()) {
+                        Text(contentLockError, color = MaterialTheme.colorScheme.error)
+                    }
+                }
+            },
+            confirmButton = {
+                TextButton(
+                    enabled = contentLockPassword.isNotEmpty() &&
+                        (!prompt.isSetting || contentLockPasswordConfirm.isNotEmpty()),
+                    onClick = {
+                        scope.launch {
+                            if (prompt.isSetting) {
+                                if (contentLockPassword.length < 4) {
+                                    contentLockError = "Use at least 4 characters."
+                                } else if (contentLockPassword != contentLockPasswordConfirm) {
+                                    contentLockError = "Passwords do not match."
+                                } else {
+                                    VaultPasswordManager.setPassword(
+                                        context,
+                                        prompt.credentialId,
+                                        contentLockPassword,
+                                        VaultAuthType.PASSWORD
+                                    )
+                                    prompt.onAuthorized()
+                                    pendingContentLock = null
+                                    contentLockPassword = ""
+                                    contentLockPasswordConfirm = ""
+                                    contentLockError = ""
+                                }
+                            } else {
+                                when (VaultPasswordManager.verifyPassword(
+                                    context, prompt.credentialId, contentLockPassword
+                                )) {
+                                    VerifyResult.Success -> {
+                                        prompt.onAuthorized()
+                                        pendingContentLock = null
+                                        contentLockPassword = ""
+                                        contentLockError = ""
+                                    }
+                                    is VerifyResult.Failed, is VerifyResult.LockedOut ->
+                                        contentLockError = "Incorrect password."
+                                }
+                            }
+                        }
+                    }
+                ) { Text(if (prompt.isSetting) "Set password" else "Unlock") }
+            },
+            dismissButton = {
+                Row {
+                    if (!prompt.isSetting && contentBiometricState.isSupported) {
+                        TextButton(onClick = { contentBiometricState.authenticate() }) {
+                            Text("Use fingerprint")
+                        }
+                    }
+                    TextButton(onClick = {
+                        pendingContentLock = null
+                        contentLockPassword = ""
+                        contentLockPasswordConfirm = ""
+                        contentLockError = ""
+                    }) { Text("Cancel") }
+                }
+            }
+        )
+    }
+
     CollectionSheet(
         sheetState = collectionSheetState,
         mode = collectionSheetMode,
@@ -1610,6 +1702,23 @@ private fun FolderAlbumReferencesGridOrList(
 /** Native collection cover resolver, matching the original Albums screen. */
 private val folderCollectionThumbnailModel: CollectionThumbnailModel = { thumbnailMediaId ->
     ContentUris.withAppendedId(MediaStore.Files.getContentUri("external"), thumbnailMediaId)
+}
+
+private data class PendingFolderContentLock(
+    val credentialId: Uuid,
+    val title: String,
+    val isSetting: Boolean,
+    val onAuthorized: () -> Unit,
+)
+
+private fun folderContentCredentialUuid(kind: String, id: Long): Uuid {
+    val prefix = when (kind) {
+        "album" -> "00000002"
+        "group" -> "00000003"
+        else -> "00000004"
+    }
+    val suffix = id.toString(16).takeLast(12).padStart(12, '0')
+    return Uuid.parse("$prefix-0000-0000-0000-$suffix")
 }
 
 @Composable
