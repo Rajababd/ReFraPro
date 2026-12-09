@@ -152,6 +152,19 @@ fun AlbumsScreen(
     var newFolderName by rememberSaveable { mutableStateOf("") }
     var showAddToFolderSheet by rememberSaveable { mutableStateOf(false) }
     var pendingFolderAlbumIds by rememberSaveable { mutableStateOf(emptyList<Long>()) }
+    var folderActionTarget by remember { mutableStateOf<FolderEntry?>(null) }
+    var pendingFolderCoverId by rememberSaveable { mutableStateOf<Long?>(null) }
+    val folderCoverPicker = rememberLauncherForActivityResult(
+        contract = PickerActivityContract(mediaType = "image/*", allowMultiple = false)
+    ) { selectedUris ->
+        val mediaId = selectedUris.firstOrNull()?.let { uri ->
+            runCatching { android.net.Uri.parse(uri).lastPathSegment?.toLongOrNull() }.getOrNull()
+        }
+        pendingFolderCoverId?.let { folderId ->
+            folderViewModel.setFolderCoverMedia(folderId, activeProfileId, mediaId)
+        }
+        pendingFolderCoverId = null
+    }
     val collectionViewModel = injectViewModel<CollectionViewModel> { collectionViewModel }
     val collections by collectionViewModel.collectionsWithCount.collectAsStateWithLifecycle()
     var showProfileTargetSheet by rememberSaveable { mutableStateOf(false) }
@@ -191,13 +204,7 @@ fun AlbumsScreen(
                 } ?: emptyList()),
             )
         },
-        header = {
-            header?.invoke()
-            FolderEntriesHeader(
-                folders = folders,
-                onFolderClick = { folder -> eventHandler.navigate(Screen.FoldersScreen.folderId(folder.id)) }
-            )
-        },
+        header = header,
         minCellWidth = minCellWidth,
         onAlbumClick = onAlbumClick,
         onAlbumLongClick = onAlbumLongClick,
@@ -276,6 +283,11 @@ fun AlbumsScreen(
         },
         onMultiSelectModeChange = onMultiSelectModeChange,
         onCreateFolder = { showCreateFolderDialog = true },
+        folders = folders,
+        onFolderClick = { folder ->
+            eventHandler.navigate(Screen.FoldersScreen.folderId(folder.id))
+        },
+        onFolderLongClick = { folder -> folderActionTarget = folder },
         onAddAlbumsToCollection = null,
     )
     ProfileTargetSheet(
@@ -341,6 +353,31 @@ fun AlbumsScreen(
                     showCreateFolderDialog = false
                     newFolderName = ""
                 }) { Text("Cancel") }
+            }
+        )
+    }
+    folderActionTarget?.let { folder ->
+        AlertDialog(
+            onDismissRequest = { folderActionTarget = null },
+            title = { Text(folder.name.orEmpty()) },
+            text = { Text("Manage this folder's cover image.") },
+            confirmButton = {
+                TextButton(onClick = {
+                    pendingFolderCoverId = folder.id
+                    folderActionTarget = null
+                    folderCoverPicker.launch(null)
+                }) { Text("Set folder cover") }
+            },
+            dismissButton = {
+                Row {
+                    if (folder.coverMediaId != null) {
+                        TextButton(onClick = {
+                            folderViewModel.setFolderCoverMedia(folder.id, activeProfileId, null)
+                            folderActionTarget = null
+                        }) { Text("Remove cover") }
+                    }
+                    TextButton(onClick = { folderActionTarget = null }) { Text("Cancel") }
+                }
             }
         )
     }
