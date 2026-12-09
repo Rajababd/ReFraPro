@@ -629,7 +629,7 @@ fun FoldersScreen(initialFolderId: Long? = null) {
                                 folderSortMode = "NAME"
                                 showContentsSortMenu = false
                             })
-                            DropdownMenuItem(text = { Text("Sort by date created") }, onClick = {
+                            DropdownMenuItem(text = { Text("Sort by date") }, onClick = {
                                 folderSortMode = "DATE"
                                 showContentsSortMenu = false
                             })
