@@ -258,12 +258,17 @@ class AlbumsViewModel @Inject constructor(
         navigate(Screen.AlbumGroupViewScreen.groupId(group.group.id))
     }
 
-    fun createGroup(name: String, albumIds: List<Long>) {
+    fun createGroup(
+        name: String,
+        albumIds: List<Long>,
+        onCreated: ((Long) -> Unit)? = null
+    ) {
         viewModelScope.launch(Dispatchers.IO) {
             val groupId = repository.insertAlbumGroup(AlbumGroup(label = name))
-            albumIds.forEach { albumId ->
+            albumIds.distinct().forEach { albumId ->
                 repository.addAlbumToGroup(AlbumGroupMember(groupId = groupId, albumId = albumId))
             }
+            onCreated?.invoke(groupId)
         }
     }
 
