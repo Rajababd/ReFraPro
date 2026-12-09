@@ -123,7 +123,14 @@ fun TimelineContent(
     val headerReveal = rememberGalleryHeaderRevealState()
 
     var timelineFilter by remember(fixedMediaTypeFilter, filterProfileId) { mutableStateOf(TimelineFilter(mediaType = fixedMediaTypeFilter ?: MediaTypeFilter.ALL)) }
-    var timelineSort by rememberPreference(SettingsKeys.timelineSort)
+    // Keep the selected order responsive in this composition while the shared
+    // SettingsStore persists it. External changes (for example from Settings) are
+    // still observed and reconciled through the same preference flow.
+    val timelineSortPreference = rememberPreference(SettingsKeys.timelineSort)
+    var timelineSort by remember { mutableStateOf(timelineSortPreference.value) }
+    LaunchedEffect(timelineSortPreference.value) {
+        timelineSort = timelineSortPreference.value
+    }
     val customOrderKey = if (fixedMediaTypeFilter == MediaTypeFilter.VIDEOS) {
         SettingsKeys.videoTimelineCustomMediaOrder
     } else {
@@ -386,7 +393,10 @@ fun TimelineContent(
             }
             timelineFilter = if (fixedMediaTypeFilter == null) newFilter else newFilter.copy(mediaType = fixedMediaTypeFilter)
             onTagFilterChanged(newFilter.selectedTagIds)
+            // Update the visible timeline immediately; persistence is handled by
+            // the same typed preference observed by MediaDistributorImpl.
             timelineSort = newSort
+            timelineSortPreference.value = newSort
             if (sortChanged) scrollToTop.requestScrollToTop(scrollToTopRoute)
         }
     )
