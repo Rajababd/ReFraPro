@@ -1395,9 +1395,13 @@ private fun FolderCollectionCard(
     }
     val profileCollectionMedia by collectionMediaFlow.collectAsStateWithLifecycle()
     val profileScopedCollection = remember(collectionWithCount, profileCollectionMedia.media) {
+        val visibleIds = profileCollectionMedia.media.mapTo(hashSetOf()) { it.id }
+        val visibleCover = collectionWithCount.collection.coverMediaId
+            ?.takeIf { it in visibleIds }
+            ?: profileCollectionMedia.media.firstOrNull()?.id
         collectionWithCount.copy(
             mediaCount = profileCollectionMedia.media.size,
-            thumbnailMediaId = profileCollectionMedia.media.firstOrNull()?.id,
+            thumbnailMediaId = visibleCover,
             totalSize = profileCollectionMedia.media.sumOf { it.size }
         )
     }
