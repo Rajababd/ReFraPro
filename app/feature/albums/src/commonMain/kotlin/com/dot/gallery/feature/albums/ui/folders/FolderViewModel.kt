@@ -246,6 +246,30 @@ class FolderViewModel @Inject constructor(
         albumId: Long
     ): Boolean = repository.addAlbumToFolder(folderId, profileId, albumId)
 
+    fun observeCollectionReferences(folderId: Long, profileId: Long): Flow<List<FolderEntry>> =
+        repository.getFolderCollectionReferences(folderId, profileId)
+
+    fun observeGroupReferences(folderId: Long, profileId: Long): Flow<List<FolderEntry>> =
+        repository.getFolderGroupReferences(folderId, profileId)
+
+    suspend fun addCollectionNow(folderId: Long, profileId: Long, collectionId: Long): Boolean =
+        repository.addCollectionToFolder(folderId, profileId, collectionId)
+
+    suspend fun addGroupNow(folderId: Long, profileId: Long, groupId: Long): Boolean =
+        repository.addGroupToFolder(folderId, profileId, groupId)
+
+    fun removeCollection(folderId: Long, profileId: Long, entryId: Long) {
+        viewModelScope.launch(IODispatcher) {
+            repository.removeCollectionFromFolder(folderId, profileId, entryId)
+        }
+    }
+
+    fun removeGroup(folderId: Long, profileId: Long, entryId: Long) {
+        viewModelScope.launch(IODispatcher) {
+            repository.removeGroupFromFolder(folderId, profileId, entryId)
+        }
+    }
+
     fun removeAlbum(folderId: Long, profileId: Long, entryId: Long) {
         viewModelScope.launch(IODispatcher) {
             repository.removeAlbumFromFolder(folderId, profileId, entryId)
