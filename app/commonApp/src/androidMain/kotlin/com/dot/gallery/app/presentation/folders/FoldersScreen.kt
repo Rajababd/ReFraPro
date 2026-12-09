@@ -883,7 +883,7 @@ fun FoldersScreen(initialFolderId: Long? = null) {
                                 FolderGroupCard(
                                     group = group,
                                     displayMode = folderDisplayMode,
-                                    onOpen = { selected -> eventHandler.navigate(Screen.AlbumGroupViewScreen.groupId(selected.group.id)) },
+                                    onOpen = openGroup,
                                     onRename = { selected ->
                                         renameGroupTarget = selected
                                         groupSheetMode = "rename"
@@ -893,12 +893,14 @@ fun FoldersScreen(initialFolderId: Long? = null) {
                                         deleteGroupTarget = selected
                                         scope.launch { deleteGroupSheetState.show() }
                                     },
-                                    onEdit = { selected -> eventHandler.navigate(Screen.EditGroupScreen.groupId(selected.group.id)) },
+                                    onEdit = { selected -> if (selected.group.id !in lockedGroupIds) eventHandler.navigate(Screen.EditGroupScreen.groupId(selected.group.id)) },
                                     onRemoveFromFolder = {
                                         groupReferences.firstOrNull { it.albumId == group.group.id }?.let {
                                             folderViewModel.removeGroup(parentFolderId!!, profileId, it.id)
                                         }
-                                    }
+                                    },
+                                    isLocked = group.group.id in lockedGroupIds,
+                                    onToggleLock = toggleGroupLock
                                 )
                             }
                         }
