@@ -1130,22 +1130,52 @@ private fun FolderRow(
     onOpen: () -> Unit,
     onDelete: () -> Unit,
     onRename: () -> Unit,
-    onMove: () -> Unit
+    onMove: () -> Unit,
+    grid: Boolean = false,
 ) {
     Card(modifier = Modifier.fillMaxWidth()) {
-        Row(
-            modifier = Modifier.fillMaxWidth().clickable(onClick = onOpen).padding(14.dp),
-            horizontalArrangement = Arrangement.SpaceBetween
-        ) {
-            Column(modifier = Modifier.weight(1f)) {
-                Text(folder.name.orEmpty(), style = MaterialTheme.typography.titleMedium)
-                Text("Open folder", style = MaterialTheme.typography.bodySmall)
+        if (grid) {
+            Column(
+                modifier = Modifier.fillMaxWidth().clickable(onClick = onOpen).padding(10.dp),
+                horizontalAlignment = androidx.compose.ui.Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.spacedBy(6.dp),
+            ) {
+                Icon(
+                    imageVector = Icons.Outlined.CreateNewFolder,
+                    contentDescription = null,
+                    tint = MaterialTheme.colorScheme.primary,
+                    modifier = Modifier.size(36.dp),
+                )
+                Text(folder.name.orEmpty(), style = MaterialTheme.typography.titleSmall, maxLines = 2)
+                Surface(
+                    color = MaterialTheme.colorScheme.tertiaryContainer,
+                    contentColor = MaterialTheme.colorScheme.onTertiaryContainer,
+                    shape = RoundedCornerShape(6.dp),
+                ) {
+                    Text("Folder", modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp),
+                        style = MaterialTheme.typography.labelSmall)
+                }
+                Row(horizontalArrangement = Arrangement.spacedBy(2.dp)) {
+                    TextButton(onClick = onMove) { Text("Move") }
+                    TextButton(onClick = onRename) { Text("Rename") }
+                    TextButton(onClick = onDelete) { Text("Delete") }
+                }
             }
-            Column {
-                TextButton(onClick = onOpen) { Text("Open") }
-                TextButton(onClick = onMove) { Text("Move") }
-                TextButton(onClick = onRename) { Text("Rename") }
-                TextButton(onClick = onDelete) { Text("Delete") }
+        } else {
+            Row(
+                modifier = Modifier.fillMaxWidth().clickable(onClick = onOpen).padding(14.dp),
+                horizontalArrangement = Arrangement.SpaceBetween
+            ) {
+                Column(modifier = Modifier.weight(1f)) {
+                    Text(folder.name.orEmpty(), style = MaterialTheme.typography.titleMedium)
+                    Text("Folder · Open folder", style = MaterialTheme.typography.bodySmall)
+                }
+                Column {
+                    TextButton(onClick = onOpen) { Text("Open") }
+                    TextButton(onClick = onMove) { Text("Move") }
+                    TextButton(onClick = onRename) { Text("Rename") }
+                    TextButton(onClick = onDelete) { Text("Delete") }
+                }
             }
         }
     }
