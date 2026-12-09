@@ -437,7 +437,6 @@ fun FoldersScreen(initialFolderId: Long? = null) {
                                 },
                                 actionLabel = "Remove from folder",
                             )
-                            }
                         }
                     } else {
                         Text("Direct media placements", style = MaterialTheme.typography.titleSmall)
