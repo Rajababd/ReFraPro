@@ -6,6 +6,14 @@ package com.dot.gallery.app.presentation.folders
 import android.net.Uri
 import android.content.ContentUris
 import android.provider.MediaStore
+import androidx.datastore.preferences.core.stringSetPreferencesKey
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.input.PasswordVisualTransformation
+import com.dot.gallery.core.activeDataStore
+import com.dot.gallery.feature.vault.utils.VaultPasswordManager
+import com.dot.gallery.feature.vault.utils.rememberBiometricState
+import com.dot.gallery.feature.vault.domain.model.VerifyResult
+import kotlin.uuid.Uuid
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.compose.runtime.rememberCoroutineScope
@@ -108,6 +116,7 @@ fun FoldersScreen(initialFolderId: Long? = null) {
     val allCollections by collectionViewModel.collectionsWithCount.collectAsStateWithLifecycle()
     val albumsState by mediaDistributor.albumsFlow.collectAsStateWithLifecycle()
     val eventHandler = LocalEventHandler.current
+    val context = LocalContext.current
     val emptyMetadataState = remember { mutableStateOf(MediaMetadataState()) }
     val profileViewModel = injectViewModel<ProfileViewModel> { profileViewModel }
     val profileId by profileViewModel.activeProfileId.collectAsStateWithLifecycle()
@@ -206,6 +215,84 @@ fun FoldersScreen(initialFolderId: Long? = null) {
         parentFolderId?.let { folderViewModel.observeGroupReferences(it, profileId) }
             ?: kotlinx.coroutines.flow.flowOf(emptyList())
     }.collectAsStateWithLifecycle(initialValue = emptyList())
+    val lockedCollectionIds by remember(context) {
+        context.activeDataStore.data.map { prefs ->
+            prefs[stringSetPreferencesKey("locked_collection_ids")].orEmpty()
+                .mapNotNull(String::toLongOrNull).toSet()
+        }
+    }.collectAsStateWithLifecycle(emptySet())
+    val lockedGroupIds by remember(context) {
+        context.activeDataStore.data.map { prefs ->
+            prefs[stringSetPreferencesKey("locked_group_ids")].orEmpty()
+                .mapNotNull(String::toLongOrNull).toSet()
+        }
+    }.collectAsStateWithLifecycle(emptySet())
+    var pendingContentLock by remember { mutableStateOf<PendingFolderContentLock?>(null) }
+    var pendingBiometricOpen by remember { mutableStateOf<(() -> Unit)?>(null) }
+    var contentLockPassword by rememberSaveable { mutableStateOf("") }
+    var contentLockError by rememberSaveable { mutableStateOf("") }
+    var showContentLockSetup by remember { mutableStateOf(false) }
+    val contentBiometricState = rememberBiometricState(
+        title = "Biometric authentication",
+        subtitle = "Unlock this protected collection or group",
+        onSuccess = {
+            pendingContentLock?.onAuthorized()
+            pendingBiometricOpen?.invoke()
+            pendingContentLock = null
+            pendingBiometricOpen = null
+            contentLockPassword = ""
+            contentLockError = ""
+        },
+        onFailed = { contentLockError = "Authentication failed. Try again." }
+    )
+    val openCollection: (CollectionWithCount) -> Unit = { item ->
+        val navigate = { eventHandler.navigate(Screen.CollectionViewScreen.collectionId(item.collection.id)) }
+        if (item.collection.id !in lockedCollectionIds) {
+            navigate()
+        } else {
+            scope.launch {
+                val credentialId = folderContentCredentialUuid("collection", item.collection.id)
+                contentLockPassword = ""
+                contentLockError = ""
+                if (VaultPasswordManager.hasCustomPassword(context, credentialId)) {
+                    pendingContentLock = PendingFolderContentLock(
+                        credentialId = credentialId,
+                        title = item.collection.label,
+                        onAuthorized = navigate
+                    )
+                } else if (contentBiometricState.isSupported) {
+                    pendingBiometricOpen = navigate
+                    contentBiometricState.authenticate()
+                } else {
+                    showContentLockSetup = true
+                }
+            }
+        }
+    }
+    val openGroup: (AlbumGroupWithAlbums) -> Unit = { item ->
+        val navigate = { eventHandler.navigate(Screen.AlbumGroupViewScreen.groupId(item.group.id)) }
+        if (item.group.id !in lockedGroupIds) {
+            navigate()
+        } else {
+            scope.launch {
+                val credentialId = folderContentCredentialUuid("group", item.group.id)
+                contentLockPassword = ""
+                contentLockError = ""
+                if (VaultPasswordManager.hasCustomPassword(context, credentialId)) {
+                    pendingContentLock = PendingFolderContentLock(
+                        credentialId = credentialId,
+                        title = item.group.label,
+                        onAuthorized = navigate
+                    )
+                } else if (contentBiometricState.isSupported) {
+                    pendingBiometricOpen = navigate
+                    contentBiometricState.authenticate()
+                } else {
+                    showContentLockSetup = true
+                }
+            }
+        }
+    }
     val linkedCollectionIds = remember(collectionReferences) {
         collectionReferences.mapNotNull { it.mediaId }.toSet()
     }
