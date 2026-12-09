@@ -1034,91 +1034,57 @@ fun AlbumsContent(
                             }
                         }
 
-                        // Unpinned albums (flat list, when sections are disabled) - LIST view:
-                        // the arranged block first, then the unarranged ones under "Others".
+                        // Albums and top-level folders share one sortable library sequence.
                         items(
-                            items = visibleArranged,
-                            key = { "album_list_${it.id}" }
-                        ) { item ->
-                            AlbumRowComponent(
-                                modifier = Modifier
-                                    .animateItem(),
-                                thumbnailModifier = Modifier
-                                    .mediaSharedElement(
+                            items = unifiedAlbumFolderItems,
+                            key = { "list_${it.key}" }
+                        ) { entry ->
+                            when (entry) {
+                                is LibraryAlbumFolderItem.AlbumEntry -> {
+                                    val item = entry.album
+                                    AlbumRowComponent(
+                                        modifier = Modifier.animateItem(),
+                                        thumbnailModifier = Modifier.mediaSharedElement(
+                                            album = item,
+                                            animatedVisibilityScope = animatedContentScope
+                                        ),
                                         album = item,
-                                        animatedVisibilityScope = animatedContentScope
-                                    ),
-                                album = item,
-                                onItemClick = handleAlbumClick,
-                                onSelectMultiple = if (item.relativePath.startsWith("cloud/")) null else startAlbumSelection,
-                                isSelected = item.id in selectedAlbumIds,
-                                onAddToProfile = if (item.relativePath.startsWith("cloud/")) null else onAddAlbumToProfile,
-                                onRemoveFromProfile = if (item.relativePath.startsWith("cloud/")) null else onRemoveAlbumFromProfile,
-                                            onAddToFolder = if (item.relativePath.startsWith("cloud/")) null else onAddAlbumToFolder,
-                                onTogglePinClick = if (multiSelectAlbums) null else onAlbumLongClick,
-                                onMoveAlbumToTrash = onMoveAlbumToTrash,
-                                onToggleIgnoreClick = onIgnoreAlbum,
-                                onToggleLockClick = onLockAlbum,
-                                onAddToGroup = onAddToGroup,
-                                onMoveToSection = onMoveToSection,
-                                onToggleMergeSubfolders = onToggleMergeSubfolders,
-                                onMergeParentSubfolders = onMergeParentSubfolders,
-                                onToggleMergedSubfolderDisplayMode = onToggleMergedSubfolderDisplayMode,
-                                isMergedSubfolder = item.id in mergedSubfolderIds,
-                                isSubGallery = item.id in subGalleryIds,
-                                supportsTrash = supportsTrash,
-                                thumbnailActions = thumbnailActions,
-                                providerIcon = providerIcon,
-                            )
-                        }
-
-                        if (showOthersHeader) {
-                            item(key = "othersHeader_list") {
-                                Text(
-                                    modifier = Modifier
-                                        .animateItem()
-                                        .padding(horizontal = 8.dp)
-                                        .padding(vertical = 24.dp),
-                                    text = stringResource(Res.string.albums_others_section),
-                                    style = MaterialTheme.typography.bodyLarge,
-                                    fontWeight = FontWeight.Medium
-                                )
+                                        onItemClick = handleAlbumClick,
+                                        onSelectMultiple = if (item.relativePath.startsWith("cloud/")) null else startAlbumSelection,
+                                        isSelected = item.id in selectedAlbumIds,
+                                        onAddToProfile = if (item.relativePath.startsWith("cloud/")) null else onAddAlbumToProfile,
+                                        onRemoveFromProfile = if (item.relativePath.startsWith("cloud/")) null else onRemoveAlbumFromProfile,
+                                        onAddToFolder = if (item.relativePath.startsWith("cloud/")) null else onAddAlbumToFolder,
+                                        onTogglePinClick = if (multiSelectAlbums) null else onAlbumLongClick,
+                                        onMoveAlbumToTrash = onMoveAlbumToTrash,
+                                        onToggleIgnoreClick = onIgnoreAlbum,
+                                        onToggleLockClick = onLockAlbum,
+                                        onAddToGroup = onAddToGroup,
+                                        onMoveToSection = onMoveToSection,
+                                        onToggleMergeSubfolders = onToggleMergeSubfolders,
+                                        onMergeParentSubfolders = onMergeParentSubfolders,
+                                        onToggleMergedSubfolderDisplayMode = onToggleMergedSubfolderDisplayMode,
+                                        isMergedSubfolder = item.id in mergedSubfolderIds,
+                                        isSubGallery = item.id in subGalleryIds,
+                                        supportsTrash = supportsTrash,
+                                        thumbnailActions = thumbnailActions,
+                                        providerIcon = providerIcon,
+                                    )
+                                }
+                                is LibraryAlbumFolderItem.FolderEntryItem -> {
+                                    val folder = entry.folder
+                                    FolderLibraryComponent(
+                                        modifier = Modifier.animateItem(),
+                                        folder = folder,
+                                        cover = folder.coverMediaId?.let { id ->
+                                            mediaState.value.media.firstOrNull { it.id == id }
+                                        },
+                                        grid = false,
+                                        onClick = { onFolderClick(folder) },
+                                        onLongClick = { onFolderLongClick(folder) },
+                                    )
+                                }
                             }
-                        }
-                        items(
-                            items = visibleOthers,
-                            key = { "album_list_${it.id}" }
-                        ) { item ->
-                            AlbumRowComponent(
-                                modifier = Modifier
-                                    .animateItem(),
-                                thumbnailModifier = Modifier
-                                    .mediaSharedElement(
-                                        album = item,
-                                        animatedVisibilityScope = animatedContentScope
-                                    ),
-                                album = item,
-                                onItemClick = handleAlbumClick,
-                                onSelectMultiple = if (item.relativePath.startsWith("cloud/")) null else startAlbumSelection,
-                                isSelected = item.id in selectedAlbumIds,
-                                onAddToProfile = if (item.relativePath.startsWith("cloud/")) null else onAddAlbumToProfile,
-                                onRemoveFromProfile = if (item.relativePath.startsWith("cloud/")) null else onRemoveAlbumFromProfile,
-                                            onAddToFolder = if (item.relativePath.startsWith("cloud/")) null else onAddAlbumToFolder,
-                                onTogglePinClick = if (multiSelectAlbums) null else onAlbumLongClick,
-                                onMoveAlbumToTrash = onMoveAlbumToTrash,
-                                onToggleIgnoreClick = onIgnoreAlbum,
-                                onToggleLockClick = onLockAlbum,
-                                onAddToGroup = onAddToGroup,
-                                onMoveToSection = onMoveToSection,
-                                onToggleMergeSubfolders = onToggleMergeSubfolders,
-                                onMergeParentSubfolders = onMergeParentSubfolders,
-                                onToggleMergedSubfolderDisplayMode = onToggleMergedSubfolderDisplayMode,
-                                isMergedSubfolder = item.id in mergedSubfolderIds,
-                                isSubGallery = item.id in subGalleryIds,
-                                supportsTrash = supportsTrash,
-                                thumbnailActions = thumbnailActions,
-                                providerIcon = providerIcon,
-                            )
                         }
 
                         items(
