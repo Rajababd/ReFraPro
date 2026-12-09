@@ -1801,8 +1801,10 @@ private fun FolderCollectionCard(
                 onToggleLock = onToggleLock,
             )
         }
-        TextButton(onClick = onRemoveFromFolder) {
-            Text("Remove from folder")
+        if (!isLocked) {
+            TextButton(onClick = onRemoveFromFolder) {
+                Text("Remove from folder")
+            }
         }
     }
 }
@@ -1841,8 +1843,10 @@ private fun FolderGroupCard(
                 onToggleLock = onToggleLock,
             )
         }
-        TextButton(onClick = onRemoveFromFolder) {
-            Text("Remove from folder")
+        if (!isLocked) {
+            TextButton(onClick = onRemoveFromFolder) {
+                Text("Remove from folder")
+            }
         }
     }
 }
