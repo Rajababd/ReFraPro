@@ -197,11 +197,13 @@ class PickerActivity : FragmentActivity() {
         }
     }
 
-    private fun sendMediaAsResult(selectedMedia: List<Uri>) {
+    private fun sendMediaAsResult(selectedMedia: List<Uri>, selectedAlbumIds: Set<Long>) {
         if (!exportAsMedia) {
+            if (selectedMedia.isEmpty()) return
             val newIntent = Intent().apply {
                 addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
                 data = selectedMedia[0]
+                putExtra(SELECTED_ALBUM_IDS, selectedAlbumIds.toLongArray())
             }
             if (selectedMedia.size == 1)
                 setResult(RESULT_OK, newIntent)
@@ -229,5 +231,6 @@ class PickerActivity : FragmentActivity() {
         const val EXPORT_AS_MEDIA = "EXPORT_AS_MEDIA"
         const val MEDIA_LIST = "MEDIA_LIST"
         const val EXCLUDED_VAULT_UUID = "EXCLUDED_VAULT_UUID"
+        const val SELECTED_ALBUM_IDS = "SELECTED_ALBUM_IDS"
     }
 }
