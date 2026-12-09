@@ -7,9 +7,10 @@ import android.net.Uri
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.compose.runtime.rememberCoroutineScope
-import com.dot.gallery.app.presentation.picker.PickerActivityContract
+import com.dot.gallery.app.presentation.picker.FolderPickerActivityContract
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.first
 
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.clickable
@@ -118,11 +119,23 @@ fun FoldersScreen(initialFolderId: Long? = null) {
     var showMediaProfileError by remember { mutableStateOf(false) }
     val scope = rememberCoroutineScope()
     val mediaPicker = rememberLauncherForActivityResult(
-        contract = PickerActivityContract(mediaType = "*/*", allowMultiple = true)
-    ) { selectedUris ->
-        pendingMediaIds = selectedUris.mapNotNull { uri ->
-            runCatching { Uri.parse(uri).lastPathSegment?.toLongOrNull() }.getOrNull()
-        }.distinct()
+        contract = FolderPickerActivityContract()
+    ) { result ->
+        scope.launch {
+            val folderId = parentFolderId ?: return@launch
+            val albumIds = result.albumIds.distinct()
+            albumIds.forEach { albumId ->
+                folderViewModel.addAlbumNow(folderId, profileId, albumId)
+            }
+            val mediaAlreadyInSelectedAlbums = albumIds.flatMap { albumId ->
+                runCatching {
+                    folderViewModel.observeAlbumMediaRaw(albumId).first { it.isNotEmpty() }.map { it.id }
+                }.getOrDefault(emptyList())
+            }.toSet()
+            pendingMediaIds = result.mediaUris.mapNotNull { uri ->
+                runCatching { Uri.parse(uri).lastPathSegment?.toLongOrNull() }.getOrNull()
+            }.distinct().filterNot { it in mediaAlreadyInSelectedAlbums }
+        }
     }
 
     val folders by remember(profileId, parentFolderId) {
