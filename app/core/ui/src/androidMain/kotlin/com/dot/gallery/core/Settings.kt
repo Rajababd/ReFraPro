@@ -864,14 +864,9 @@ object Settings {
         fun getSecureMode(context: Context) =
             context.activeDataStore.data.map { it[SECURE_MODE] ?: false }
 
-        private val TIMELINE_SORT = stringPreferencesKey("timeline_sort_obj")
-
         fun getTimelineSortFlow(context: Context): Flow<Album.LastSort> =
-            context.activeDataStore.data.map { prefs ->
-                prefs[TIMELINE_SORT]?.let {
-                    runCatching { Json.decodeFromString<Album.LastSort>(it) }.getOrNull()
-                } ?: Album.LastSort(OrderType.Descending, FilterKind.DATE)
-            }
+            com.dot.gallery.domain.settings.DataStoreSettingsStore(context.activeDataStore)
+                .observe(SettingsKeys.timelineSort)
 
         @Composable
         fun rememberTimelineSort() =
