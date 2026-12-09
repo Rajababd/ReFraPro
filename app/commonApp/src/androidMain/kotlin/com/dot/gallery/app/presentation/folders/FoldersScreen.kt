@@ -415,11 +415,16 @@ fun FoldersScreen(initialFolderId: Long? = null) {
             .sortedByDescending { it.collection.isPinned }
     }
     val folderGroups = remember(
-        albumsState.albumGroups, linkedGroupIds, visibleAlbumIds, folderSortMode, folderSortAscending
+        albumsState.albumGroups, linkedGroupIds, visibleAlbumIds, lockedGroupIds, folderSortMode, folderSortAscending
     ) {
         val linked = albumsState.albumGroups
             .filter { it.group.id in linkedGroupIds }
-            .map { group -> group.copy(albums = group.albums.filter { it.id in visibleAlbumIds }) }
+            .map { group ->
+                group.copy(
+                    albums = if (group.group.id in lockedGroupIds) emptyList()
+                    else group.albums.filter { it.id in visibleAlbumIds }
+                )
+            }
         val sorted = if (folderSortMode == "DATE") linked.sortedBy { it.group.timestamp }
         else linked.sortedBy { it.group.label.lowercase() }
         if (folderSortAscending) sorted else sorted.reversed()
@@ -1770,9 +1775,9 @@ private fun FolderCollectionCard(
             ?.takeIf { it in visibleIds }
             ?: profileCollectionMedia.media.firstOrNull()?.id
         collectionWithCount.copy(
-            mediaCount = profileCollectionMedia.media.size,
-            thumbnailMediaId = visibleCover,
-            totalSize = profileCollectionMedia.media.sumOf { it.size }
+            mediaCount = if (isLocked) 0 else profileCollectionMedia.media.size,
+            thumbnailMediaId = if (isLocked) null else visibleCover,
+            totalSize = if (isLocked) 0L else profileCollectionMedia.media.sumOf { it.size }
         )
     }
     Column {
