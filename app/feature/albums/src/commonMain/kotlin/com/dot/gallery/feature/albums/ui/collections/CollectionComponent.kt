@@ -28,6 +28,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Collections
 import androidx.compose.material.icons.outlined.Delete
 import androidx.compose.material.icons.outlined.Edit
+import androidx.compose.material.icons.outlined.Folder
 import androidx.compose.material.icons.outlined.Lock
 import androidx.compose.material.icons.outlined.LockOpen
 import androidx.compose.material.icons.outlined.LibraryAdd
@@ -82,6 +83,7 @@ fun CollectionComponent(
     onDelete: ((CollectionWithCount) -> Unit)? = null,
     onTogglePin: ((CollectionWithCount) -> Unit)? = null,
     onEditAlbums: ((CollectionWithCount) -> Unit)? = null,
+    onRemoveFromFolder: ((CollectionWithCount) -> Unit)? = null,
     collectionThumbnailModel: CollectionThumbnailModel = { null },
     isLocked: Boolean = false,
     onToggleLock: ((CollectionWithCount) -> Unit)? = null,
@@ -105,7 +107,7 @@ fun CollectionComponent(
     val tertiaryContainer = MaterialTheme.colorScheme.tertiaryContainer
     val onTertiaryContainer = MaterialTheme.colorScheme.onTertiaryContainer
 
-    val optionList = remember(collection.isPinned, onRename, onDelete, onTogglePin, onEditAlbums, isLocked, onToggleLock) {
+    val optionList = remember(collection.isPinned, onRename, onDelete, onTogglePin, onEditAlbums, onRemoveFromFolder, isLocked, onToggleLock) {
         mutableListOf(
             OptionItem(
                 icon = Icons.Outlined.LibraryAdd,
@@ -172,7 +174,24 @@ fun CollectionComponent(
                     }
                 }
             )
-        ).toMutableStateList()
+        ).apply {
+            if (onRemoveFromFolder != null && !isLocked) {
+                add(
+                    OptionItem(
+                        icon = Icons.Outlined.Folder,
+                        text = "Remove from folder",
+                        containerColor = secondaryContainer,
+                        contentColor = onSecondaryContainer,
+                        onClick = {
+                            scope.launch {
+                                appBottomSheetState.hide()
+                                onRemoveFromFolder.invoke(collectionWithCount)
+                            }
+                        }
+                    )
+                )
+            }
+        }.toMutableStateList()
     }
 
     OptionSheet(
