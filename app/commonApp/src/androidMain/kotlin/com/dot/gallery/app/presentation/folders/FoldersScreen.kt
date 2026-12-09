@@ -20,9 +20,12 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.grid.GridCells
+import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.itemsIndexed
@@ -95,6 +98,7 @@ fun FoldersScreen(initialFolderId: Long? = null) {
     var showContentsSortMenu by remember { mutableStateOf(false) }
     var folderSortMode by rememberSaveable { mutableStateOf("NAME") }
     var folderSortAscending by rememberSaveable { mutableStateOf(true) }
+    var folderDisplayMode by rememberSaveable { mutableStateOf("GRID") }
     var showCreateDialog by rememberSaveable { mutableStateOf(false) }
     var showDeleteDialog by remember { mutableStateOf<FolderEntry?>(null) }
     var showAlbumDialog by remember { mutableStateOf(false) }
@@ -334,6 +338,14 @@ fun FoldersScreen(initialFolderId: Long? = null) {
                                 Text(if (folderSortAscending) "Ascending" else "Descending")
                             }, onClick = {
                                 folderSortAscending = !folderSortAscending
+                                showContentsSortMenu = false
+                            })
+                            DropdownMenuItem(text = { Text("Grid view") }, onClick = {
+                                folderDisplayMode = "GRID"
+                                showContentsSortMenu = false
+                            })
+                            DropdownMenuItem(text = { Text("List view") }, onClick = {
+                                folderDisplayMode = "LIST"
                                 showContentsSortMenu = false
                             })
                             if (parentFolderId != null) {
