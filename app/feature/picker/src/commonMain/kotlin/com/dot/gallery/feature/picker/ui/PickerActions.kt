@@ -45,5 +45,9 @@ data class PickerActions(
      * pick; [onProgress] drives the preparing dialog. Returns `false` when
      * nothing could be prepared so the content can surface a toast.
      */
-    val onPickConfirmed: suspend (selected: List<Media>, onProgress: (done: Int, total: Int) -> Unit) -> Boolean,
+    val onPickConfirmed: suspend (
+        selected: List<Media>,
+        selectedAlbumIds: Set<Long>,
+        onProgress: (done: Int, total: Int) -> Unit
+    ) -> Boolean,
 )
