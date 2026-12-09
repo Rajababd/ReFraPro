@@ -249,6 +249,7 @@ fun <T : Media> MosaicMediaGrid(
     sharedTransitionScope: SharedTransitionScope,
     animatedContentScope: AnimatedContentScope,
     onRetry: (() -> Unit)? = null,
+    animateItemChanges: Boolean = true,
     onMediaClick: @DisallowComposableCalls (media: T) -> Unit
 ) {
     LaunchedEffect(gridState.isScrollInProgress) {
@@ -302,7 +303,7 @@ fun <T : Media> MosaicMediaGrid(
     // ArrayIndexOutOfBoundsException in the draw pass. canScroll is false exactly
     // while zooming, so suppress item animations then and let the animator
     // rebuild cleanly once the new column count is stable.
-    val animateItems = canScroll
+    val animateItems = canScroll && animateItemChanges
     val selector = LocalMediaSelector.current
     val isSelectionActive by selector.isSelectionActive.collectAsStateWithLifecycle()
     val selectedMedia = selector.selectedMedia.collectAsStateWithLifecycle()
