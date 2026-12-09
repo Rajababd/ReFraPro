@@ -84,6 +84,7 @@ fun AlbumGroupViewContent(
     onRemoveFromGroup: (Album) -> Unit,
     onRenameGroup: (AlbumGroupWithAlbums) -> Unit,
     onAddAlbums: ((groupId: Long) -> Unit)? = null,
+    visibleAlbumIds: Set<Long>? = null,
     supportsTrash: Boolean = true,
     thumbnailActions: AlbumThumbnailActions? = null,
     sharedTransitionScope: SharedTransitionScope,
@@ -93,7 +94,9 @@ fun AlbumGroupViewContent(
     val albumsState by distributor.albumsFlow.collectAsState()
 
     val group = albumsState.albumGroups.find { it.group.id == groupId }
-    val groupAlbums = group?.albums ?: emptyList()
+    val groupAlbums = group?.albums
+        ?.filter { visibleAlbumIds == null || it.id in visibleAlbumIds }
+        ?: emptyList()
     val title = group?.group?.label.orEmpty()
 
     val hazeState = LocalHazeState.current
