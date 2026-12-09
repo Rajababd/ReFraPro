@@ -34,7 +34,7 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
-import androidx.compose.material.icons.outlined.AddPhotoAlternate
+import androidx.compose.material.icons.outlined.PhotoLibrary
 import androidx.compose.material.icons.outlined.CreateNewFolder
 import androidx.compose.material.icons.automirrored.outlined.Sort
 import androidx.compose.material3.Icon
@@ -381,7 +381,7 @@ fun FoldersScreen(initialFolderId: Long? = null) {
                     }
                     if (parentFolderId != null) {
                         IconButton(onClick = { mediaPicker.launch(null) }) {
-                            Icon(Icons.Outlined.AddPhotoAlternate, contentDescription = "Add media")
+                            Icon(Icons.Outlined.PhotoLibrary, contentDescription = "Add media")
                         }
                     }
                 }
