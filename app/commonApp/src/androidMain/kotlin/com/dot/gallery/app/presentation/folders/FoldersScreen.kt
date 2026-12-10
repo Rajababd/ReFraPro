@@ -495,6 +495,15 @@ fun FoldersScreen(initialFolderId: Long? = null) {
         else filtered.sortedBy { it.label.lowercase() }
         if (folderSortAscending) sorted else sorted.reversed()
     }
+    val visibleDirectPlacements = remember(
+        placements, directMedia, visibleMediaIds, folderSortMode, folderSortAscending
+    ) {
+        val filtered = placements.zip(directMedia).filter { (_, media) -> media.id in visibleMediaIds }
+        val sorted = if (folderSortMode == "DATE") {
+            filtered.sortedBy { it.second.timestamp }
+        } else filtered.sortedBy { it.second.label.lowercase() }
+        if (folderSortAscending) sorted else sorted.reversed()
+    }
     val folderSelectionMedia = remember(visibleRecursiveMedia, visibleExcludedMedia, visibleDirectPlacements) {
         (visibleRecursiveMedia.map { it.media } + visibleDirectPlacements.map { it.second } + visibleExcludedMedia)
             .distinctBy { it.id }
@@ -504,15 +513,6 @@ fun FoldersScreen(initialFolderId: Long? = null) {
     }
     val selectedFolderMedia = remember(folderSelectionMediaState, selectedMediaIds) {
         folderSelectionMediaState.media.filter { it.id in selectedMediaIds }.toMutableStateList()
-    }
-    val visibleDirectPlacements = remember(
-        placements, directMedia, visibleMediaIds, folderSortMode, folderSortAscending
-    ) {
-        val filtered = placements.zip(directMedia).filter { (_, media) -> media.id in visibleMediaIds }
-        val sorted = if (folderSortMode == "DATE") {
-            filtered.sortedBy { it.second.timestamp }
-        } else filtered.sortedBy { it.second.label.lowercase() }
-        if (folderSortAscending) sorted else sorted.reversed()
     }
     val sortedFolders = remember(folders, folderSortMode, folderSortAscending) {
         val sorted = when (folderSortMode) {
@@ -527,6 +527,10 @@ fun FoldersScreen(initialFolderId: Long? = null) {
             else -> childFolders.sortedBy { it.name.orEmpty().lowercase() }
         }
         if (folderSortAscending) sorted else sorted.reversed()
+    }
+
+    LaunchedEffect(parentFolderId) {
+        mediaSelector.clearSelection()
     }
 
     LaunchedEffect(profileId) {
@@ -788,7 +792,7 @@ fun FoldersScreen(initialFolderId: Long? = null) {
                     if (currentFolder?.includeDescendantMedia != true) {
                         Text("Media from linked albums", style = MaterialTheme.typography.titleSmall)
                         if (visibleAlbumReferences.isEmpty()) {
-                            Text("Link albums from the Groups tab to include their current media here.")
+                            Text("Link albums from the Albums tab to include their current media here.")
                         } else {
                             visibleAlbumReferences.forEach { reference ->
                                 val albumId = reference.albumId ?: return@forEach
@@ -1961,8 +1965,8 @@ private fun FolderRow(
     val orderedMedia = remember(folderMedia, folder.mediaSortMode) {
         when (folder.mediaSortMode) {
             "NAME_ASC" -> folderMedia.sortedBy { it.media.label.lowercase() }
-            "CAPTURE_DESC" -> folderMedia.sortedByDescending { it.media.timestamp }
-            "MODIFIED_DESC", "ADDED_DESC" -> folderMedia.sortedByDescending { it.media.timestamp }
+            "CAPTURE_DESC", "MODIFIED_DESC" -> folderMedia.sortedByDescending { it.media.timestamp }
+            "ADDED_DESC" -> folderMedia.sortedByDescending { it.entryId }
             else -> folderMedia
         }.map { it.media }.distinctBy { it.id }
     }
