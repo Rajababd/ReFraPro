@@ -49,6 +49,9 @@ import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.outlined.PhotoLibrary
 import androidx.compose.material.icons.outlined.AddCircleOutline
 import androidx.compose.material.icons.outlined.CheckCircle
+import androidx.compose.material.icons.outlined.Wallpaper
+import androidx.compose.material.icons.outlined.Edit
+import androidx.compose.material.icons.outlined.Delete
 import androidx.compose.material.icons.outlined.CreateNewFolder
 import androidx.compose.material.icons.automirrored.outlined.Sort
 import androidx.compose.material3.Icon
@@ -98,6 +101,9 @@ import com.dot.gallery.domain.model.AlbumGroupWithAlbums
 import com.dot.gallery.core.navigate
 import com.dot.gallery.core.presentation.util.Screen
 import com.dot.gallery.core.presentation.components.MediaImage
+import com.dot.gallery.core.presentation.components.OptionItem
+import com.dot.gallery.core.presentation.components.OptionSheet
+import com.dot.gallery.core.ui.util.rememberAppBottomSheetState
 import com.dot.gallery.data.model.MediaMetadataState
 import com.dot.gallery.domain.model.UriMedia
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -139,6 +145,7 @@ fun FoldersScreen(initialFolderId: Long? = null) {
     var folderDisplayMode by rememberSaveable { mutableStateOf("GRID") }
     var showCreateDialog by rememberSaveable { mutableStateOf(false) }
     var showDeleteDialog by remember { mutableStateOf<FolderEntry?>(null) }
+    var folderCoverTarget by remember { mutableStateOf<FolderEntry?>(null) }
     var showAlbumDialog by remember { mutableStateOf(false) }
     var selectedFolderAlbumIds by remember { mutableStateOf(emptySet<Long>()) }
     var selectedFolderMediaIds by remember { mutableStateOf(emptySet<Long>()) }
@@ -190,6 +197,12 @@ fun FoldersScreen(initialFolderId: Long? = null) {
 
     val folders by remember(profileId, parentFolderId) {
         folderViewModel.observeFolders(profileId, parentFolderId)
+    }.collectAsStateWithLifecycle(initialValue = emptyList())
+    val folderCoverCandidates by remember(folderCoverTarget?.id, profileId) {
+        folderCoverTarget?.let { target ->
+            folderViewModel.observeRecursiveMedia(target.id, profileId)
+                .map { occurrences -> occurrences.map { it.media }.distinctBy { it.id } }
+        } ?: kotlinx.coroutines.flow.flowOf(emptyList())
     }.collectAsStateWithLifecycle(initialValue = emptyList())
     val currentFolder by remember(parentFolderId, profileId) {
         parentFolderId?.let { folderViewModel.observeFolder(it, profileId) }
@@ -991,6 +1004,11 @@ fun FoldersScreen(initialFolderId: Long? = null) {
                                 moveDestinations = all.filter { it.id != child.id && it.id !in descendants }
                             }
                         },
+                        onSetCover = { folderCoverTarget = it },
+                        profileId = profileId,
+                        folderViewModel = folderViewModel,
+                        metadataState = emptyMetadataState,
+                        eventHandler = eventHandler,
                     )
                     Text("Linked device albums", style = MaterialTheme.typography.titleSmall)
                     if (visibleAlbumReferences.isEmpty()) Text("No linked albums.")
@@ -1043,6 +1061,11 @@ fun FoldersScreen(initialFolderId: Long? = null) {
                                 moveDestinations = all.filter { it.id != folder.id && it.id !in descendants }
                             }
                         },
+                        onSetCover = { folderCoverTarget = it },
+                        profileId = profileId,
+                        folderViewModel = folderViewModel,
+                        metadataState = emptyMetadataState,
+                        eventHandler = eventHandler,
                     )
                 }
             }
@@ -1515,6 +1538,46 @@ fun FoldersScreen(initialFolderId: Long? = null) {
         )
     }
 
+    folderCoverTarget?.let { target ->
+        AlertDialog(
+            onDismissRequest = { folderCoverTarget = null },
+            title = { Text("Choose folder cover") },
+            text = {
+                if (folderCoverCandidates.isEmpty()) {
+                    Text("This folder has no visible photos or videos to use as a cover.")
+                } else {
+                    LazyColumn {
+                        items(folderCoverCandidates, key = { it.id }) { media ->
+                            Row(
+                                modifier = Modifier.fillMaxWidth().clickable {
+                                    folderViewModel.setFolderCoverMedia(target.id, profileId, media.id)
+                                    folderCoverTarget = null
+                                }.padding(vertical = 6.dp),
+                                verticalAlignment = androidx.compose.ui.Alignment.CenterVertically
+                            ) {
+                                FolderMediaThumbnail(media, emptyMetadataState, eventHandler)
+                                Text(media.label, modifier = Modifier.weight(1f).padding(horizontal = 10.dp), maxLines = 1)
+                                if (target.coverMediaId == media.id) {
+                                    Icon(Icons.Outlined.CheckCircle, contentDescription = "Current cover",
+                                        tint = MaterialTheme.colorScheme.primary)
+                                }
+                            }
+                        }
+                    }
+                }
+            },
+            confirmButton = {
+                TextButton(onClick = {
+                    folderViewModel.setFolderCoverMedia(target.id, profileId, null)
+                    folderCoverTarget = null
+                }) { Text("Use automatic cover") }
+            },
+            dismissButton = {
+                TextButton(onClick = { folderCoverTarget = null }) { Text("Cancel") }
+            }
+        )
+    }
+
     if (showAlbumDialog && parentFolderId != null) {
         val linkedIds = albumReferences.mapNotNull { it.albumId }.toSet()
         val availableAlbums = visibleAlbums.filter { isSelectableCollectionAlbumId(it.id) && it.id !in linkedIds }
@@ -1682,6 +1745,11 @@ private fun FolderEntriesGridOrList(
     onDelete: (FolderEntry) -> Unit,
     onRename: (FolderEntry) -> Unit,
     onMove: (FolderEntry) -> Unit,
+    onSetCover: (FolderEntry) -> Unit,
+    profileId: Long,
+    folderViewModel: FolderViewModel,
+    metadataState: androidx.compose.runtime.State<MediaMetadataState>,
+    eventHandler: com.dot.gallery.domain.util.EventHandler,
 ) {
     if (displayMode == "GRID") {
         LazyVerticalGrid(
@@ -1691,8 +1759,19 @@ private fun FolderEntriesGridOrList(
             horizontalArrangement = Arrangement.spacedBy(8.dp),
         ) {
             items(folders, key = { it.id }) { folder ->
-                FolderRow(folder, onOpen = { onOpen(folder) }, onDelete = { onDelete(folder) },
-                    onRename = { onRename(folder) }, onMove = { onMove(folder) }, grid = true)
+                FolderRow(
+                    folder = folder,
+                    profileId = profileId,
+                    folderViewModel = folderViewModel,
+                    metadataState = metadataState,
+                    eventHandler = eventHandler,
+                    onOpen = { onOpen(folder) },
+                    onDelete = { onDelete(folder) },
+                    onRename = { onRename(folder) },
+                    onMove = { onMove(folder) },
+                    onSetCover = { onSetCover(folder) },
+                    grid = true
+                )
             }
         }
     } else {
@@ -1701,8 +1780,19 @@ private fun FolderEntriesGridOrList(
             verticalArrangement = Arrangement.spacedBy(8.dp),
         ) {
             items(folders, key = { it.id }) { folder ->
-                FolderRow(folder, onOpen = { onOpen(folder) }, onDelete = { onDelete(folder) },
-                    onRename = { onRename(folder) }, onMove = { onMove(folder) }, grid = false)
+                FolderRow(
+                    folder = folder,
+                    profileId = profileId,
+                    folderViewModel = folderViewModel,
+                    metadataState = metadataState,
+                    eventHandler = eventHandler,
+                    onOpen = { onOpen(folder) },
+                    onDelete = { onDelete(folder) },
+                    onRename = { onRename(folder) },
+                    onMove = { onMove(folder) },
+                    onSetCover = { onSetCover(folder) },
+                    grid = false
+                )
             }
         }
     }
@@ -2004,28 +2094,117 @@ private fun FolderLiveAlbumMedia(
     }
 }
 
+@OptIn(ExperimentalFoundationApi::class)
 @Composable
 private fun FolderRow(
     folder: FolderEntry,
+    profileId: Long,
+    folderViewModel: FolderViewModel,
+    metadataState: androidx.compose.runtime.State<MediaMetadataState>,
+    eventHandler: com.dot.gallery.domain.util.EventHandler,
     onOpen: () -> Unit,
     onDelete: () -> Unit,
     onRename: () -> Unit,
     onMove: () -> Unit,
+    onSetCover: () -> Unit,
     grid: Boolean = false,
 ) {
+    val scope = rememberCoroutineScope()
+    val sheetState = rememberAppBottomSheetState()
+    val folderMedia by remember(folder.id, profileId) {
+        folderViewModel.observeRecursiveMedia(folder.id, profileId)
+    }.collectAsStateWithLifecycle(initialValue = emptyList())
+    val orderedMedia = remember(folderMedia, folder.mediaSortMode) {
+        when (folder.mediaSortMode) {
+            "NAME_ASC" -> folderMedia.sortedBy { it.media.label.lowercase() }
+            "CAPTURE_DESC" -> folderMedia.sortedByDescending { it.media.timestamp }
+            "MODIFIED_DESC", "ADDED_DESC" -> folderMedia.sortedByDescending { it.media.timestamp }
+            else -> folderMedia
+        }.map { it.media }.distinctBy { it.id }
+    }
+    val cover = orderedMedia.firstOrNull { it.id == folder.coverMediaId } ?: orderedMedia.firstOrNull()
+    val optionList = remember(folder.id) {
+        mutableListOf(
+            OptionItem(
+                icon = Icons.Outlined.CreateNewFolder,
+                text = "Open folder",
+                onClick = {
+                    scope.launch { sheetState.hide(); onOpen() }
+                }
+            ),
+            OptionItem(
+                icon = Icons.Outlined.Wallpaper,
+                text = "Change cover image",
+                onClick = {
+                    scope.launch { sheetState.hide(); onSetCover() }
+                }
+            ),
+            OptionItem(
+                icon = Icons.Outlined.Edit,
+                text = "Rename",
+                onClick = {
+                    scope.launch { sheetState.hide(); onRename() }
+                }
+            ),
+            OptionItem(
+                icon = Icons.Outlined.Folder,
+                text = "Move",
+                onClick = {
+                    scope.launch { sheetState.hide(); onMove() }
+                }
+            ),
+            OptionItem(
+                icon = Icons.Outlined.Delete,
+                text = "Delete",
+                onClick = {
+                    scope.launch { sheetState.hide(); onDelete() }
+                }
+            )
+        )
+    }
+    OptionSheet(
+        state = sheetState,
+        optionList = arrayOf(optionList),
+        headerContent = {
+            Text(folder.name.orEmpty(), style = MaterialTheme.typography.titleLarge,
+                modifier = Modifier.padding(16.dp))
+        }
+    )
     Card(modifier = Modifier.fillMaxWidth()) {
+        val contentModifier = Modifier
+            .fillMaxWidth()
+            .combinedClickable(
+                onClick = onOpen,
+                onLongClick = {
+                    scope.launch { sheetState.show() }
+                }
+            )
+            .padding(10.dp)
         if (grid) {
             Column(
-                modifier = Modifier.fillMaxWidth().clickable(onClick = onOpen).padding(10.dp),
+                modifier = contentModifier,
                 horizontalAlignment = androidx.compose.ui.Alignment.CenterHorizontally,
                 verticalArrangement = Arrangement.spacedBy(6.dp),
             ) {
-                Icon(
-                    imageVector = Icons.Outlined.CreateNewFolder,
-                    contentDescription = null,
-                    tint = MaterialTheme.colorScheme.primary,
-                    modifier = Modifier.size(36.dp),
-                )
+                if (cover != null) {
+                    MediaImage(
+                        modifier = Modifier.fillMaxWidth().heightIn(min = 112.dp, max = 156.dp),
+                        media = cover,
+                        metadataState = metadataState,
+                        aspectRatio = 1f,
+                        canClick = { true },
+                        onMediaClick = { onOpen() },
+                        onItemSelect = {},
+                        onMediaLongClick = { scope.launch { sheetState.show() } }
+                    )
+                } else {
+                    Icon(
+                        imageVector = Icons.Outlined.CreateNewFolder,
+                        contentDescription = null,
+                        tint = MaterialTheme.colorScheme.primary,
+                        modifier = Modifier.size(56.dp),
+                    )
+                }
                 Text(folder.name.orEmpty(), style = MaterialTheme.typography.titleSmall, maxLines = 2)
                 Surface(
                     color = MaterialTheme.colorScheme.tertiaryContainer,
@@ -2035,26 +2214,31 @@ private fun FolderRow(
                     Text("Folder", modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp),
                         style = MaterialTheme.typography.labelSmall)
                 }
-                Row(horizontalArrangement = Arrangement.spacedBy(2.dp)) {
-                    TextButton(onClick = onMove) { Text("Move") }
-                    TextButton(onClick = onRename) { Text("Rename") }
-                    TextButton(onClick = onDelete) { Text("Delete") }
-                }
             }
         } else {
             Row(
-                modifier = Modifier.fillMaxWidth().clickable(onClick = onOpen).padding(14.dp),
-                horizontalArrangement = Arrangement.SpaceBetween
+                modifier = contentModifier,
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = androidx.compose.ui.Alignment.CenterVertically
             ) {
-                Column(modifier = Modifier.weight(1f)) {
-                    Text(folder.name.orEmpty(), style = MaterialTheme.typography.titleMedium)
-                    Text("Folder · Open folder", style = MaterialTheme.typography.bodySmall)
+                if (cover != null) {
+                    MediaImage(
+                        modifier = Modifier.size(64.dp),
+                        media = cover,
+                        metadataState = metadataState,
+                        aspectRatio = 1f,
+                        canClick = { true },
+                        onMediaClick = { onOpen() },
+                        onItemSelect = {},
+                        onMediaLongClick = { scope.launch { sheetState.show() } }
+                    )
+                } else {
+                    Icon(Icons.Outlined.CreateNewFolder, contentDescription = null,
+                        tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(48.dp))
                 }
-                Column {
-                    TextButton(onClick = onOpen) { Text("Open") }
-                    TextButton(onClick = onMove) { Text("Move") }
-                    TextButton(onClick = onRename) { Text("Rename") }
-                    TextButton(onClick = onDelete) { Text("Delete") }
+                Column(modifier = Modifier.weight(1f).padding(horizontal = 12.dp)) {
+                    Text(folder.name.orEmpty(), style = MaterialTheme.typography.titleMedium, maxLines = 1)
+                    Text("Folder · ${orderedMedia.size} items", style = MaterialTheme.typography.bodySmall)
                 }
             }
         }
