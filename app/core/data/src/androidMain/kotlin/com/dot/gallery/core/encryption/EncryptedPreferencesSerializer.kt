@@ -27,6 +27,9 @@ import javax.crypto.Cipher
 import javax.crypto.KeyGenerator
 import javax.crypto.SecretKey
 import javax.crypto.spec.GCMParameterSpec
+import kotlinx.coroutines.yield
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 
 
 /**
@@ -69,19 +72,29 @@ class EncryptedPreferencesSerializer(context: Context) : Serializer<Preferences>
     override suspend fun readFrom(input: InputStream): Preferences {
         val span = StartupTracer.begin("EncryptedPrefsSerializer.readFrom")
         return try {
-            val allBytes = input.readBytes()
-            if (allBytes.isEmpty()) return defaultValue
+            // Android Keystore can prune an in-flight operation under heavy concurrent
+            // crypto load. Serialize operations across every serializer instance in this
+            // process, and retry only that transient failure with a fresh Cipher.
+            cryptoMutex.withLock {
+                val allBytes = input.readBytes()
+                if (allBytes.isEmpty()) return@withLock defaultValue
+                if (allBytes.size < GCM_IV_SIZE + GCM_TAG_SIZE_BYTES) {
+                    printWarning("EncryptedPreferencesSerializer: encrypted preferences file is truncated; returning empty")
+                    return@withLock defaultValue
+                }
 
-            val iv = allBytes.copyOfRange(0, GCM_IV_SIZE)
-            val ciphertext = allBytes.copyOfRange(GCM_IV_SIZE, allBytes.size)
+                val iv = allBytes.copyOfRange(0, GCM_IV_SIZE)
+                val ciphertext = allBytes.copyOfRange(GCM_IV_SIZE, allBytes.size)
 
-            val cipher = Cipher.getInstance(AES_GCM_TRANSFORMATION)
-            cipher.init(Cipher.DECRYPT_MODE, secretKey, GCMParameterSpec(GCM_TAG_BITS, iv))
-            val plainBytes = cipher.doFinal(ciphertext)
+                val plainBytes = withKeystoreRetry("decrypt") {
+                    val cipher = Cipher.getInstance(AES_GCM_TRANSFORMATION)
+                    cipher.init(Cipher.DECRYPT_MODE, secretKey, GCMParameterSpec(GCM_TAG_BITS, iv))
+                    cipher.doFinal(ciphertext)
+                }
 
-            // Deserialize the preferences proto via Okio
-            val protoSerializer = androidx.datastore.preferences.core.PreferencesSerializer
-            plainBytes.inputStream().source().buffer().use { protoSerializer.readFrom(it) }
+                val protoSerializer = androidx.datastore.preferences.core.PreferencesSerializer
+                plainBytes.inputStream().source().buffer().use { protoSerializer.readFrom(it) }
+            }
         } catch (e: GeneralSecurityException) {
             printWarning("EncryptedPreferencesSerializer: decryption failed, returning empty: ${e.message}")
             defaultValue
@@ -95,25 +108,52 @@ class EncryptedPreferencesSerializer(context: Context) : Serializer<Preferences>
 
     override suspend fun writeTo(t: Preferences, output: OutputStream) {
         try {
-            // Serialize preferences to proto bytes via Okio
-            val protoSerializer = PreferencesSerializer
-            val plainStream = ByteArrayOutputStream()
-            plainStream.sink().buffer().use { sink -> protoSerializer.writeTo(t, sink) }
-            val plainBytes = plainStream.toByteArray()
+            cryptoMutex.withLock {
+                val plainStream = ByteArrayOutputStream()
+                plainStream.sink().buffer().use { sink -> PreferencesSerializer.writeTo(t, sink) }
+                val plainBytes = plainStream.toByteArray()
 
-            val cipher = Cipher.getInstance(AES_GCM_TRANSFORMATION)
-            cipher.init(Cipher.ENCRYPT_MODE, secretKey)
-            val iv = cipher.iv
-            val ciphertext = cipher.doFinal(plainBytes)
+                val encrypted = withKeystoreRetry("encrypt") {
+                    val cipher = Cipher.getInstance(AES_GCM_TRANSFORMATION)
+                    cipher.init(Cipher.ENCRYPT_MODE, secretKey)
+                    cipher.iv to cipher.doFinal(plainBytes)
+                }
 
-            output.write(iv)
-            output.write(ciphertext)
-            output.flush()
-            printDebug("EncryptedPreferencesSerializer: wrote ${plainBytes.size}b -> ${iv.size + ciphertext.size}b encrypted")
+                output.write(encrypted.first)
+                output.write(encrypted.second)
+                output.flush()
+                printDebug("EncryptedPreferencesSerializer: wrote ${plainBytes.size}b -> ${encrypted.first.size + encrypted.second.size}b encrypted")
+            }
         } catch (e: Exception) {
             printWarning("EncryptedPreferencesSerializer: write failed: ${e.message}")
             throw e
         }
+    }
+
+    private suspend fun <T> withKeystoreRetry(operation: String, block: () -> T): T {
+        repeat(KEYSTORE_RETRY_COUNT) { attempt ->
+            try {
+                return block()
+            } catch (e: GeneralSecurityException) {
+                if (!e.isPrunedKeystoreOperation() || attempt == KEYSTORE_RETRY_COUNT - 1) throw e
+                printWarning("EncryptedPreferencesSerializer: transient Keystore operation pruned during $operation; retrying (${attempt + 1}/$KEYSTORE_RETRY_COUNT)")
+                yield()
+            }
+        }
+        error("Unreachable Keystore retry state")
+    }
+
+    private fun Throwable.isPrunedKeystoreOperation(): Boolean {
+        var current: Throwable? = this
+        while (current != null) {
+            val message = current.message.orEmpty()
+            if (message.contains("Invalid operation handle", ignoreCase = true) ||
+                message.contains("outcome: Pruned", ignoreCase = true) ||
+                message.contains("INVALID_OPERATION_HANDLE", ignoreCase = true)
+            ) return true
+            current = current.cause
+        }
+        return false
     }
 
     companion object {
@@ -122,5 +162,11 @@ class EncryptedPreferencesSerializer(context: Context) : Serializer<Preferences>
         private const val AES_GCM_TRANSFORMATION = "AES/GCM/NoPadding"
         private const val GCM_IV_SIZE = 12
         private const val GCM_TAG_BITS = 128
+        private const val GCM_TAG_SIZE_BYTES = 16
+        private const val KEYSTORE_RETRY_COUNT = 3
+
+        // Companion scope also coordinates multiple serializer instances created
+        // by separate DataStore owners inside the same Android process.
+        private val cryptoMutex = Mutex()
     }
 }
