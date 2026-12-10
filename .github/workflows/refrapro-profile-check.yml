@@ -9,6 +9,8 @@ on:
     paths:
       - .github/workflows/refrapro-profile-check.yml
       - app/core/data/src/androidMain/kotlin/com/dot/gallery/core/encryption/EncryptedPreferencesSerializer.kt
+      - app/commonApp/src/androidMain/kotlin/com/dot/gallery/app/presentation/folders/FoldersScreen.kt
+      - app/feature/albums/src/commonMain/kotlin/com/dot/gallery/feature/albums/ui/AlbumsContent.kt
 
 permissions:
   contents: read
@@ -72,4 +74,4 @@ jobs:
           path: app/androidApp/build/outputs/apk-renamed/arm64-v8aNoML/optimized/*.apk
           if-no-files-found: error
           retention-days: 14
-# Manual CI trigger marker: validate encrypted DataStore Keystore concurrency handling plus profile, folder, and Timeline regressions.
+# Manual CI trigger marker: [run-refrapro-check] validate unified folder photos/albums UI, cover selection, and media selection sheet.
