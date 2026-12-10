@@ -2008,7 +2008,7 @@ private fun FolderRow(
                     scope.launch { sheetState.hide(); onDelete() }
                 }
             )
-        )
+        ).toMutableStateList()
     }
     OptionSheet(
         state = sheetState,
