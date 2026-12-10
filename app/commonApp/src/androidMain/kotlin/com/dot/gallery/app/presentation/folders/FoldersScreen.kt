@@ -1416,7 +1416,18 @@ fun FoldersScreen(initialFolderId: Long? = null) {
                                 }.padding(vertical = 6.dp),
                                 verticalAlignment = androidx.compose.ui.Alignment.CenterVertically
                             ) {
-                                FolderMediaThumbnail(media, emptyMetadataState, eventHandler)
+                                MediaImage(
+                                    modifier = Modifier.size(64.dp),
+                                    media = media,
+                                    metadataState = emptyMetadataState,
+                                    aspectRatio = 1f,
+                                    canClick = { true },
+                                    onMediaClick = {
+                                        folderViewModel.setFolderCoverMedia(target.id, profileId, media.id)
+                                        folderCoverTarget = null
+                                    },
+                                    onItemSelect = {},
+                                )
                                 Text(media.label, modifier = Modifier.weight(1f).padding(horizontal = 10.dp), maxLines = 1)
                                 if (target.coverMediaId == media.id) {
                                     Icon(Icons.Outlined.CheckCircle, contentDescription = "Current cover",
