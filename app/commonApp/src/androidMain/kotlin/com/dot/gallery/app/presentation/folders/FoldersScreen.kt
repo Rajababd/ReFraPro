@@ -535,6 +535,7 @@ fun FoldersScreen(initialFolderId: Long? = null) {
 
     LaunchedEffect(profileId) {
         mediaSelector.clearSelection()
+        folderCoverTarget = null
         parentFolderId = initialFolderId
         parentFolderName = null
         folderNavigationStack = emptyList()
