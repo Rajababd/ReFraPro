@@ -79,12 +79,15 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.toMutableStateList
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.ui.graphics.Color
 import com.dot.gallery.core.LocalEventHandler
 import com.dot.gallery.core.LocalMediaDistributor
+import com.dot.gallery.core.LocalMediaSelector
 import com.dot.gallery.core.ui.util.rememberAppBottomSheetState
 import com.dot.gallery.feature.albums.AlbumsViewModel
 import com.dot.gallery.feature.albums.ui.collections.CollectionComponent
@@ -104,9 +107,11 @@ import com.dot.gallery.core.presentation.util.Screen
 import com.dot.gallery.core.presentation.components.MediaImage
 import com.dot.gallery.core.presentation.components.OptionItem
 import com.dot.gallery.core.presentation.components.OptionSheet
+import com.dot.gallery.core.presentation.components.SelectionSheet
 import com.dot.gallery.core.ui.util.rememberAppBottomSheetState
 import com.dot.gallery.data.model.MediaMetadataState
 import com.dot.gallery.domain.model.UriMedia
+import com.dot.gallery.domain.model.MediaState
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.dot.gallery.app.presentation.profiles.ProfileViewModel
 import com.dot.gallery.domain.model.FolderEntry
@@ -124,6 +129,8 @@ fun FoldersScreen(initialFolderId: Long? = null) {
     val collectionViewModel = injectViewModel<CollectionViewModel> { collectionViewModel }
     val albumsViewModel = injectViewModel<AlbumsViewModel> { albumsViewModel }
     val mediaDistributor = LocalMediaDistributor.current
+    val mediaSelector = LocalMediaSelector.current
+    val selectedMediaIds by mediaSelector.selectedMedia.collectAsStateWithLifecycle()
     val allCollections by collectionViewModel.collectionsWithCount.collectAsStateWithLifecycle()
     val albumsState by mediaDistributor.albumsFlow.collectAsStateWithLifecycle()
     val eventHandler = LocalEventHandler.current
@@ -488,6 +495,16 @@ fun FoldersScreen(initialFolderId: Long? = null) {
         else filtered.sortedBy { it.label.lowercase() }
         if (folderSortAscending) sorted else sorted.reversed()
     }
+    val folderSelectionMedia = remember(visibleRecursiveMedia, visibleExcludedMedia, visibleDirectPlacements) {
+        (visibleRecursiveMedia.map { it.media } + visibleDirectPlacements.map { it.second } + visibleExcludedMedia)
+            .distinctBy { it.id }
+    }
+    val folderSelectionMediaState = remember(folderSelectionMedia) {
+        MediaState(media = folderSelectionMedia, pagerMedia = folderSelectionMedia, isLoading = false)
+    }
+    val selectedFolderMedia = remember(folderSelectionMediaState, selectedMediaIds) {
+        folderSelectionMediaState.media.filter { it.id in selectedMediaIds }.toMutableStateList()
+    }
     val visibleDirectPlacements = remember(
         placements, directMedia, visibleMediaIds, folderSortMode, folderSortAscending
     ) {
@@ -513,6 +530,7 @@ fun FoldersScreen(initialFolderId: Long? = null) {
     }
 
     LaunchedEffect(profileId) {
+        mediaSelector.clearSelection()
         parentFolderId = initialFolderId
         parentFolderName = null
         folderNavigationStack = emptyList()
@@ -688,6 +706,7 @@ fun FoldersScreen(initialFolderId: Long? = null) {
             )
         }
     ) { padding ->
+        Box(modifier = Modifier.fillMaxSize()) {
         Column(
             modifier = Modifier.fillMaxSize().padding(padding).padding(horizontal = 16.dp),
             verticalArrangement = Arrangement.spacedBy(10.dp)
@@ -901,6 +920,12 @@ fun FoldersScreen(initialFolderId: Long? = null) {
                     )
                 }
             }
+        }
+        SelectionSheet(
+            modifier = Modifier.align(Alignment.BottomEnd),
+            allMedia = folderSelectionMediaState,
+            selectedMedia = selectedFolderMedia
+        )
         }
     }
 
@@ -1805,36 +1830,19 @@ private fun FolderMediaThumbnail(
     media: UriMedia,
     metadataState: androidx.compose.runtime.State<MediaMetadataState>,
     eventHandler: com.dot.gallery.domain.util.EventHandler,
-    onLongPressAction: (() -> Unit)? = null,
-    actionLabel: String = "Remove from folder"
+    onItemSelect: (() -> Unit)? = null,
+    onMediaLongClick: (() -> Unit)? = null,
 ) {
-    var showActions by remember(media.id) { mutableStateOf(false) }
-    Box {
-        MediaImage(
-            modifier = Modifier.size(88.dp),
-            media = media,
-            metadataState = metadataState,
-            aspectRatio = 1f,
-            canClick = { true },
-            onMediaClick = { eventHandler.navigate(Screen.MediaViewScreen.idAndAlbum(it.id, -1L)) },
-            onItemSelect = {},
-            onMediaLongClick = onLongPressAction?.let { { showActions = true } }
-        )
-        DropdownMenu(
-            expanded = showActions,
-            onDismissRequest = { showActions = false }
-        ) {
-            if (onLongPressAction != null) {
-                DropdownMenuItem(
-                    text = { Text(actionLabel) },
-                    onClick = {
-                        showActions = false
-                        onLongPressAction()
-                    }
-                )
-            }
-        }
-    }
+    MediaImage(
+        modifier = Modifier.size(88.dp),
+        media = media,
+        metadataState = metadataState,
+        aspectRatio = 1f,
+        canClick = { true },
+        onMediaClick = { eventHandler.navigate(Screen.MediaViewScreen.idAndAlbum(it.id, -1L)) },
+        onItemSelect = { onItemSelect?.invoke() },
+        onMediaLongClick = onMediaLongClick
+    )
 }
 
 @Composable
@@ -1847,6 +1855,10 @@ private fun FolderMediaItems(
     detailLabel: ((Int, UriMedia) -> String?)? = null,
     onLongPressAction: (Int, UriMedia) -> Unit,
 ) {
+    val selector = LocalMediaSelector.current
+    val mediaState = remember(media) {
+        MediaState(media = media, pagerMedia = media, isLoading = false)
+    }
     if (displayMode == "GRID") {
         LazyVerticalGrid(
             columns = GridCells.Adaptive(104.dp),
@@ -1858,8 +1870,8 @@ private fun FolderMediaItems(
                 Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
                     FolderMediaThumbnail(
                         item, metadataState, eventHandler,
-                        onLongPressAction = { onLongPressAction(index, item) },
-                        actionLabel = actionLabel,
+                        onItemSelect = { selector.toggleSelectionById(mediaState, item.id) },
+                        onMediaLongClick = { selector.toggleSelectionById(mediaState, item.id) },
                     )
                     Text(item.label, style = MaterialTheme.typography.bodySmall, maxLines = 1)
                     detailLabel?.invoke(index, item)?.takeIf { it.isNotBlank() }?.let {
@@ -1881,8 +1893,8 @@ private fun FolderMediaItems(
                 ) {
                     FolderMediaThumbnail(
                         item, metadataState, eventHandler,
-                        onLongPressAction = { onLongPressAction(index, item) },
-                        actionLabel = actionLabel,
+                        onItemSelect = { selector.toggleSelectionById(mediaState, item.id) },
+                        onMediaLongClick = { selector.toggleSelectionById(mediaState, item.id) },
                     )
                     Column(modifier = Modifier.weight(1f)) {
                         Text(item.label, style = MaterialTheme.typography.bodyMedium, maxLines = 1)
