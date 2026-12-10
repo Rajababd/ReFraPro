@@ -47,6 +47,8 @@ import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.outlined.PhotoLibrary
+import androidx.compose.material.icons.outlined.AddCircleOutline
+import androidx.compose.material.icons.outlined.CheckCircle
 import androidx.compose.material.icons.outlined.CreateNewFolder
 import androidx.compose.material.icons.automirrored.outlined.Sort
 import androidx.compose.material3.Icon
@@ -1528,42 +1530,53 @@ fun FoldersScreen(initialFolderId: Long? = null) {
             },
             text = {
                 if (albumToBrowse == null) {
-                    LazyColumn {
+                    LazyVerticalGrid(
+                        columns = GridCells.Adaptive(144.dp),
+                        modifier = Modifier.fillMaxWidth().heightIn(max = 420.dp),
+                        verticalArrangement = Arrangement.spacedBy(10.dp),
+                        horizontalArrangement = Arrangement.spacedBy(10.dp)
+                    ) {
                         items(availableAlbums, key = { it.id }) { album ->
-                            Row(
-                                modifier = Modifier.fillMaxWidth()
-                                    .combinedClickable(
+                            val isSelected = album.id in selectedFolderAlbumIds
+                            Card {
+                                Box(modifier = Modifier.fillMaxWidth()) {
+                                    Column(
+                                        modifier = Modifier
+                                            .fillMaxWidth()
+                                            .combinedClickable(
+                                                onClick = {
+                                                    albumToBrowse = album
+                                                    selectedFolderMediaIds = emptySet()
+                                                },
+                                                onLongClick = {
+                                                    selectedFolderAlbumIds = if (isSelected) {
+                                                        selectedFolderAlbumIds - album.id
+                                                    } else selectedFolderAlbumIds + album.id
+                                                }
+                                            )
+                                            .padding(8.dp),
+                                        verticalArrangement = Arrangement.spacedBy(6.dp)
+                                    ) {
+                                        AlbumOptionThumbnail(album = album, size = 104.dp)
+                                        Text(album.label, maxLines = 1, style = MaterialTheme.typography.bodyMedium)
+                                        Text("${album.count} items", style = MaterialTheme.typography.labelSmall)
+                                    }
+                                    IconButton(
                                         onClick = {
-                                            selectedFolderAlbumIds = if (album.id in selectedFolderAlbumIds) {
+                                            selectedFolderAlbumIds = if (isSelected) {
                                                 selectedFolderAlbumIds - album.id
                                             } else selectedFolderAlbumIds + album.id
                                         },
-                                        onLongClick = {
-                                            selectedFolderAlbumIds = if (album.id in selectedFolderAlbumIds) {
-                                                selectedFolderAlbumIds - album.id
-                                            } else selectedFolderAlbumIds + album.id
-                                        }
-                                    )
-                                    .padding(vertical = 8.dp),
-                                verticalAlignment = androidx.compose.ui.Alignment.CenterVertically
-                            ) {
-                                AlbumOptionThumbnail(album = album, size = 56.dp)
-                                Column(modifier = Modifier.weight(1f).padding(horizontal = 10.dp)) {
-                                    Text(album.label, maxLines = 1)
-                                    Text("${album.count} items", style = MaterialTheme.typography.labelSmall)
-                                }
-                                TextButton(onClick = {
-                                    albumToBrowse = album
-                                    selectedFolderMediaIds = emptySet()
-                                }) { Text("Open") }
-                                Checkbox(
-                                    checked = album.id in selectedFolderAlbumIds,
-                                    onCheckedChange = { checked ->
-                                        selectedFolderAlbumIds = if (checked) {
-                                            selectedFolderAlbumIds + album.id
-                                        } else selectedFolderAlbumIds - album.id
+                                        modifier = Modifier.align(androidx.compose.ui.Alignment.TopEnd).size(36.dp)
+                                    ) {
+                                        Icon(
+                                            imageVector = if (isSelected) Icons.Outlined.CheckCircle else Icons.Outlined.AddCircleOutline,
+                                            contentDescription = if (isSelected) "Selected" else "Add album",
+                                            tint = if (isSelected) MaterialTheme.colorScheme.primary
+                                            else MaterialTheme.colorScheme.onSurfaceVariant
+                                        )
                                     }
-                                )
+                                }
                             }
                         }
                         if (availableAlbums.isEmpty()) {
@@ -1641,7 +1654,12 @@ fun FoldersScreen(initialFolderId: Long? = null) {
                             selectedFolderMediaIds = emptySet()
                         }
                     }
-                ) { Text(if (albumToBrowse == null) "Add selected albums" else "Add selected media") }
+                ) {
+                    if (albumToBrowse == null) {
+                        Icon(Icons.Outlined.CheckCircle, contentDescription = null)
+                        Text("Add selected")
+                    } else Text("Add selected media")
+                }
             },
             dismissButton = {
                 TextButton(onClick = {
