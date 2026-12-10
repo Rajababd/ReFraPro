@@ -52,6 +52,7 @@ import androidx.compose.material.icons.outlined.CheckCircle
 import androidx.compose.material.icons.outlined.Wallpaper
 import androidx.compose.material.icons.outlined.Edit
 import androidx.compose.material.icons.outlined.Delete
+import androidx.compose.material.icons.outlined.Restore
 import androidx.compose.material.icons.outlined.Folder
 import androidx.compose.material.icons.outlined.CreateNewFolder
 import androidx.compose.material.icons.automirrored.outlined.Sort
@@ -2040,6 +2041,17 @@ private fun FolderRow(
                 text = "Move",
                 onClick = {
                     scope.launch { sheetState.hide(); onMove() }
+                }
+            ),
+            OptionItem(
+                icon = Icons.Outlined.Restore,
+                text = "Use automatic cover",
+                enabled = folder.coverMediaId != null,
+                onClick = {
+                    scope.launch {
+                        sheetState.hide()
+                        folderViewModel.setFolderCoverMedia(folder.id, profileId, null)
+                    }
                 }
             ),
             OptionItem(
