@@ -929,7 +929,36 @@ fun FoldersScreen(initialFolderId: Long? = null) {
         SelectionSheet(
             modifier = Modifier.align(Alignment.BottomEnd),
             allMedia = folderSelectionMediaState,
-            selectedMedia = selectedFolderMedia
+            selectedMedia = selectedFolderMedia,
+            extraBottomActions = {
+                if (selectedFolderMedia.isNotEmpty()) {
+                    TextButton(onClick = {
+                        val folderId = parentFolderId
+                        if (folderId != null) {
+                            selectedFolderMedia.forEach { selected ->
+                                if (visibleExcludedMedia.any { it.id == selected.id }) {
+                                    folderViewModel.includeMediaInFolder(folderId, profileId, selected.id)
+                                } else {
+                                    visibleRecursiveMedia.filter { it.media.id == selected.id }.forEach { occurrence ->
+                                        if (occurrence.sourceAlbumId == null) {
+                                            folderViewModel.removeMediaPlacement(
+                                                occurrence.folderId, profileId, occurrence.entryId
+                                            )
+                                        } else {
+                                            folderViewModel.excludeMediaFromFolder(
+                                                occurrence.folderId, profileId, occurrence.media.id
+                                            )
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                        mediaSelector.clearSelection()
+                    }) {
+                        Text("Remove from folder")
+                    }
+                }
+            }
         )
         }
     }
