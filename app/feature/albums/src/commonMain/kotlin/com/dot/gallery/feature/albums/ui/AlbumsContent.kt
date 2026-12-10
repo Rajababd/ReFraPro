@@ -44,6 +44,7 @@ import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Add
 import androidx.compose.material.icons.outlined.Folder
+import androidx.compose.material.icons.outlined.CreateNewFolder
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -1457,17 +1458,11 @@ private fun AlbumsHeading(
             }
         },
         actions = {
-            IconButton(
-                onClick = onCreateFolder,
-                modifier = Modifier
-                    .size(40.dp)
-                    .clip(RoundedCornerShape(4.dp))
-                    .background(MaterialTheme.colorScheme.surfaceContainerHigh),
-            ) {
+            IconButton(onClick = onCreateFolder) {
                 Icon(
-                    Icons.Outlined.Add,
+                    imageVector = Icons.Outlined.CreateNewFolder,
                     contentDescription = "Create folder",
-                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                    tint = MaterialTheme.colorScheme.primary,
                 )
             }
         },
