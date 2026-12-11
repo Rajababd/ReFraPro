@@ -241,21 +241,18 @@ fun FoldersScreen(
         folderCoverTarget?.id, folderCoverTarget?.includeDescendantMedia, profileId, folderMediaSort
     ) {
         folderCoverTarget?.let { target ->
-            kotlinx.coroutines.flow.combine(
-                folderViewModel.observeRecursiveMedia(target.id, profileId),
-                folderViewModel.observeExcludedMedia(target.id, profileId),
-            ) { occurrences, excluded ->
-                val scoped = if (target.includeDescendantMedia) occurrences
-                else occurrences.filter { it.folderId == target.id }
-                // The folder grid also includes explicitly excluded items as visible rows.
-                val media = (scoped.map { it.media } + excluded).distinctBy { it.id }
-                val sorted = when (folderMediaSort.kind) {
-                    FilterKind.DATE, FilterKind.DATE_MODIFIED -> media.sortedBy { it.timestamp }
-                    FilterKind.NAME -> media.sortedBy { it.label.lowercase() }
-                    FilterKind.CUSTOM -> media
+            folderViewModel.observeRecursiveMedia(target.id, profileId)
+                .map { occurrences ->
+                    val scoped = if (target.includeDescendantMedia) occurrences
+                    else occurrences.filter { it.folderId == target.id }
+                    val media = scoped.map { it.media }.distinctBy { it.id }
+                    val sorted = when (folderMediaSort.kind) {
+                        FilterKind.DATE, FilterKind.DATE_MODIFIED -> media.sortedBy { it.timestamp }
+                        FilterKind.NAME -> media.sortedBy { it.label.lowercase() }
+                        FilterKind.CUSTOM -> media
+                    }
+                    if (folderMediaSort.orderType == OrderType.Descending) sorted.reversed() else sorted
                 }
-                if (folderMediaSort.orderType == OrderType.Descending) sorted.reversed() else sorted
-            }
         } ?: kotlinx.coroutines.flow.flowOf(emptyList())
     }.collectAsStateWithLifecycle(initialValue = emptyList())
     val currentFolder by remember(parentFolderId, profileId) {
@@ -2082,15 +2079,12 @@ private fun FolderRow(
     val folderMedia by remember(folder.id, profileId) {
         folderViewModel.observeRecursiveMedia(folder.id, profileId)
     }.collectAsStateWithLifecycle(initialValue = emptyList())
-    val excludedFolderMedia by remember(folder.id, profileId) {
-        folderViewModel.observeExcludedMedia(folder.id, profileId)
-    }.collectAsStateWithLifecycle(initialValue = emptyList())
-    // Match the folder's own visibility scope and ordering, including items excluded
-    // from linked albums (which are still rendered as visible folder items).
-    val orderedMedia = remember(folderMedia, excludedFolderMedia, mediaSort, folder.includeDescendantMedia) {
+    // Covers are selected only from active folder contents. Media explicitly excluded
+    // from a linked album may remain visible for restoration, but is not a folder cover.
+    val orderedMedia = remember(folderMedia, mediaSort, folder.includeDescendantMedia) {
         val scopedOccurrences = if (folder.includeDescendantMedia) folderMedia
         else folderMedia.filter { it.folderId == folder.id }
-        val media = (scopedOccurrences.map { it.media } + excludedFolderMedia).distinctBy { it.id }
+        val media = scopedOccurrences.map { it.media }.distinctBy { it.id }
         val sorted = when (mediaSort.kind) {
             FilterKind.DATE, FilterKind.DATE_MODIFIED -> media.sortedBy { it.timestamp }
             FilterKind.NAME -> media.sortedBy { it.label.lowercase() }
