@@ -92,6 +92,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.toMutableStateList
 import androidx.compose.ui.Alignment
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -2198,7 +2199,7 @@ private fun FolderRow(
             ) {
                 if (cover != null) {
                     MediaImage(
-                        modifier = Modifier.size(72.dp),
+                        modifier = Modifier.size(72.dp).clip(RoundedCornerShape(20.dp)),
                         media = cover,
                         metadataState = metadataState,
                         aspectRatio = 1f,
