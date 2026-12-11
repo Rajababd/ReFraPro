@@ -2072,7 +2072,11 @@ private fun FolderRow(
             .distinctBy { it.id }
     }
     val cover = orderedMedia.firstOrNull { it.id == folder.coverMediaId } ?: orderedMedia.firstOrNull()
-    val optionList = remember(folder.id, onOpen, onSetCover, onRename, onMove, onDelete) {
+    val errorContainer = MaterialTheme.colorScheme.errorContainer
+    val onErrorContainer = MaterialTheme.colorScheme.onErrorContainer
+    val optionList = remember(
+        folder.id, onOpen, onSetCover, onRename, onMove, onDelete, errorContainer, onErrorContainer
+    ) {
         mutableListOf(
             OptionItem(
                 icon = Icons.Outlined.CreateNewFolder,
@@ -2116,6 +2120,8 @@ private fun FolderRow(
             OptionItem(
                 icon = Icons.Outlined.Delete,
                 text = "Delete",
+                containerColor = errorContainer,
+                contentColor = onErrorContainer,
                 onClick = {
                     scope.launch { sheetState.hide(); onDelete() }
                 }
@@ -2127,8 +2133,49 @@ private fun FolderRow(
         optionList = arrayOf(optionList),
         style = OptionLayoutStyle.Grid,
         headerContent = {
-            Text(folder.name.orEmpty(), style = MaterialTheme.typography.titleLarge,
-                modifier = Modifier.padding(start = 8.dp, end = 8.dp, top = 4.dp, bottom = 16.dp))
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(start = 8.dp, end = 8.dp, top = 4.dp, bottom = 16.dp),
+                verticalAlignment = androidx.compose.ui.Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(16.dp),
+            ) {
+                if (cover != null) {
+                    MediaImage(
+                        modifier = Modifier.size(72.dp),
+                        media = cover,
+                        metadataState = metadataState,
+                        aspectRatio = 1f,
+                        canClick = { false },
+                        onMediaClick = {},
+                        onItemSelect = {},
+                    )
+                } else {
+                    Icon(
+                        Icons.Outlined.CreateNewFolder,
+                        contentDescription = null,
+                        tint = MaterialTheme.colorScheme.primary,
+                        modifier = Modifier.size(72.dp),
+                    )
+                }
+                Column(
+                    modifier = Modifier.weight(1f),
+                    verticalArrangement = Arrangement.spacedBy(2.dp),
+                ) {
+                    Text(
+                        folder.name.orEmpty(),
+                        style = MaterialTheme.typography.titleLarge,
+                        color = MaterialTheme.colorScheme.onSurface,
+                        maxLines = 2,
+                    )
+                    Text(
+                        "Folder · ${orderedMedia.size} items",
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        maxLines = 2,
+                    )
+                }
+            }
         }
     )
     Card(modifier = Modifier.fillMaxWidth()) {
