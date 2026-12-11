@@ -1565,29 +1565,27 @@ fun FoldersScreen(
                         albumToBrowse?.label ?: "Select albums",
                         modifier = Modifier.weight(1f),
                     )
-                    val hasSelection = if (albumToBrowse == null) {
-                        selectedFolderAlbumIds.isNotEmpty()
-                    } else selectedFolderMediaIds.isNotEmpty()
+                    val hasSelection = selectedFolderAlbumIds.isNotEmpty() ||
+                        selectedFolderMediaIds.isNotEmpty()
                     if (hasSelection) {
                         IconButton(
                             onClick = {
-                                if (albumToBrowse == null) {
-                                    val albumIds = selectedFolderAlbumIds.toList()
-                                    parentFolderId?.let { folderId ->
+                                val albumIds = selectedFolderAlbumIds.toList()
+                                val mediaIds = selectedFolderMediaIds.toList()
+                                parentFolderId?.let { folderId ->
+                                    if (albumIds.isNotEmpty()) {
                                         scope.launch {
                                             albumIds.forEach { albumId ->
                                                 folderViewModel.addAlbumNow(folderId, profileId, albumId)
                                             }
                                         }
                                     }
-                                    showAlbumDialog = false
-                                    selectedFolderAlbumIds = emptySet()
-                                } else {
-                                    pendingMediaIds = selectedFolderMediaIds.toList()
-                                    showAlbumDialog = false
-                                    albumToBrowse = null
-                                    selectedFolderMediaIds = emptySet()
                                 }
+                                if (mediaIds.isNotEmpty()) pendingMediaIds = mediaIds
+                                showAlbumDialog = false
+                                selectedFolderAlbumIds = emptySet()
+                                selectedFolderMediaIds = emptySet()
+                                albumToBrowse = null
                             }
                         ) {
                             Icon(
