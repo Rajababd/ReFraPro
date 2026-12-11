@@ -2100,6 +2100,24 @@ private fun FolderRow(
         if (mediaSort.orderType == OrderType.Descending) sorted.reversed() else sorted
     }
     val cover = orderedMedia.firstOrNull { it.id == folder.coverMediaId } ?: orderedMedia.firstOrNull()
+
+    // A manual cover is valid only while that media item is still part of the
+    // folder's currently visible media set. Clear stale ids so they cannot
+    // unexpectedly become active again if the same item is re-added later.
+    LaunchedEffect(folder.id, profileId, folder.coverMediaId, folder.includeDescendantMedia) {
+        val selectedCoverId = folder.coverMediaId ?: return@LaunchedEffect
+        val currentOccurrences = folderViewModel.observeRecursiveMedia(folder.id, profileId).first()
+        val scopedOccurrences = if (folder.includeDescendantMedia) currentOccurrences
+        else currentOccurrences.filter { it.folderId == folder.id }
+        val excludedIds = folderViewModel.observeExcludedMedia(folder.id, profileId)
+            .first()
+            .mapTo(hashSetOf()) { it.id }
+        val visibleIds = scopedOccurrences.mapTo(excludedIds) { it.media.id }
+        if (selectedCoverId !in visibleIds) {
+            folderViewModel.setFolderCoverMedia(folder.id, profileId, null)
+        }
+    }
+
     val errorContainer = MaterialTheme.colorScheme.errorContainer
     val onErrorContainer = MaterialTheme.colorScheme.onErrorContainer
     val optionList = remember(
