@@ -848,6 +848,7 @@ fun FoldersScreen(
                             metadataState = emptyMetadataState,
                             gridSizeIndex = rememberGridSize(),
                             mosaicGridSizeIndex = rememberMosaicGridSize(),
+                            // Open and swipe through the same profile-scoped media sequence shown in this folder.
                             onMediaClick = { media ->
                                 parentFolderId?.let { folderId ->
                                     eventHandler.navigate(Screen.MediaViewScreen.idAndFolder(media.id, folderId))
