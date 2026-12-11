@@ -531,9 +531,13 @@ fun FoldersScreen(
         if (folderSortAscending) sorted else sorted.reversed()
     }
     val folderSelectionMedia = remember(
-        visibleRecursiveMedia, visibleExcludedMedia, folderMediaSort
+        visibleRecursiveMedia, visibleExcludedMedia, folderMediaSort,
+        currentFolder?.includeDescendantMedia, parentFolderId
     ) {
-        val combined = (visibleRecursiveMedia.map { it.media } + visibleExcludedMedia)
+        val scopedOccurrences = visibleRecursiveMedia.filter { occurrence ->
+            currentFolder?.includeDescendantMedia == true || occurrence.folderId == parentFolderId
+        }
+        val combined = (scopedOccurrences.map { it.media } + visibleExcludedMedia)
             .distinctBy { it.id }
         val sorted = when (folderMediaSort.kind) {
             FilterKind.DATE, FilterKind.DATE_MODIFIED -> combined.sortedBy { it.timestamp }
