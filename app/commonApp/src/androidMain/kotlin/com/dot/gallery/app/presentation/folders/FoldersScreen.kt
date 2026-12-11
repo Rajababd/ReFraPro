@@ -26,7 +26,6 @@ import androidx.compose.foundation.layout.PaddingValues
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.compose.runtime.rememberCoroutineScope
 import com.dot.gallery.app.presentation.picker.FolderPickerActivityContract
-import com.dot.gallery.app.presentation.albumtimeline.components.SlideshowOptionsSheet
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.first
@@ -62,7 +61,6 @@ import androidx.compose.material.icons.outlined.Edit
 import androidx.compose.material.icons.outlined.Delete
 import androidx.compose.material.icons.outlined.Restore
 import androidx.compose.material.icons.outlined.PushPin
-import androidx.compose.material.icons.outlined.Slideshow
 import androidx.compose.material.icons.outlined.Folder
 import androidx.compose.material.icons.outlined.CreateNewFolder
 import androidx.compose.material.icons.automirrored.outlined.Sort
@@ -211,8 +209,6 @@ fun FoldersScreen(
     val deleteGroupSheetState = rememberAppBottomSheetState()
     val scope = rememberCoroutineScope()
     val albumTrashResult = rememberActivityResult()
-    val slideshowSheetState = rememberAppBottomSheetState()
-    var slideshowStartId by remember { mutableStateOf<Long?>(null) }
     val mediaPicker = rememberLauncherForActivityResult(
         contract = FolderPickerActivityContract()
     ) { result ->
@@ -757,19 +753,6 @@ fun FoldersScreen(
                             }
                         }
                     }
-                    if (parentFolderId != null && selectedTab == 0) {
-                        IconButton(
-                            enabled = folderSelectionMedia.isNotEmpty(),
-                            onClick = {
-                                folderSelectionMedia.firstOrNull()?.id?.let { startId ->
-                                    slideshowStartId = startId
-                                    scope.launch { slideshowSheetState.show() }
-                                }
-                            }
-                        ) {
-                            Icon(Icons.Outlined.Slideshow, contentDescription = "Slideshow")
-                        }
-                    }
                     Surface(
                         modifier = Modifier.size(GalleryChrome.ToolbarButtonSize),
                         color = MaterialTheme.colorScheme.surfaceContainerHigh,
@@ -850,10 +833,6 @@ fun FoldersScreen(
                             mosaicGridSizeIndex = rememberMosaicGridSize(),
                             onMediaClick = { media ->
                                 eventHandler.navigate(Screen.MediaViewScreen.idAndAlbum(media.id, -1L))
-                            },
-                            onSlideshow = { startId ->
-                                slideshowStartId = startId
-                                scope.launch { slideshowSheetState.show() }
                             },
                             sharedTransitionScope = sharedTransitionScope,
                             animatedContentScope = animatedContentScope,
@@ -971,15 +950,6 @@ fun FoldersScreen(
                 }
             }
         }
-        SlideshowOptionsSheet(
-            state = slideshowSheetState,
-            canStart = slideshowStartId != null,
-            onStart = {
-                slideshowStartId?.let { startId ->
-                    eventHandler.navigate(Screen.MediaViewScreen.idAndAlbumSlideshow(startId, -1L))
-                }
-            }
-        )
         SelectionSheet(
             modifier = Modifier.align(Alignment.BottomEnd),
             allMedia = folderSelectionMediaState,
