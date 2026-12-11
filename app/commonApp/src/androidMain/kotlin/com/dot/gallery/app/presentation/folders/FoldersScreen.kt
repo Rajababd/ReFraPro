@@ -29,6 +29,7 @@ import com.dot.gallery.app.presentation.picker.FolderPickerActivityContract
 import com.dot.gallery.app.presentation.albumtimeline.components.SlideshowOptionsSheet
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.first
 
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.clickable
