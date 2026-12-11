@@ -107,6 +107,9 @@ fun CollectionViewContent(
     collectionId: Long,
     collectionName: String,
     paddingValues: PaddingValues,
+    /** Optional caller-owned media source, used when this exact grid is embedded in folders. */
+    mediaStateOverride: State<MediaState<UriMedia>>? = null,
+    detailLabel: String? = null,
     isScrolling: MutableState<Boolean>,
     metadataState: State<MediaMetadataState>,
     gridSizeIndex: MutableState<Int>,
@@ -130,7 +133,8 @@ fun CollectionViewContent(
     val collectionMediaFlow = remember(collectionId) {
         distributor.collectionMediaFlow(collectionId)
     }
-    val mediaState = collectionMediaFlow.collectAsState()
+    val collectionMediaState = collectionMediaFlow.collectAsState()
+    val mediaState = mediaStateOverride ?: collectionMediaState
 
     var albumMediaSort by rememberPreference(SettingsKeys.albumMediaSort)
 
@@ -175,7 +179,7 @@ fun CollectionViewContent(
     )
     val itemsLabel = stringResource(Res.string.s_items, media.size.toString())
     val dateRange = remember(media) { mediaDateRangeLabel(media) }
-    val collectionLabel = stringResource(Res.string.detail_collection)
+    val collectionLabel = detailLabel ?: stringResource(Res.string.detail_collection)
     val editLabel = stringResource(Res.string.edit)
     val slideshowLabel = stringResource(Res.string.detail_slideshow)
     val startSlideshow: (() -> Unit)? = if (onSlideshow != null && media.isNotEmpty()) {
