@@ -62,6 +62,7 @@ import androidx.compose.material.icons.outlined.Edit
 import androidx.compose.material.icons.outlined.Delete
 import androidx.compose.material.icons.outlined.Restore
 import androidx.compose.material.icons.outlined.PushPin
+import androidx.compose.material.icons.outlined.Slideshow
 import androidx.compose.material.icons.outlined.Folder
 import androidx.compose.material.icons.outlined.CreateNewFolder
 import androidx.compose.material.icons.automirrored.outlined.Sort
@@ -754,6 +755,19 @@ fun FoldersScreen(
                                     showContentsSortMenu = false
                                 })
                             }
+                        }
+                    }
+                    if (parentFolderId != null && selectedTab == 0) {
+                        IconButton(
+                            enabled = folderSelectionMedia.isNotEmpty(),
+                            onClick = {
+                                folderSelectionMedia.firstOrNull()?.id?.let { startId ->
+                                    slideshowStartId = startId
+                                    scope.launch { slideshowSheetState.show() }
+                                }
+                            }
+                        ) {
+                            Icon(Icons.Outlined.Slideshow, contentDescription = "Slideshow")
                         }
                     }
                     Surface(
