@@ -823,6 +823,7 @@ fun FoldersScreen(
                             detailLabel = "Folder",
                             mediaSortOverride = folderMediaSort,
                             onMediaSortChange = { folderMediaSort = it },
+                            showDetailTopBar = false,
                             isScrolling = folderGridScrolling,
                             metadataState = emptyMetadataState,
                             gridSizeIndex = rememberGridSize(),
