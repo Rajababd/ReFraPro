@@ -26,6 +26,7 @@ import androidx.compose.foundation.layout.PaddingValues
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.compose.runtime.rememberCoroutineScope
 import com.dot.gallery.app.presentation.picker.FolderPickerActivityContract
+import com.dot.gallery.app.presentation.albumtimeline.components.SlideshowOptionsSheet
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.first
@@ -209,6 +210,8 @@ fun FoldersScreen(
     val deleteGroupSheetState = rememberAppBottomSheetState()
     val scope = rememberCoroutineScope()
     val albumTrashResult = rememberActivityResult()
+    val slideshowSheetState = rememberAppBottomSheetState()
+    var slideshowStartId by remember { mutableStateOf<Long?>(null) }
     val mediaPicker = rememberLauncherForActivityResult(
         contract = FolderPickerActivityContract()
     ) { result ->
@@ -834,6 +837,10 @@ fun FoldersScreen(
                             onMediaClick = { media ->
                                 eventHandler.navigate(Screen.MediaViewScreen.idAndAlbum(media.id, -1L))
                             },
+                            onSlideshow = { startId ->
+                                slideshowStartId = startId
+                                scope.launch { slideshowSheetState.show() }
+                            },
                             sharedTransitionScope = sharedTransitionScope,
                             animatedContentScope = animatedContentScope,
                         )
@@ -950,6 +957,15 @@ fun FoldersScreen(
                 }
             }
         }
+        SlideshowOptionsSheet(
+            state = slideshowSheetState,
+            canStart = slideshowStartId != null,
+            onStart = {
+                slideshowStartId?.let { startId ->
+                    eventHandler.navigate(Screen.MediaViewScreen.idAndAlbumSlideshow(startId, -1L))
+                }
+            }
+        )
         SelectionSheet(
             modifier = Modifier.align(Alignment.BottomEnd),
             allMedia = folderSelectionMediaState,
