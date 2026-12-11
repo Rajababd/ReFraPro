@@ -29,7 +29,7 @@ import com.dot.gallery.app.presentation.picker.FolderPickerActivityContract
 import com.dot.gallery.app.presentation.albumtimeline.components.SlideshowOptionsSheet
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.flow.map
-import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.collect
 
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.clickable
@@ -2095,16 +2095,16 @@ private fun FolderRow(
     }
     val cover = orderedMedia.firstOrNull { it.id == folder.coverMediaId } ?: orderedMedia.firstOrNull()
 
-    // Validate against the first database emissions, rather than the composable's
-    // temporary empty initial state, so a saved cover is never cleared during loading.
+    // Observe the database flow so a manual cover is cleared whenever it leaves the active folder scope.
     LaunchedEffect(folder.id, profileId, folder.coverMediaId, folder.includeDescendantMedia) {
         val selectedCoverId = folder.coverMediaId ?: return@LaunchedEffect
-        val occurrences = folderViewModel.observeRecursiveMedia(folder.id, profileId).first()
-        val scopedOccurrences = if (folder.includeDescendantMedia) occurrences
-        else occurrences.filter { it.folderId == folder.id }
-        val currentMediaIds = scopedOccurrences.mapTo(hashSetOf()) { it.media.id }
-        if (selectedCoverId !in currentMediaIds) {
-            folderViewModel.setFolderCoverMedia(folder.id, profileId, null)
+        folderViewModel.observeRecursiveMedia(folder.id, profileId).collect { occurrences ->
+            val scopedOccurrences = if (folder.includeDescendantMedia) occurrences
+            else occurrences.filter { it.folderId == folder.id }
+            if (scopedOccurrences.none { it.media.id == selectedCoverId }) {
+                folderViewModel.setFolderCoverMedia(folder.id, profileId, null)
+                return@collect
+            }
         }
     }
 
