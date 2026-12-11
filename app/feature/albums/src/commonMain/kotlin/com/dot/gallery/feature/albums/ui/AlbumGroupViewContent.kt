@@ -235,6 +235,7 @@ fun FolderAlbumsViewContent(
     sharedTransitionScope: SharedTransitionScope,
     animatedContentScope: AnimatedContentScope,
     modifier: Modifier = Modifier,
+    showDetailTopBar: Boolean = true,
 ) {
     val hazeState = LocalHazeState.current
     val listState = rememberLazyListState()
@@ -305,12 +306,14 @@ fun FolderAlbumsViewContent(
                 }
             }
         }
-        GalleryDetailTopBar(
-            title = title,
-            count = albumCount,
-            collapsed = collapsed,
-            hazeState = hazeState,
-        )
+        if (showDetailTopBar) {
+            GalleryDetailTopBar(
+                title = title,
+                count = albumCount,
+                collapsed = collapsed,
+                hazeState = hazeState,
+            )
+        }
     }
 }
 
