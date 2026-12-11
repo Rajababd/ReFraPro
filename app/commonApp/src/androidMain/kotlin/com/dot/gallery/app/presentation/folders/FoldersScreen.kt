@@ -100,6 +100,7 @@ import com.dot.gallery.core.presentation.components.FilterKind
 import com.dot.gallery.domain.model.LastSort
 import com.dot.gallery.domain.settings.SettingsKeys
 import com.dot.gallery.domain.util.OrderType
+import com.dot.gallery.ui.theme.GalleryChrome
 import com.dot.gallery.core.LocalEventHandler
 import com.dot.gallery.core.LocalMediaDistributor
 import com.dot.gallery.core.LocalMediaSelector
@@ -753,9 +754,10 @@ fun FoldersScreen(
                         }
                     }
                     Surface(
-                        color = MaterialTheme.colorScheme.secondaryContainer,
-                        contentColor = MaterialTheme.colorScheme.onSecondaryContainer,
-                        shape = RoundedCornerShape(14.dp),
+                        modifier = Modifier.size(GalleryChrome.ToolbarButtonSize),
+                        color = MaterialTheme.colorScheme.surfaceContainerHigh,
+                        contentColor = MaterialTheme.colorScheme.onSurfaceVariant,
+                        shape = RoundedCornerShape(GalleryChrome.ToolbarCornerRadius),
                     ) {
                         IconButton(onClick = { showCreateDialog = true }) {
                             Icon(Icons.Outlined.CreateNewFolder, contentDescription = "New folder")
