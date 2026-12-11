@@ -237,15 +237,17 @@ fun FoldersScreen(
         folderViewModel.observeFolders(profileId, parentFolderId)
     }.collectAsStateWithLifecycle(initialValue = emptyList())
     val folderCoverCandidates by remember(
-        folderCoverTarget?.id, profileId, folderMediaSort
+        folderCoverTarget?.id, folderCoverTarget?.includeDescendantMedia, profileId, folderMediaSort
     ) {
         folderCoverTarget?.let { target ->
             folderViewModel.observeRecursiveMedia(target.id, profileId)
                 .map { occurrences ->
+                    val scoped = if (target.includeDescendantMedia) occurrences
+                    else occurrences.filter { it.folderId == target.id }
                     val sorted = when (folderMediaSort.kind) {
-                        FilterKind.DATE, FilterKind.DATE_MODIFIED -> occurrences.sortedBy { it.media.timestamp }
-                        FilterKind.NAME -> occurrences.sortedBy { it.media.label.lowercase() }
-                        FilterKind.CUSTOM -> occurrences
+                        FilterKind.DATE, FilterKind.DATE_MODIFIED -> scoped.sortedBy { it.media.timestamp }
+                        FilterKind.NAME -> scoped.sortedBy { it.media.label.lowercase() }
+                        FilterKind.CUSTOM -> scoped
                     }
                     (if (folderMediaSort.orderType == OrderType.Descending) sorted.reversed() else sorted)
                         .map { it.media }
@@ -716,7 +718,7 @@ fun FoldersScreen(
                 actions = {
                     Box {
                         IconButton(onClick = { showContentsSortMenu = true }) {
-                            Icon(Icons.AutoMirrored.Outlined.Sort, contentDescription = "Sort folders and contents")
+                            Icon(Icons.AutoMirrored.Outlined.Sort, contentDescription = "Sort folders")
                         }
                         DropdownMenu(
                             expanded = showContentsSortMenu,
@@ -2081,11 +2083,13 @@ private fun FolderRow(
     }.collectAsStateWithLifecycle(initialValue = emptyList())
     // The automatic cover follows the same active sort as the folder's visible media.
     // Keep the manual cover only while it is still a member of the folder's current media set.
-    val orderedMedia = remember(folderMedia, mediaSort) {
+    val orderedMedia = remember(folderMedia, mediaSort, folder.includeDescendantMedia) {
+        val scopedMedia = if (folder.includeDescendantMedia) folderMedia
+        else folderMedia.filter { it.folderId == folder.id }
         val sorted = when (mediaSort.kind) {
-            FilterKind.DATE, FilterKind.DATE_MODIFIED -> folderMedia.sortedBy { it.media.timestamp }
-            FilterKind.NAME -> folderMedia.sortedBy { it.media.label.lowercase() }
-            FilterKind.CUSTOM -> folderMedia
+            FilterKind.DATE, FilterKind.DATE_MODIFIED -> scopedMedia.sortedBy { it.media.timestamp }
+            FilterKind.NAME -> scopedMedia.sortedBy { it.media.label.lowercase() }
+            FilterKind.CUSTOM -> scopedMedia
         }
         (if (mediaSort.orderType == OrderType.Descending) sorted.reversed() else sorted)
             .map { it.media }
