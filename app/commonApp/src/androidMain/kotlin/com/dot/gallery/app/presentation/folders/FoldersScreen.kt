@@ -60,6 +60,7 @@ import androidx.compose.material.icons.outlined.Wallpaper
 import androidx.compose.material.icons.outlined.Edit
 import androidx.compose.material.icons.outlined.Delete
 import androidx.compose.material.icons.outlined.Restore
+import androidx.compose.material.icons.outlined.PushPin
 import androidx.compose.material.icons.outlined.Folder
 import androidx.compose.material.icons.outlined.CreateNewFolder
 import androidx.compose.material.icons.automirrored.outlined.Sort
@@ -573,14 +574,14 @@ fun FoldersScreen(
             "DATE" -> folders.sortedBy { it.createdAt }
             else -> folders.sortedBy { it.name.orEmpty().lowercase() }
         }
-        if (folderSortAscending) sorted else sorted.reversed()
+        (if (folderSortAscending) sorted else sorted.reversed()).sortedByDescending { it.isPinned }
     }
     val sortedChildFolders = remember(childFolders, folderSortMode, folderSortAscending) {
         val sorted = when (folderSortMode) {
             "DATE" -> childFolders.sortedBy { it.createdAt }
             else -> childFolders.sortedBy { it.name.orEmpty().lowercase() }
         }
-        if (folderSortAscending) sorted else sorted.reversed()
+        (if (folderSortAscending) sorted else sorted.reversed()).sortedByDescending { it.isPinned }
     }
 
     LaunchedEffect(parentFolderId) {
@@ -2057,7 +2058,7 @@ private fun FolderRow(
     val errorContainer = MaterialTheme.colorScheme.errorContainer
     val onErrorContainer = MaterialTheme.colorScheme.onErrorContainer
     val optionList = remember(
-        folder.id, onOpen, onSetCover, onRename, onMove, onDelete, errorContainer, onErrorContainer
+        folder.id, folder.isPinned, onOpen, onSetCover, onRename, onMove, onDelete, errorContainer, onErrorContainer
     ) {
         mutableListOf(
             OptionItem(
@@ -2086,6 +2087,16 @@ private fun FolderRow(
                 text = "Move",
                 onClick = {
                     scope.launch { sheetState.hide(); onMove() }
+                }
+            ),
+            OptionItem(
+                icon = Icons.Outlined.PushPin,
+                text = if (folder.isPinned) "Unpin" else "Pin",
+                onClick = {
+                    scope.launch {
+                        sheetState.hide()
+                        folderViewModel.setFolderPinned(folder.id, profileId, !folder.isPinned)
+                    }
                 }
             ),
             OptionItem(
