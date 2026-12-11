@@ -248,7 +248,7 @@ fun FolderAlbumsViewContent(
             state = listState,
             modifier = Modifier.fillMaxSize().hazeSource(hazeState),
             contentPadding = PaddingValues(
-                top = galleryDetailTopBarHeight(),
+                top = if (showDetailTopBar) galleryDetailTopBarHeight() else 0.dp,
                 bottom = 16.dp + 64.dp,
             ),
         ) {
