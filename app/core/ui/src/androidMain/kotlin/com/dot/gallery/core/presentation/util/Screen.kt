@@ -36,6 +36,12 @@ sealed class Screen(val route: String) {
 
         fun idAndAlbumSlideshow(id: Long, albumId: Long) = "$route?mediaId=$id&albumId=$albumId&slideshow=true"
 
+        fun idAndFolder() = "$route?mediaId={mediaId}&folderId={folderId}&slideshow={slideshow}"
+
+        fun idAndFolder(id: Long, folderId: Long) = "$route?mediaId=$id&folderId=$folderId&slideshow=false"
+
+        fun idAndFolderSlideshow(id: Long, folderId: Long) = "$route?mediaId=$id&folderId=$folderId&slideshow=true"
+
         fun idAndQuery() = "${route}_search?mediaId={mediaId}"
 
         fun idAndQuery(id: Long) = "${route}_search?mediaId=$id"
