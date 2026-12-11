@@ -127,7 +127,6 @@ import com.dot.gallery.core.presentation.components.MediaImage
 import com.dot.gallery.core.presentation.components.OptionItem
 import com.dot.gallery.core.presentation.components.OptionSheet
 import com.dot.gallery.core.presentation.components.SelectionSheet
-import com.dot.gallery.core.ui.util.rememberAppBottomSheetState
 import com.dot.gallery.data.model.MediaMetadataState
 import com.dot.gallery.domain.model.UriMedia
 import com.dot.gallery.domain.model.MediaState
