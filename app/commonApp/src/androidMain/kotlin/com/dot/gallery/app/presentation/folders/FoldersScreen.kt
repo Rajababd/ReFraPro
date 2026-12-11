@@ -17,6 +17,8 @@ import com.dot.gallery.feature.vault.domain.model.VerifyResult
 import com.dot.gallery.feature.vault.domain.model.VaultAuthType
 import kotlin.uuid.Uuid
 import androidx.activity.compose.BackHandler
+import com.dot.gallery.core.ui.util.rememberActivityResult
+import com.dot.gallery.core.util.SdkCompat
 import androidx.compose.animation.AnimatedContentScope
 import androidx.compose.animation.ExperimentalSharedTransitionApi
 import androidx.compose.animation.SharedTransitionScope
@@ -103,6 +105,7 @@ import com.dot.gallery.core.LocalMediaDistributor
 import com.dot.gallery.core.LocalMediaSelector
 import com.dot.gallery.core.ui.util.rememberAppBottomSheetState
 import com.dot.gallery.feature.albums.AlbumsViewModel
+import com.dot.gallery.feature.albums.ui.FolderAlbumsViewContent
 import com.dot.gallery.feature.albums.ui.collections.CollectionViewContent
 import com.dot.gallery.feature.albums.ui.collections.CollectionComponent
 import com.dot.gallery.feature.albums.ui.collections.CollectionRowComponent
@@ -204,6 +207,7 @@ fun FoldersScreen(
     val groupSheetState = rememberAppBottomSheetState()
     val deleteGroupSheetState = rememberAppBottomSheetState()
     val scope = rememberCoroutineScope()
+    val albumTrashResult = rememberActivityResult()
     val mediaPicker = rememberLauncherForActivityResult(
         contract = FolderPickerActivityContract()
     ) { result ->
@@ -515,6 +519,14 @@ fun FoldersScreen(
         }
     }
     val visibleAlbumReferences = albumReferences.filter { it.albumId?.let { albumId -> albumId in visibleAlbumIds } == true }
+    val linkedFolderAlbums = remember(visibleAlbumReferences, visibleAlbums, folderSortMode, folderSortAscending) {
+        val linked = visibleAlbumReferences.mapNotNull { reference ->
+            visibleAlbums.firstOrNull { it.id == reference.albumId }
+        }
+        val sorted = if (folderSortMode == "DATE") linked.sortedBy { it.timestamp }
+        else linked.sortedBy { it.label.lowercase() }
+        if (folderSortAscending) sorted else sorted.reversed()
+    }
     val visibleExcludedMedia = remember(excludedMedia, visibleMediaIds, folderSortMode, folderSortAscending) {
         val filtered = excludedMedia.filter { it.id in visibleMediaIds }
         val sorted = if (folderSortMode == "DATE") filtered.sortedBy { it.timestamp }
@@ -823,19 +835,27 @@ fun FoldersScreen(
                         )
                     }
                 } else {
-                    Text("Albums", style = MaterialTheme.typography.titleSmall)
-                    if (visibleAlbumReferences.isEmpty()) {
-                        Text("No albums have been added to this folder yet.")
-                    } else {
-                        FolderAlbumReferencesGridOrList(
-                            references = visibleAlbumReferences,
-                            albums = visibleAlbums,
-                            displayMode = folderDisplayMode,
-                            onRemove = { reference ->
+                    FolderAlbumsViewContent(
+                        title = parentFolderName.orEmpty(),
+                        albums = linkedFolderAlbums,
+                        onAlbumClick = { album ->
+                            albumsViewModel.onAlbumClick(eventHandler::navigate)(album)
+                        },
+                        onAlbumLongClick = albumsViewModel.onAlbumLongClick,
+                        onMoveAlbumToTrash = { album ->
+                            albumsViewModel.moveAlbumToTrash(albumTrashResult, album)
+                        },
+                        onIgnoreAlbum = albumsViewModel::addAlbumToIgnored,
+                        onRemoveFromFolder = { album ->
+                            visibleAlbumReferences.firstOrNull { it.albumId == album.id }?.let { reference ->
                                 folderViewModel.removeAlbum(parentFolderId!!, profileId, reference.id)
-                            },
-                        )
-                    }
+                            }
+                        },
+                        supportsTrash = SdkCompat.supportsTrash,
+                        sharedTransitionScope = sharedTransitionScope,
+                        animatedContentScope = animatedContentScope,
+                        modifier = Modifier.fillMaxWidth(),
+                    )
                     Text("Subfolders", style = MaterialTheme.typography.titleSmall)
                     if (childFolders.isEmpty()) Text("No subfolders.")
                     FolderEntriesGridOrList(
