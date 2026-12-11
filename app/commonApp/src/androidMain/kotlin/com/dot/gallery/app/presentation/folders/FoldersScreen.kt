@@ -2110,10 +2110,7 @@ private fun FolderRow(
         val currentOccurrences = folderViewModel.observeRecursiveMedia(folder.id, profileId).first()
         val scopedOccurrences = if (folder.includeDescendantMedia) currentOccurrences
         else currentOccurrences.filter { it.folderId == folder.id }
-        val excludedIds = folderViewModel.observeExcludedMedia(folder.id, profileId)
-            .first()
-            .mapTo(hashSetOf()) { it.id }
-        val visibleIds = scopedOccurrences.mapTo(excludedIds) { it.media.id }
+        val visibleIds = scopedOccurrences.mapTo(hashSetOf()) { it.media.id }
         if (selectedCoverId !in visibleIds) {
             folderViewModel.setFolderCoverMedia(folder.id, profileId, null)
         }
