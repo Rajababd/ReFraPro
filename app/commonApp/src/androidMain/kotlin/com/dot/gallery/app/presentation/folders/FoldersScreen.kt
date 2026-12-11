@@ -702,8 +702,14 @@ fun FoldersScreen(initialFolderId: Long? = null) {
                             }
                         }
                     }
-                    IconButton(onClick = { showCreateDialog = true }) {
-                        Icon(Icons.Outlined.CreateNewFolder, contentDescription = "New folder")
+                    Surface(
+                        color = MaterialTheme.colorScheme.secondaryContainer,
+                        contentColor = MaterialTheme.colorScheme.onSecondaryContainer,
+                        shape = RoundedCornerShape(14.dp),
+                    ) {
+                        IconButton(onClick = { showCreateDialog = true }) {
+                            Icon(Icons.Outlined.CreateNewFolder, contentDescription = "New folder")
+                        }
                     }
                     if (parentFolderId != null) {
                         Box {
