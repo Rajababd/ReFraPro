@@ -850,7 +850,7 @@ fun FoldersScreen(
                             metadataState = emptyMetadataState,
                             gridSizeIndex = rememberGridSize(),
                             mosaicGridSizeIndex = rememberMosaicGridSize(),
-                            // [run-refrapro-check] Verify folder-scoped media ordering, viewer navigation, and slideshow behavior.
+                            // [run-refrapro-check] Final validation: folder cover scope, media ordering, viewer navigation, and album selection.
                             onMediaClick = { media ->
                                 parentFolderId?.let { folderId ->
                                     eventHandler.navigate(Screen.MediaViewScreen.idAndFolder(media.id, folderId))
