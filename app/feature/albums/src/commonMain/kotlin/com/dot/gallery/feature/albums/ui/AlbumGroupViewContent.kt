@@ -287,6 +287,7 @@ fun FolderAlbumsViewContent(
                     onMoveAlbumToTrash = onMoveAlbumToTrash,
                     onIgnoreAlbum = onIgnoreAlbum,
                     onRemoveFromGroup = onRemoveFromFolder,
+                    removeFromGroupLabel = "Remove from folder",
                     supportsTrash = supportsTrash,
                     thumbnailActions = null,
                     modifier = Modifier.animateItem().padding(horizontal = 16.dp),
@@ -323,6 +324,7 @@ private fun GroupMemberRow(
     onMoveAlbumToTrash: ((Album) -> Unit)?,
     onIgnoreAlbum: ((Album) -> Unit)?,
     onRemoveFromGroup: ((Album) -> Unit)?,
+    removeFromGroupLabel: String? = null,
     supportsTrash: Boolean,
     thumbnailActions: AlbumThumbnailActions?,
     modifier: Modifier = Modifier,
@@ -336,6 +338,7 @@ private fun GroupMemberRow(
         onTogglePinClick = onTogglePinClick,
         onToggleIgnoreClick = onIgnoreAlbum,
         onRemoveFromGroup = onRemoveFromGroup,
+        removeFromGroupLabel = removeFromGroupLabel,
         supportsTrash = supportsTrash,
         thumbnailActions = thumbnailActions,
     )
