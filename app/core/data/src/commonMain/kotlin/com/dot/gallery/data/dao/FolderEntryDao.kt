@@ -47,6 +47,13 @@ interface FolderEntryDao {
     suspend fun updateFolderCover(folderId: Long, profileId: Long, mediaId: Long?, updatedAt: Long): Int
 
     @Query("""
+        UPDATE folder_entries
+        SET isPinned = :isPinned, updatedAt = :updatedAt
+        WHERE id = :folderId AND entryType = 'FOLDER' AND profileId = :profileId
+    """)
+    suspend fun updateFolderPinned(folderId: Long, profileId: Long, isPinned: Boolean, updatedAt: Long): Int
+
+    @Query("""
         DELETE FROM folder_entries
         WHERE id = :entryId AND folderId = :folderId AND entryType = 'ALBUM'
           AND EXISTS (
