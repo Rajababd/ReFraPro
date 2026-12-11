@@ -71,6 +71,7 @@ import com.dot.gallery.core.ui.settings.rememberPreference
 import com.dot.gallery.data.model.MediaMetadataState
 import com.dot.gallery.domain.model.MediaState
 import com.dot.gallery.domain.model.UriMedia
+import com.dot.gallery.domain.model.LastSort
 import com.dot.gallery.domain.settings.GROUP_MONTHLY
 import com.dot.gallery.domain.settings.GROUP_NORMAL
 import com.dot.gallery.domain.settings.GROUP_YEARLY
@@ -110,6 +111,8 @@ fun CollectionViewContent(
     /** Optional caller-owned media source, used when this exact grid is embedded in folders. */
     mediaStateOverride: State<MediaState<UriMedia>>? = null,
     detailLabel: String? = null,
+    mediaSortOverride: LastSort? = null,
+    onMediaSortChange: ((LastSort) -> Unit)? = null,
     isScrolling: MutableState<Boolean>,
     metadataState: State<MediaMetadataState>,
     gridSizeIndex: MutableState<Int>,
@@ -137,6 +140,11 @@ fun CollectionViewContent(
     val mediaState = mediaStateOverride ?: collectionMediaState
 
     var albumMediaSort by rememberPreference(SettingsKeys.albumMediaSort)
+    val activeMediaSort = mediaSortOverride ?: albumMediaSort
+    val updateMediaSort: (LastSort) -> Unit = { newSort ->
+        if (onMediaSortChange != null) onMediaSortChange(newSort)
+        else albumMediaSort = newSort
+    }
 
     val cacheWindow = remember { LazyLayoutCacheWindow(aheadFraction = 2f, behindFraction = 2f) }
     val pinchState = rememberGridPinchZoomState(
@@ -206,8 +214,8 @@ fun CollectionViewContent(
                     GalleryDetailAction(label = slideshowLabel, icon = Icons.Outlined.Slideshow, onClick = startSlideshow)
                 }
                 AlbumSortPill(
-                    currentSort = albumMediaSort,
-                    onSortChange = { newSort -> albumMediaSort = newSort },
+                    currentSort = activeMediaSort,
+                    onSortChange = updateMediaSort,
                 )
             },
         )
@@ -325,8 +333,8 @@ fun CollectionViewContent(
                 }
                 add {
                     AlbumSortTopBarAction(
-                        currentSort = albumMediaSort,
-                        onSortChange = { newSort -> albumMediaSort = newSort },
+                        currentSort = activeMediaSort,
+                        onSortChange = updateMediaSort,
                     )
                 }
             },
