@@ -2100,10 +2100,18 @@ private fun FolderRow(
     }
     val cover = orderedMedia.firstOrNull { it.id == folder.coverMediaId } ?: orderedMedia.firstOrNull()
 
-    // Clear stale manual covers as soon as the selected media leaves this folder's active scope.
-    LaunchedEffect(folder.id, profileId, folder.coverMediaId, folder.includeDescendantMedia, orderedMedia) {
+    // Validate against the first database emissions, rather than the composable's
+    // temporary empty initial state, so a saved cover is never cleared during loading.
+    LaunchedEffect(folder.id, profileId, folder.coverMediaId, folder.includeDescendantMedia) {
         val selectedCoverId = folder.coverMediaId ?: return@LaunchedEffect
-        if (orderedMedia.none { it.id == selectedCoverId }) {
+        val occurrences = folderViewModel.observeRecursiveMedia(folder.id, profileId).first()
+        val scopedOccurrences = if (folder.includeDescendantMedia) occurrences
+        else occurrences.filter { it.folderId == folder.id }
+        val excludedIds = folderViewModel.observeExcludedMedia(folder.id, profileId)
+            .first()
+            .mapTo(hashSetOf()) { it.id }
+        val currentMediaIds = scopedOccurrences.mapTo(excludedIds) { it.media.id }
+        if (selectedCoverId !in currentMediaIds) {
             folderViewModel.setFolderCoverMedia(folder.id, profileId, null)
         }
     }
