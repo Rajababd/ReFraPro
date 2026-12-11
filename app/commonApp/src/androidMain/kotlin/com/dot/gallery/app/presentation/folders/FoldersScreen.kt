@@ -861,6 +861,13 @@ fun FoldersScreen(
                                 slideshowStartId = startId
                                 scope.launch { slideshowSheetState.show() }
                             },
+                            selectionSheet = { mediaState, selectedMedia ->
+                                SelectionSheet(
+                                    modifier = Modifier.align(Alignment.BottomEnd),
+                                    allMedia = mediaState,
+                                    selectedMedia = selectedMedia,
+                                )
+                            },
                             sharedTransitionScope = sharedTransitionScope,
                             animatedContentScope = animatedContentScope,
                         )
