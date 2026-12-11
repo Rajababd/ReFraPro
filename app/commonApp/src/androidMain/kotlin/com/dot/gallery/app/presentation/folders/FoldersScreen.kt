@@ -149,6 +149,7 @@ fun FoldersScreen(initialFolderId: Long? = null) {
     var folderNavigationStack by remember { mutableStateOf<List<FolderEntry>>(emptyList()) }
     var selectedTab by rememberSaveable { mutableStateOf(0) }
     var showContentsSortMenu by remember { mutableStateOf(false) }
+    var showAddMenu by remember { mutableStateOf(false) }
     var folderSortMode by rememberSaveable { mutableStateOf("NAME") }
     var folderSortAscending by rememberSaveable { mutableStateOf(true) }
     var folderDisplayMode by rememberSaveable { mutableStateOf("GRID") }
@@ -704,8 +705,32 @@ fun FoldersScreen(initialFolderId: Long? = null) {
                         Icon(Icons.Outlined.CreateNewFolder, contentDescription = "New folder")
                     }
                     if (parentFolderId != null) {
-                        IconButton(onClick = { mediaPicker.launch(null) }) {
-                            Icon(Icons.Outlined.PhotoLibrary, contentDescription = "Add media")
+                        Box {
+                            IconButton(onClick = { showAddMenu = true }) {
+                                Icon(Icons.Outlined.AddCircleOutline, contentDescription = "Add to folder")
+                            }
+                            DropdownMenu(
+                                expanded = showAddMenu,
+                                onDismissRequest = { showAddMenu = false }
+                            ) {
+                                DropdownMenuItem(
+                                    text = { Text("Add photos and videos") },
+                                    leadingIcon = { Icon(Icons.Outlined.PhotoLibrary, contentDescription = null) },
+                                    onClick = {
+                                        showAddMenu = false
+                                        mediaPicker.launch(null)
+                                    }
+                                )
+                                DropdownMenuItem(
+                                    text = { Text("Add albums") },
+                                    leadingIcon = { Icon(Icons.Outlined.Collections, contentDescription = null) },
+                                    onClick = {
+                                        showAddMenu = false
+                                        selectedFolderAlbumIds = emptySet()
+                                        showAlbumDialog = true
+                                    }
+                                )
+                            }
                         }
                     }
                 }
@@ -726,16 +751,6 @@ fun FoldersScreen(initialFolderId: Long? = null) {
                 TabRow(selectedTabIndex = selectedTab) {
                     Tab(selected = selectedTab == 0, onClick = { selectedTab = 0 }, text = { Text("Photos") })
                     Tab(selected = selectedTab == 1, onClick = { selectedTab = 1 }, text = { Text("Albums") })
-                }
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    if (selectedTab == 0) {
-                        TextButton(onClick = { mediaPicker.launch(null) }) { Text("Add photos and videos") }
-                    } else {
-                        TextButton(onClick = {
-                            selectedFolderAlbumIds = emptySet()
-                            showAlbumDialog = true
-                        }) { Text("Add albums") }
-                    }
                 }
                 if (selectedTab == 0) {
                     Text("Photos and videos", style = MaterialTheme.typography.titleSmall)
