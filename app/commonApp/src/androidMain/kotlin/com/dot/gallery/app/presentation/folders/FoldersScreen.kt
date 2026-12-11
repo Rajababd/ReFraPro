@@ -859,6 +859,7 @@ fun FoldersScreen(
                         sharedTransitionScope = sharedTransitionScope,
                         animatedContentScope = animatedContentScope,
                         modifier = Modifier.fillMaxWidth(),
+                        showDetailTopBar = false,
                     )
                     Text("Subfolders", style = MaterialTheme.typography.titleSmall)
                     if (childFolders.isEmpty()) Text("No subfolders.")
