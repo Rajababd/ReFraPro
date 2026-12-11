@@ -867,6 +867,8 @@ fun FoldersScreen(initialFolderId: Long? = null) {
                     FolderEntriesGridOrList(
                         folders = sortedChildFolders,
                         displayMode = folderDisplayMode,
+                        mediaSortMode = folderSortMode,
+                        mediaSortAscending = folderSortAscending,
                         onOpen = { child ->
                             currentFolder?.let { folderNavigationStack = folderNavigationStack + it }
                             parentFolderId = child.id
@@ -914,6 +916,8 @@ fun FoldersScreen(initialFolderId: Long? = null) {
                     FolderEntriesGridOrList(
                         folders = sortedFolders,
                         displayMode = folderDisplayMode,
+                        mediaSortMode = folderSortMode,
+                        mediaSortAscending = folderSortAscending,
                         onOpen = { folder ->
                             folderNavigationStack = emptyList()
                             parentFolderId = folder.id
@@ -1666,6 +1670,8 @@ fun FoldersScreen(initialFolderId: Long? = null) {
 private fun FolderEntriesGridOrList(
     folders: List<FolderEntry>,
     displayMode: String,
+    mediaSortMode: String,
+    mediaSortAscending: Boolean,
     onOpen: (FolderEntry) -> Unit,
     onDelete: (FolderEntry) -> Unit,
     onRename: (FolderEntry) -> Unit,
@@ -1690,6 +1696,8 @@ private fun FolderEntriesGridOrList(
                     folderViewModel = folderViewModel,
                     metadataState = metadataState,
                     eventHandler = eventHandler,
+                    mediaSortMode = mediaSortMode,
+                    mediaSortAscending = mediaSortAscending,
                     onOpen = { onOpen(folder) },
                     onDelete = { onDelete(folder) },
                     onRename = { onRename(folder) },
@@ -1711,6 +1719,8 @@ private fun FolderEntriesGridOrList(
                     folderViewModel = folderViewModel,
                     metadataState = metadataState,
                     eventHandler = eventHandler,
+                    mediaSortMode = mediaSortMode,
+                    mediaSortAscending = mediaSortAscending,
                     onOpen = { onOpen(folder) },
                     onDelete = { onDelete(folder) },
                     onRename = { onRename(folder) },
@@ -2014,6 +2024,8 @@ private fun FolderRow(
     folderViewModel: FolderViewModel,
     metadataState: androidx.compose.runtime.State<MediaMetadataState>,
     eventHandler: com.dot.gallery.domain.util.EventHandler,
+    mediaSortMode: String,
+    mediaSortAscending: Boolean,
     onOpen: () -> Unit,
     onDelete: () -> Unit,
     onRename: () -> Unit,
@@ -2026,13 +2038,16 @@ private fun FolderRow(
     val folderMedia by remember(folder.id, profileId) {
         folderViewModel.observeRecursiveMedia(folder.id, profileId)
     }.collectAsStateWithLifecycle(initialValue = emptyList())
-    val orderedMedia = remember(folderMedia, folder.mediaSortMode) {
-        when (folder.mediaSortMode) {
-            "NAME_ASC" -> folderMedia.sortedBy { it.media.label.lowercase() }
-            "CAPTURE_DESC", "MODIFIED_DESC" -> folderMedia.sortedByDescending { it.media.timestamp }
-            "ADDED_DESC" -> folderMedia.sortedByDescending { it.entryId }
-            else -> folderMedia
-        }.map { it.media }.distinctBy { it.id }
+    // The automatic cover follows the same active sort as the folder's visible media.
+    // Keep the manual cover only while it is still a member of the folder's current media set.
+    val orderedMedia = remember(folderMedia, mediaSortMode, mediaSortAscending) {
+        val sorted = when (mediaSortMode) {
+            "DATE" -> folderMedia.sortedBy { it.media.timestamp }
+            else -> folderMedia.sortedBy { it.media.label.lowercase() }
+        }
+        (if (mediaSortAscending) sorted else sorted.reversed())
+            .map { it.media }
+            .distinctBy { it.id }
     }
     val cover = orderedMedia.firstOrNull { it.id == folder.coverMediaId } ?: orderedMedia.firstOrNull()
     val optionList = remember(folder.id, onOpen, onSetCover, onRename, onMove, onDelete) {
