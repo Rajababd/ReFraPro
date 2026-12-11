@@ -794,92 +794,28 @@ fun FoldersScreen(
                     Tab(selected = selectedTab == 1, onClick = { selectedTab = 1 }, text = { Text("Albums") })
                 }
                 if (selectedTab == 0) {
-                    Text("Photos and videos", style = MaterialTheme.typography.titleSmall)
-                    if (currentFolder?.includeDescendantMedia == true) {
-                        Text("Recursive media contents", style = MaterialTheme.typography.titleSmall)
-                        if (visibleRecursiveMedia.isEmpty()) {
-                            Text("No media in this folder tree.")
-                        } else {
-                            FolderMediaItems(
-                                media = visibleRecursiveMedia.map { it.media },
-                                displayMode = folderDisplayMode,
-                                metadataState = emptyMetadataState,
-                                eventHandler = eventHandler,
-                                detailLabel = { index, _ ->
-                                    val occurrence = visibleRecursiveMedia.getOrNull(index)
-                                    val sourceLabel = occurrence?.sourceAlbumId?.let { albumId ->
-                                        visibleAlbums.firstOrNull { it.id == albumId }?.label ?: "Album $albumId"
-                                    } ?: "Direct placement"
-                                    occurrence?.let { "${it.folderPath} · $sourceLabel" }
-                                },
-                                onLongPressAction = { index, _ ->
-                                    visibleRecursiveMedia.getOrNull(index)?.let { occurrence ->
-                                        if (occurrence.sourceAlbumId == null) {
-                                            folderViewModel.removeMediaPlacement(
-                                                occurrence.folderId, profileId, occurrence.entryId
-                                            )
-                                        } else {
-                                            folderViewModel.excludeMediaFromFolder(
-                                                occurrence.folderId, profileId, occurrence.media.id
-                                            )
-                                        }
-                                    }
-                                },
-                                actionLabel = "Remove from folder",
-                            )
-                        }
-                    } else {
-                        Text("Direct media placements", style = MaterialTheme.typography.titleSmall)
-                    if (visibleDirectPlacements.isEmpty()) {
-                        Text("No directly added photos or videos.")
-                    } else {
-                        FolderMediaItems(
-                            media = visibleDirectPlacements.map { it.second },
-                            displayMode = folderDisplayMode,
+                    Box(
+                        modifier = Modifier
+                            .weight(1f)
+                            .fillMaxWidth(),
+                    ) {
+                        CollectionViewContent(
+                            collectionId = -1L,
+                            collectionName = parentFolderName.orEmpty(),
+                            paddingValues = PaddingValues(),
+                            mediaStateOverride = folderGridMediaState,
+                            detailLabel = "Folder",
+                            mediaSortOverride = folderMediaSort,
+                            onMediaSortChange = { folderMediaSort = it },
+                            isScrolling = folderGridScrolling,
                             metadataState = emptyMetadataState,
-                            eventHandler = eventHandler,
-                            detailLabel = { index, _ -> "Occurrence ${index + 1}" },
-                            onLongPressAction = { index, _ ->
-                                visibleDirectPlacements.getOrNull(index)?.first?.let { placement ->
-                                    folderViewModel.removeMediaPlacement(parentFolderId!!, profileId, placement.id)
-                                }
+                            gridSizeIndex = rememberGridSize(),
+                            mosaicGridSizeIndex = rememberMosaicGridSize(),
+                            onMediaClick = { media ->
+                                eventHandler.navigate(Screen.MediaViewScreen.idAndAlbum(media.id, -1L))
                             },
-                        )
-                    }
-                    }
-                    if (currentFolder?.includeDescendantMedia != true) {
-                        Text("Media from linked albums", style = MaterialTheme.typography.titleSmall)
-                        if (visibleAlbumReferences.isEmpty()) {
-                            Text("Link albums from the Albums tab to include their current media here.")
-                        } else {
-                            visibleAlbumReferences.forEach { reference ->
-                                val albumId = reference.albumId ?: return@forEach
-                                FolderLiveAlbumMedia(
-                                    folderId = parentFolderId!!,
-                                    profileId = profileId,
-                                    albumId = albumId,
-                                    visibleMediaIds = visibleMediaIds,
-                                    folderViewModel = folderViewModel,
-                                    metadataState = emptyMetadataState,
-                                    eventHandler = eventHandler,
-                                    displayMode = folderDisplayMode,
-                                )
-                            }
-                        }
-                    }
-                    Text("Excluded from linked albums", style = MaterialTheme.typography.titleSmall)
-                    if (visibleExcludedMedia.isEmpty()) {
-                        Text("No excluded media.")
-                    } else {
-                        FolderMediaItems(
-                            media = visibleExcludedMedia,
-                            displayMode = folderDisplayMode,
-                            metadataState = emptyMetadataState,
-                            eventHandler = eventHandler,
-                            actionLabel = "Restore to folder",
-                            onLongPressAction = { _, item ->
-                                folderViewModel.includeMediaInFolder(parentFolderId!!, profileId, item.id)
-                            },
+                            sharedTransitionScope = sharedTransitionScope,
+                            animatedContentScope = animatedContentScope,
                         )
                     }
                 } else {
