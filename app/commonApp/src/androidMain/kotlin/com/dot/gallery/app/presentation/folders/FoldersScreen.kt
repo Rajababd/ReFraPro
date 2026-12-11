@@ -853,7 +853,7 @@ fun FoldersScreen(
                             metadataState = emptyMetadataState,
                             gridSizeIndex = rememberGridSize(),
                             mosaicGridSizeIndex = rememberMosaicGridSize(),
-                            // [run-refrapro-check] Open and swipe through this folder's profile-scoped media sequence.
+                            // [run-refrapro-check] Verify folder-scoped media ordering, viewer navigation, and slideshow behavior.
                             onMediaClick = { media ->
                                 parentFolderId?.let { folderId ->
                                     eventHandler.navigate(Screen.MediaViewScreen.idAndFolder(media.id, folderId))
