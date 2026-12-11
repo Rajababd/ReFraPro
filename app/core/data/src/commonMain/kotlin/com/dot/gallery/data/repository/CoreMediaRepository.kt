@@ -424,7 +424,7 @@ interface CoreMediaRepository {
 
     suspend fun setFolderCoverMedia(folderId: Long, profileId: Long, mediaId: Long?): Boolean
 
-    suspend fun setFolderPinned(folderId: Long, profileId: Long, isPinned: Boolean): Boolean
+    suspend fun setFolderPinned(folderId: Long, profileId: Long, isPinned: Boolean): Boolean = false
 
     suspend fun deleteFolderTree(folderId: Long, profileId: Long): Boolean
 
