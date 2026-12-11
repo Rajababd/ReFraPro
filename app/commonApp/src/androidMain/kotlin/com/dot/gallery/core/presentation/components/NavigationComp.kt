@@ -1619,7 +1619,11 @@ fun NavigationComp(
                 )
             ) { backStackEntry ->
                 val folderId = backStackEntry.arguments?.getLong("folderId") ?: -1L
-                FoldersScreen(initialFolderId = folderId.takeIf { it > 0L })
+                FoldersScreen(
+                    initialFolderId = folderId.takeIf { it > 0L },
+                    sharedTransitionScope = sharedTransitionScope,
+                    animatedContentScope = this,
+                )
             }
 
             composable(
