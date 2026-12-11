@@ -143,7 +143,7 @@ import com.dot.gallery.injection.injectViewModel
 import com.dot.gallery.feature.albums.ui.collections.isSelectableCollectionAlbumId
 import com.dot.gallery.feature.albums.ui.components.AlbumOptionThumbnail
 
-/** Folder media, covers, and linked albums use the gallery's native detail presentation. */
+/** Folder media, active covers, and linked albums use the gallery's native detail presentation. */
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalFoundationApi::class, ExperimentalSharedTransitionApi::class)
 @Composable
 fun FoldersScreen(
