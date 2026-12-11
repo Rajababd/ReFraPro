@@ -17,6 +17,10 @@ import com.dot.gallery.feature.vault.domain.model.VerifyResult
 import com.dot.gallery.feature.vault.domain.model.VaultAuthType
 import kotlin.uuid.Uuid
 import androidx.activity.compose.BackHandler
+import androidx.compose.animation.AnimatedContentScope
+import androidx.compose.animation.ExperimentalSharedTransitionApi
+import androidx.compose.animation.SharedTransitionScope
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.compose.runtime.rememberCoroutineScope
 import com.dot.gallery.app.presentation.picker.FolderPickerActivityContract
@@ -87,11 +91,19 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.ui.graphics.Color
+import com.dot.gallery.core.Settings.Misc.rememberGridSize
+import com.dot.gallery.core.Settings.Misc.rememberMosaicGridSize
+import com.dot.gallery.core.ui.settings.rememberPreference
+import com.dot.gallery.core.presentation.components.FilterKind
+import com.dot.gallery.domain.model.LastSort
+import com.dot.gallery.domain.settings.SettingsKeys
+import com.dot.gallery.domain.util.OrderType
 import com.dot.gallery.core.LocalEventHandler
 import com.dot.gallery.core.LocalMediaDistributor
 import com.dot.gallery.core.LocalMediaSelector
 import com.dot.gallery.core.ui.util.rememberAppBottomSheetState
 import com.dot.gallery.feature.albums.AlbumsViewModel
+import com.dot.gallery.feature.albums.ui.collections.CollectionViewContent
 import com.dot.gallery.feature.albums.ui.collections.CollectionComponent
 import com.dot.gallery.feature.albums.ui.collections.CollectionRowComponent
 import com.dot.gallery.feature.albums.ui.collections.CollectionSheet
@@ -124,9 +136,13 @@ import com.dot.gallery.injection.injectViewModel
 import com.dot.gallery.feature.albums.ui.collections.isSelectableCollectionAlbumId
 import com.dot.gallery.feature.albums.ui.components.AlbumOptionThumbnail
 
-@OptIn(ExperimentalMaterial3Api::class, ExperimentalFoundationApi::class)
+@OptIn(ExperimentalMaterial3Api::class, ExperimentalFoundationApi::class, ExperimentalSharedTransitionApi::class)
 @Composable
-fun FoldersScreen(initialFolderId: Long? = null) {
+fun FoldersScreen(
+    initialFolderId: Long? = null,
+    sharedTransitionScope: SharedTransitionScope,
+    animatedContentScope: AnimatedContentScope,
+) {
     val folderViewModel = injectViewModel<FolderViewModel> { folderViewModel }
     val collectionViewModel = injectViewModel<CollectionViewModel> { collectionViewModel }
     val albumsViewModel = injectViewModel<AlbumsViewModel> { albumsViewModel }
@@ -153,6 +169,8 @@ fun FoldersScreen(initialFolderId: Long? = null) {
     var showAddMenu by remember { mutableStateOf(false) }
     var folderSortMode by rememberSaveable { mutableStateOf("NAME") }
     var folderSortAscending by rememberSaveable { mutableStateOf(true) }
+    var folderMediaSort by rememberPreference(SettingsKeys.albumMediaSort)
+    val folderGridScrolling = remember { mutableStateOf(false) }
     var folderDisplayMode by rememberSaveable { mutableStateOf("GRID") }
     var showCreateDialog by rememberSaveable { mutableStateOf(false) }
     var showDeleteDialog by remember { mutableStateOf<FolderEntry?>(null) }
@@ -210,16 +228,17 @@ fun FoldersScreen(initialFolderId: Long? = null) {
         folderViewModel.observeFolders(profileId, parentFolderId)
     }.collectAsStateWithLifecycle(initialValue = emptyList())
     val folderCoverCandidates by remember(
-        folderCoverTarget?.id, profileId, folderSortMode, folderSortAscending
+        folderCoverTarget?.id, profileId, folderMediaSort
     ) {
         folderCoverTarget?.let { target ->
             folderViewModel.observeRecursiveMedia(target.id, profileId)
                 .map { occurrences ->
-                    val sorted = when (folderSortMode) {
-                        "DATE" -> occurrences.sortedBy { it.media.timestamp }
-                        else -> occurrences.sortedBy { it.media.label.lowercase() }
+                    val sorted = when (folderMediaSort.kind) {
+                        FilterKind.DATE, FilterKind.DATE_MODIFIED -> occurrences.sortedBy { it.media.timestamp }
+                        FilterKind.NAME -> occurrences.sortedBy { it.media.label.lowercase() }
+                        FilterKind.CUSTOM -> occurrences
                     }
-                    (if (folderSortAscending) sorted else sorted.reversed())
+                    (if (folderMediaSort.orderType == OrderType.Descending) sorted.reversed() else sorted)
                         .map { it.media }
                         .distinctBy { it.id }
                 }
@@ -489,17 +508,11 @@ fun FoldersScreen(initialFolderId: Long? = null) {
             ?: kotlinx.coroutines.flow.flowOf(emptyList())
     }.collectAsStateWithLifecycle(initialValue = emptyList())
 
-    val visibleRecursiveMedia = remember(
-        recursiveMedia, visibleMediaIds, visibleAlbumIds, folderSortMode, folderSortAscending
-    ) {
-        val filtered = recursiveMedia.filter { occurrence ->
+    val visibleRecursiveMedia = remember(recursiveMedia, visibleMediaIds, visibleAlbumIds) {
+        recursiveMedia.filter { occurrence ->
             occurrence.media.id in visibleMediaIds &&
                 (occurrence.sourceAlbumId == null || occurrence.sourceAlbumId in visibleAlbumIds)
         }
-        val sorted = if (folderSortMode == "DATE") {
-            filtered.sortedBy { it.media.timestamp }
-        } else filtered.sortedBy { it.media.label.lowercase() }
-        if (folderSortAscending) sorted else sorted.reversed()
     }
     val visibleAlbumReferences = albumReferences.filter { it.albumId?.let { albumId -> albumId in visibleAlbumIds } == true }
     val visibleExcludedMedia = remember(excludedMedia, visibleMediaIds, folderSortMode, folderSortAscending) {
@@ -517,12 +530,23 @@ fun FoldersScreen(initialFolderId: Long? = null) {
         } else filtered.sortedBy { it.second.label.lowercase() }
         if (folderSortAscending) sorted else sorted.reversed()
     }
-    val folderSelectionMedia = remember(visibleRecursiveMedia, visibleExcludedMedia, visibleDirectPlacements) {
-        (visibleRecursiveMedia.map { it.media } + visibleDirectPlacements.map { it.second } + visibleExcludedMedia)
+    val folderSelectionMedia = remember(
+        visibleRecursiveMedia, visibleExcludedMedia, folderMediaSort
+    ) {
+        val combined = (visibleRecursiveMedia.map { it.media } + visibleExcludedMedia)
             .distinctBy { it.id }
+        val sorted = when (folderMediaSort.kind) {
+            FilterKind.DATE, FilterKind.DATE_MODIFIED -> combined.sortedBy { it.timestamp }
+            FilterKind.NAME -> combined.sortedBy { it.label.lowercase() }
+            FilterKind.CUSTOM -> combined
+        }
+        if (folderMediaSort.orderType == OrderType.Descending) sorted.reversed() else sorted
     }
     val folderSelectionMediaState = remember(folderSelectionMedia) {
         MediaState(media = folderSelectionMedia, pagerMedia = folderSelectionMedia, isLoading = false)
+    }
+    val folderGridMediaState = remember(folderSelectionMediaState) {
+        mutableStateOf(folderSelectionMediaState)
     }
     val selectedFolderMedia = remember(folderSelectionMediaState, selectedMediaIds) {
         folderSelectionMediaState.media.filter { it.id in selectedMediaIds }.toMutableStateList()
@@ -877,8 +901,7 @@ fun FoldersScreen(initialFolderId: Long? = null) {
                     FolderEntriesGridOrList(
                         folders = sortedChildFolders,
                         displayMode = folderDisplayMode,
-                        mediaSortMode = folderSortMode,
-                        mediaSortAscending = folderSortAscending,
+                        mediaSort = folderMediaSort,
                         onOpen = { child ->
                             currentFolder?.let { folderNavigationStack = folderNavigationStack + it }
                             parentFolderId = child.id
@@ -926,8 +949,7 @@ fun FoldersScreen(initialFolderId: Long? = null) {
                     FolderEntriesGridOrList(
                         folders = sortedFolders,
                         displayMode = folderDisplayMode,
-                        mediaSortMode = folderSortMode,
-                        mediaSortAscending = folderSortAscending,
+                        mediaSort = folderMediaSort,
                         onOpen = { folder ->
                             folderNavigationStack = emptyList()
                             parentFolderId = folder.id
@@ -1692,8 +1714,7 @@ fun FoldersScreen(initialFolderId: Long? = null) {
 private fun FolderEntriesGridOrList(
     folders: List<FolderEntry>,
     displayMode: String,
-    mediaSortMode: String,
-    mediaSortAscending: Boolean,
+    mediaSort: LastSort,
     onOpen: (FolderEntry) -> Unit,
     onDelete: (FolderEntry) -> Unit,
     onRename: (FolderEntry) -> Unit,
@@ -1718,8 +1739,7 @@ private fun FolderEntriesGridOrList(
                     folderViewModel = folderViewModel,
                     metadataState = metadataState,
                     eventHandler = eventHandler,
-                    mediaSortMode = mediaSortMode,
-                    mediaSortAscending = mediaSortAscending,
+                    mediaSort = mediaSort,
                     onOpen = { onOpen(folder) },
                     onDelete = { onDelete(folder) },
                     onRename = { onRename(folder) },
@@ -1741,8 +1761,7 @@ private fun FolderEntriesGridOrList(
                     folderViewModel = folderViewModel,
                     metadataState = metadataState,
                     eventHandler = eventHandler,
-                    mediaSortMode = mediaSortMode,
-                    mediaSortAscending = mediaSortAscending,
+                    mediaSort = mediaSort,
                     onOpen = { onOpen(folder) },
                     onDelete = { onDelete(folder) },
                     onRename = { onRename(folder) },
@@ -2046,8 +2065,7 @@ private fun FolderRow(
     folderViewModel: FolderViewModel,
     metadataState: androidx.compose.runtime.State<MediaMetadataState>,
     eventHandler: com.dot.gallery.domain.util.EventHandler,
-    mediaSortMode: String,
-    mediaSortAscending: Boolean,
+    mediaSort: LastSort,
     onOpen: () -> Unit,
     onDelete: () -> Unit,
     onRename: () -> Unit,
@@ -2062,12 +2080,13 @@ private fun FolderRow(
     }.collectAsStateWithLifecycle(initialValue = emptyList())
     // The automatic cover follows the same active sort as the folder's visible media.
     // Keep the manual cover only while it is still a member of the folder's current media set.
-    val orderedMedia = remember(folderMedia, mediaSortMode, mediaSortAscending) {
-        val sorted = when (mediaSortMode) {
-            "DATE" -> folderMedia.sortedBy { it.media.timestamp }
-            else -> folderMedia.sortedBy { it.media.label.lowercase() }
+    val orderedMedia = remember(folderMedia, mediaSort) {
+        val sorted = when (mediaSort.kind) {
+            FilterKind.DATE, FilterKind.DATE_MODIFIED -> folderMedia.sortedBy { it.media.timestamp }
+            FilterKind.NAME -> folderMedia.sortedBy { it.media.label.lowercase() }
+            FilterKind.CUSTOM -> folderMedia
         }
-        (if (mediaSortAscending) sorted else sorted.reversed())
+        (if (mediaSort.orderType == OrderType.Descending) sorted.reversed() else sorted)
             .map { it.media }
             .distinctBy { it.id }
     }
