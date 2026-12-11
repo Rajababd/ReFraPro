@@ -113,6 +113,7 @@ fun CollectionViewContent(
     detailLabel: String? = null,
     mediaSortOverride: LastSort? = null,
     onMediaSortChange: ((LastSort) -> Unit)? = null,
+    showDetailTopBar: Boolean = true,
     isScrolling: MutableState<Boolean>,
     metadataState: State<MediaMetadataState>,
     gridSizeIndex: MutableState<Int>,
@@ -179,7 +180,7 @@ fun CollectionViewContent(
     val timelineLayoutType by rememberPreference(SettingsKeys.timelineLayoutType)
     val isMosaicLayout = timelineLayoutType == LAYOUT_MOSAIC && !hideTimelineOnAlbum
     val hazeState = LocalHazeState.current
-    val topBarHeight = galleryDetailTopBarHeight()
+    val topBarHeight = if (showDetailTopBar) galleryDetailTopBarHeight() else 0.dp
     val isSelectionActive by selector.isSelectionActive.collectAsState()
     val media = mediaState.value.media
     val headerCollapsed by rememberDetailHeaderCollapsed(
@@ -317,28 +318,30 @@ fun CollectionViewContent(
                 )
             }
         }
-        GalleryDetailTopBar(
-            title = collectionName,
-            count = media.size.toString(),
-            collapsed = headerCollapsed,
-            hazeState = hazeState,
-            onBack = if (isSelectionActive) selector::clearSelection else null,
-            navigationIcon = if (isSelectionActive) Icons.Outlined.Close else null,
-            collapsedActions = buildList {
-                if (onEditAlbums != null) {
-                    add { GalleryPageTopBarAction(icon = Icons.Outlined.Edit, contentDescription = editLabel, onClick = onEditAlbums) }
-                }
-                if (startSlideshow != null) {
-                    add { GalleryPageTopBarAction(icon = Icons.Outlined.Slideshow, contentDescription = slideshowLabel, onClick = startSlideshow) }
-                }
-                add {
-                    AlbumSortTopBarAction(
-                        currentSort = activeMediaSort,
-                        onSortChange = updateMediaSort,
-                    )
-                }
-            },
-        )
+        if (showDetailTopBar) {
+            GalleryDetailTopBar(
+                title = collectionName,
+                count = media.size.toString(),
+                collapsed = headerCollapsed,
+                hazeState = hazeState,
+                onBack = if (isSelectionActive) selector::clearSelection else null,
+                navigationIcon = if (isSelectionActive) Icons.Outlined.Close else null,
+                collapsedActions = buildList {
+                    if (onEditAlbums != null) {
+                        add { GalleryPageTopBarAction(icon = Icons.Outlined.Edit, contentDescription = editLabel, onClick = onEditAlbums) }
+                    }
+                    if (startSlideshow != null) {
+                        add { GalleryPageTopBarAction(icon = Icons.Outlined.Slideshow, contentDescription = slideshowLabel, onClick = startSlideshow) }
+                    }
+                    add {
+                        AlbumSortTopBarAction(
+                            currentSort = activeMediaSort,
+                            onSortChange = updateMediaSort,
+                        )
+                    }
+                },
+            )
+        }
         val selectedMediaList by selectedMedia(
             media = mediaState.value.media,
             selectedSet = selectedMedia
