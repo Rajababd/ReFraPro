@@ -123,6 +123,12 @@ class FolderViewModel @Inject constructor(
         }
     }
 
+    fun setFolderPinned(folderId: Long, profileId: Long, isPinned: Boolean) {
+        viewModelScope.launch(IODispatcher) {
+            repository.setFolderPinned(folderId, profileId, isPinned)
+        }
+    }
+
     fun setFolderCoverMedia(
         folderId: Long,
         profileId: Long,
