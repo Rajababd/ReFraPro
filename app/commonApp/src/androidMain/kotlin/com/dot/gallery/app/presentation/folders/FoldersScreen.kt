@@ -30,6 +30,7 @@ import com.dot.gallery.app.presentation.albumtimeline.components.SlideshowOption
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.collect
+import kotlinx.coroutines.flow.first
 
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.clickable
@@ -128,6 +129,7 @@ import com.dot.gallery.core.navigate
 import com.dot.gallery.core.presentation.util.Screen
 import com.dot.gallery.core.presentation.components.MediaImage
 import com.dot.gallery.core.presentation.components.OptionItem
+import com.dot.gallery.core.presentation.components.OptionLayoutStyle
 import com.dot.gallery.core.presentation.components.OptionSheet
 import com.dot.gallery.core.presentation.components.SelectionSheet
 import com.dot.gallery.data.model.MediaMetadataState
