@@ -216,6 +216,102 @@ fun AlbumGroupViewContent(
     }
 }
 
+/**
+ * Folder-linked albums use the same detail header and member-row presentation as album groups,
+ * while keeping folder membership as the removal action.
+ */
+@OptIn(ExperimentalSharedTransitionApi::class)
+@Composable
+fun FolderAlbumsViewContent(
+    title: String,
+    albums: List<Album>,
+    onAlbumClick: (Album) -> Unit,
+    onAlbumLongClick: (Album) -> Unit,
+    onMoveAlbumToTrash: ((Album) -> Unit)?,
+    onIgnoreAlbum: ((Album) -> Unit)?,
+    onRemoveFromFolder: (Album) -> Unit,
+    supportsTrash: Boolean,
+    sharedTransitionScope: SharedTransitionScope,
+    animatedContentScope: AnimatedContentScope,
+    modifier: Modifier = Modifier,
+) {
+    val hazeState = LocalHazeState.current
+    val listState = rememberLazyListState()
+    val collapsed by rememberDetailHeaderCollapsed(listState)
+    val albumCount = pluralStringResource(Res.plurals.group_album_count, albums.size, albums.size)
+    val itemCount = stringResource(Res.string.s_items, albums.sumOf { it.count }.toString())
+
+    Box(modifier = modifier.fillMaxWidth().heightIn(max = 420.dp)) {
+        LazyColumn(
+            state = listState,
+            modifier = Modifier.fillMaxSize().hazeSource(hazeState),
+            contentPadding = PaddingValues(
+                top = galleryDetailTopBarHeight(),
+                bottom = 16.dp + 64.dp,
+            ),
+        ) {
+            item(key = "folderAlbumsHeader") {
+                GalleryDetailHeader(
+                    title = title,
+                    stats = listOf("Folder", albumCount, itemCount).joinToString(" · "),
+                    cover = {
+                        val coverAlbum = albums.firstOrNull()
+                        val coverIsLocked = coverAlbum?.isLocked == true
+                        GalleryDetailCover(
+                            model = coverAlbum?.takeUnless { coverIsLocked }?.uri?.toString(),
+                            signature = coverAlbum?.takeUnless { coverIsLocked },
+                            fallbackIcon = if (coverIsLocked) Icons.Outlined.Lock else Icons.Outlined.PhotoAlbum,
+                        )
+                    },
+                )
+            }
+            item(key = "folderAlbumsMembersHeader") {
+                Box(Modifier.padding(horizontal = 16.dp)) {
+                    SettingsItem(item = SettingsEntity.Header(title = "Albums"))
+                }
+            }
+            itemsIndexed(items = albums, key = { _, album -> album.key }) { index, album ->
+                GroupMemberRow(
+                    album = album,
+                    thumbnailModifier = with(sharedTransitionScope) {
+                        Modifier.mediaSharedElement(album = album, animatedVisibilityScope = animatedContentScope)
+                    },
+                    position = when {
+                        albums.size == 1 -> Position.Alone
+                        index == 0 -> Position.Top
+                        index == albums.lastIndex -> Position.Bottom
+                        else -> Position.Middle
+                    },
+                    onClick = { onAlbumClick(album) },
+                    onTogglePinClick = onAlbumLongClick,
+                    onMoveAlbumToTrash = onMoveAlbumToTrash,
+                    onIgnoreAlbum = onIgnoreAlbum,
+                    onRemoveFromGroup = onRemoveFromFolder,
+                    supportsTrash = supportsTrash,
+                    thumbnailActions = null,
+                    modifier = Modifier.animateItem().padding(horizontal = 16.dp),
+                )
+            }
+            if (albums.isEmpty()) {
+                item(key = "emptyFolderAlbums") {
+                    Text(
+                        text = "No albums have been added to this folder yet.",
+                        style = MaterialTheme.typography.bodyLarge,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.padding(horizontal = 24.dp, vertical = 16.dp),
+                    )
+                }
+            }
+        }
+        GalleryDetailTopBar(
+            title = title,
+            count = albumCount,
+            collapsed = collapsed,
+            hazeState = hazeState,
+        )
+    }
+}
+
 /** A member album: its thumbnail, name, item count and newest month; long press for options. */
 @Composable
 private fun GroupMemberRow(
@@ -224,9 +320,9 @@ private fun GroupMemberRow(
     position: Position,
     onClick: () -> Unit,
     onTogglePinClick: (Album) -> Unit,
-    onMoveAlbumToTrash: (Album) -> Unit,
-    onIgnoreAlbum: (Album) -> Unit,
-    onRemoveFromGroup: (Album) -> Unit,
+    onMoveAlbumToTrash: ((Album) -> Unit)?,
+    onIgnoreAlbum: ((Album) -> Unit)?,
+    onRemoveFromGroup: ((Album) -> Unit)?,
     supportsTrash: Boolean,
     thumbnailActions: AlbumThumbnailActions?,
     modifier: Modifier = Modifier,
