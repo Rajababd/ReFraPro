@@ -29,7 +29,6 @@ import com.dot.gallery.app.presentation.picker.FolderPickerActivityContract
 import com.dot.gallery.app.presentation.albumtimeline.components.SlideshowOptionsSheet
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.flow.map
-import kotlinx.coroutines.flow.first
 
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.clickable
@@ -2100,16 +2099,10 @@ private fun FolderRow(
     }
     val cover = orderedMedia.firstOrNull { it.id == folder.coverMediaId } ?: orderedMedia.firstOrNull()
 
-    // A manual cover is valid only while that media item is still part of the
-    // folder's currently visible media set. Clear stale ids so they cannot
-    // unexpectedly become active again if the same item is re-added later.
-    LaunchedEffect(folder.id, profileId, folder.coverMediaId, folder.includeDescendantMedia) {
+    // Clear stale manual covers as soon as the selected media leaves this folder's active scope.
+    LaunchedEffect(folder.id, profileId, folder.coverMediaId, folder.includeDescendantMedia, orderedMedia) {
         val selectedCoverId = folder.coverMediaId ?: return@LaunchedEffect
-        val currentOccurrences = folderViewModel.observeRecursiveMedia(folder.id, profileId).first()
-        val scopedOccurrences = if (folder.includeDescendantMedia) currentOccurrences
-        else currentOccurrences.filter { it.folderId == folder.id }
-        val visibleIds = scopedOccurrences.mapTo(hashSetOf()) { it.media.id }
-        if (selectedCoverId !in visibleIds) {
+        if (orderedMedia.none { it.id == selectedCoverId }) {
             folderViewModel.setFolderCoverMedia(folder.id, profileId, null)
         }
     }
