@@ -821,7 +821,7 @@ fun FoldersScreen(
                         CollectionViewContent(
                             collectionId = -1L,
                             collectionName = parentFolderName.orEmpty(),
-                            paddingValues = PaddingValues(),
+                            paddingValues = PaddingValues(0.dp),
                             mediaStateOverride = folderGridMediaState,
                             detailLabel = "Folder",
                             mediaSortOverride = folderMediaSort,
