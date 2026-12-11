@@ -209,10 +209,20 @@ fun FoldersScreen(initialFolderId: Long? = null) {
     val folders by remember(profileId, parentFolderId) {
         folderViewModel.observeFolders(profileId, parentFolderId)
     }.collectAsStateWithLifecycle(initialValue = emptyList())
-    val folderCoverCandidates by remember(folderCoverTarget?.id, profileId) {
+    val folderCoverCandidates by remember(
+        folderCoverTarget?.id, profileId, folderSortMode, folderSortAscending
+    ) {
         folderCoverTarget?.let { target ->
             folderViewModel.observeRecursiveMedia(target.id, profileId)
-                .map { occurrences -> occurrences.map { it.media }.distinctBy { it.id } }
+                .map { occurrences ->
+                    val sorted = when (folderSortMode) {
+                        "DATE" -> occurrences.sortedBy { it.media.timestamp }
+                        else -> occurrences.sortedBy { it.media.label.lowercase() }
+                    }
+                    (if (folderSortAscending) sorted else sorted.reversed())
+                        .map { it.media }
+                        .distinctBy { it.id }
+                }
         } ?: kotlinx.coroutines.flow.flowOf(emptyList())
     }.collectAsStateWithLifecycle(initialValue = emptyList())
     val currentFolder by remember(parentFolderId, profileId) {
@@ -1518,7 +1528,48 @@ fun FoldersScreen(initialFolderId: Long? = null) {
                 albumToBrowse = null
             },
             title = {
-                Text(albumToBrowse?.label ?: "Select albums")
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = androidx.compose.ui.Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    Text(
+                        albumToBrowse?.label ?: "Select albums",
+                        modifier = Modifier.weight(1f),
+                    )
+                    val hasSelection = if (albumToBrowse == null) {
+                        selectedFolderAlbumIds.isNotEmpty()
+                    } else selectedFolderMediaIds.isNotEmpty()
+                    if (hasSelection) {
+                        IconButton(
+                            onClick = {
+                                if (albumToBrowse == null) {
+                                    val albumIds = selectedFolderAlbumIds.toList()
+                                    parentFolderId?.let { folderId ->
+                                        scope.launch {
+                                            albumIds.forEach { albumId ->
+                                                folderViewModel.addAlbumNow(folderId, profileId, albumId)
+                                            }
+                                        }
+                                    }
+                                    showAlbumDialog = false
+                                    selectedFolderAlbumIds = emptySet()
+                                } else {
+                                    pendingMediaIds = selectedFolderMediaIds.toList()
+                                    showAlbumDialog = false
+                                    albumToBrowse = null
+                                    selectedFolderMediaIds = emptySet()
+                                }
+                            }
+                        ) {
+                            Icon(
+                                Icons.Outlined.CheckCircle,
+                                contentDescription = "Add selected",
+                                tint = MaterialTheme.colorScheme.primary,
+                            )
+                        }
+                    }
+                }
             },
             text = {
                 if (albumToBrowse == null) {
@@ -1623,36 +1674,7 @@ fun FoldersScreen(initialFolderId: Long? = null) {
                     }
                 }
             },
-            confirmButton = {
-                TextButton(
-                    enabled = if (albumToBrowse == null) selectedFolderAlbumIds.isNotEmpty()
-                    else selectedFolderMediaIds.isNotEmpty(),
-                    onClick = {
-                        if (albumToBrowse == null) {
-                            val albumIds = selectedFolderAlbumIds.toList()
-                            parentFolderId?.let { folderId ->
-                                scope.launch {
-                                    albumIds.forEach { albumId ->
-                                        folderViewModel.addAlbumNow(folderId, profileId, albumId)
-                                    }
-                                }
-                            }
-                            showAlbumDialog = false
-                            selectedFolderAlbumIds = emptySet()
-                        } else {
-                            pendingMediaIds = selectedFolderMediaIds.toList()
-                            showAlbumDialog = false
-                            albumToBrowse = null
-                            selectedFolderMediaIds = emptySet()
-                        }
-                    }
-                ) {
-                    if (albumToBrowse == null) {
-                        Icon(Icons.Outlined.CheckCircle, contentDescription = null)
-                        Text("Add selected")
-                    } else Text("Add selected media")
-                }
-            },
+            confirmButton = {},
             dismissButton = {
                 TextButton(onClick = {
                     showAlbumDialog = false
