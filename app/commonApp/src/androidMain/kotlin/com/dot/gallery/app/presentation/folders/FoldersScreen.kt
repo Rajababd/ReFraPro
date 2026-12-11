@@ -143,6 +143,7 @@ import com.dot.gallery.injection.injectViewModel
 import com.dot.gallery.feature.albums.ui.collections.isSelectableCollectionAlbumId
 import com.dot.gallery.feature.albums.ui.components.AlbumOptionThumbnail
 
+/** Folder media, covers, and linked albums use the gallery's native detail presentation. */
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalFoundationApi::class, ExperimentalSharedTransitionApi::class)
 @Composable
 fun FoldersScreen(
@@ -2101,10 +2102,7 @@ private fun FolderRow(
         val occurrences = folderViewModel.observeRecursiveMedia(folder.id, profileId).first()
         val scopedOccurrences = if (folder.includeDescendantMedia) occurrences
         else occurrences.filter { it.folderId == folder.id }
-        val excludedIds = folderViewModel.observeExcludedMedia(folder.id, profileId)
-            .first()
-            .mapTo(hashSetOf()) { it.id }
-        val currentMediaIds = scopedOccurrences.mapTo(excludedIds) { it.media.id }
+        val currentMediaIds = scopedOccurrences.mapTo(hashSetOf()) { it.media.id }
         if (selectedCoverId !in currentMediaIds) {
             folderViewModel.setFolderCoverMedia(folder.id, profileId, null)
         }
