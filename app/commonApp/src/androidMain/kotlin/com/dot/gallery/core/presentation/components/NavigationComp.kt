@@ -86,6 +86,13 @@ import com.dot.gallery.feature.albums.ui.components.AlbumGroupSheet
 import com.dot.gallery.feature.albums.ui.components.DeleteGroupSheet
 import com.dot.gallery.app.presentation.albums.AlbumGroupViewScreen
 import com.dot.gallery.app.presentation.profiles.ProfileViewModel
+import com.dot.gallery.feature.albums.ui.folders.FolderViewModel
+import com.dot.gallery.core.ui.settings.rememberPreference
+import com.dot.gallery.core.presentation.components.FilterKind
+import com.dot.gallery.domain.model.LastSort
+import com.dot.gallery.domain.settings.SettingsKeys
+import com.dot.gallery.domain.util.OrderType
+import com.dot.gallery.domain.model.UriMedia
 import com.dot.gallery.feature.albums.ui.EditGroupContent
 import com.dot.gallery.app.presentation.albums.AlbumsScreen
 import com.dot.gallery.app.presentation.albumtimeline.AlbumTimelineScreen
@@ -1261,6 +1268,78 @@ fun NavigationComp(
                     animatedContentScope = this
                 )
             }
+            composable(
+                route = Screen.MediaViewScreen.idAndFolder(),
+                enterTransition = viewerEnterTransition,
+                exitTransition = viewerExitTransition,
+                popEnterTransition = viewerEnterTransition,
+                popExitTransition = viewerExitTransition,
+                arguments = listOf(
+                    navArgument(name = "mediaId") {
+                        type = NavType.LongType
+                        defaultValue = -1L
+                    },
+                    navArgument(name = "folderId") {
+                        type = NavType.LongType
+                        defaultValue = -1L
+                    },
+                    navArgument(name = "slideshow") {
+                        type = NavType.BoolType
+                        defaultValue = false
+                    }
+                )
+            ) { backStackEntry ->
+                val mediaId = remember(backStackEntry) {
+                    backStackEntry.arguments?.getLong("mediaId") ?: -1L
+                }
+                val folderId = remember(backStackEntry) {
+                    backStackEntry.arguments?.getLong("folderId") ?: -1L
+                }
+                val slideshow = remember(backStackEntry) {
+                    backStackEntry.arguments?.getBoolean("slideshow") ?: false
+                }
+                val folderViewModel = injectViewModel<FolderViewModel> { folderViewModel }
+                val profileViewModel = injectViewModel<ProfileViewModel> { profileViewModel }
+                val profileId by profileViewModel.activeProfileId.collectAsStateWithLifecycle()
+                val folder by remember(folderId, profileId) {
+                    folderViewModel.observeFolder(folderId, profileId)
+                }.collectAsStateWithLifecycle(initialValue = null)
+                val occurrences by remember(folderId, profileId) {
+                    folderViewModel.observeRecursiveMedia(folderId, profileId)
+                }.collectAsStateWithLifecycle(initialValue = emptyList())
+                val excluded by remember(folderId, profileId) {
+                    folderViewModel.observeExcludedMedia(folderId, profileId)
+                }.collectAsStateWithLifecycle(initialValue = emptyList())
+                val mediaSort by rememberPreference(SettingsKeys.albumMediaSort)
+                val folderMedia = remember(occurrences, excluded, folder, mediaSort, folderId) {
+                    val scoped = if (folder?.includeDescendantMedia == true) occurrences
+                    else occurrences.filter { it.folderId == folderId }
+                    val combined = (scoped.map { it.media } + excluded).distinctBy { it.id }
+                    val sorted = when (mediaSort.kind) {
+                        FilterKind.DATE, FilterKind.DATE_MODIFIED -> combined.sortedBy { it.timestamp }
+                        FilterKind.NAME -> combined.sortedBy { it.label.lowercase() }
+                        FilterKind.CUSTOM -> combined
+                    }
+                    if (mediaSort.orderType == OrderType.Descending) sorted.reversed() else sorted
+                }
+                val mediaState = remember(folderMedia) {
+                    mutableStateOf(MediaState(media = folderMedia, pagerMedia = folderMedia, isLoading = false))
+                }
+                MediaViewScreenRoute(
+                    toggleRotate = toggleRotate,
+                    paddingValues = paddingValues,
+                    mediaId = mediaId,
+                    mediaState = mediaState,
+                    metadataState = metadataState(),
+                    albumsState = albumsState(),
+                    vaultState = vaultState(),
+                    slideshow = slideshow,
+                    allowBlur = allowBlur,
+                    sharedTransitionScope = sharedTransitionScope,
+                    animatedContentScope = this
+                )
+            }
+
             composable(
                 route = Screen.MediaViewScreen.idAndTarget(),
                 enterTransition = viewerEnterTransition,
