@@ -2082,9 +2082,10 @@ private fun FolderRow(
     OptionSheet(
         state = sheetState,
         optionList = arrayOf(optionList),
+        style = OptionLayoutStyle.Grid,
         headerContent = {
             Text(folder.name.orEmpty(), style = MaterialTheme.typography.titleLarge,
-                modifier = Modifier.padding(16.dp))
+                modifier = Modifier.padding(start = 8.dp, end = 8.dp, top = 4.dp, bottom = 16.dp))
         }
     )
     Card(modifier = Modifier.fillMaxWidth()) {
