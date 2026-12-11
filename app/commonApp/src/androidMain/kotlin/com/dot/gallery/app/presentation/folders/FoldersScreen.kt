@@ -861,6 +861,7 @@ fun FoldersScreen(
                                 slideshowStartId = startId
                                 scope.launch { slideshowSheetState.show() }
                             },
+                            // Keep folder selection actions identical to the native collection grid.
                             selectionSheet = { mediaState, selectedMedia ->
                                 SelectionSheet(
                                     modifier = Modifier.align(Alignment.BottomEnd),
