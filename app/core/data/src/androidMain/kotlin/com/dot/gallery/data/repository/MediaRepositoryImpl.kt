@@ -2086,6 +2086,17 @@ class MediaRepositoryImpl(
         ) > 0
     }
 
+    override suspend fun setFolderPinned(
+        folderId: Long,
+        profileId: Long,
+        isPinned: Boolean
+    ): Boolean = folderEntryDao.updateFolderPinned(
+        folderId,
+        profileId,
+        isPinned,
+        kotlin.time.Clock.System.now().toEpochMilliseconds()
+    ) > 0
+
     override suspend fun setFolderCoverMedia(
         folderId: Long,
         profileId: Long,
