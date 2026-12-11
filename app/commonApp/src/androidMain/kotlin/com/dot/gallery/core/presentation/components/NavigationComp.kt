@@ -89,7 +89,6 @@ import com.dot.gallery.app.presentation.profiles.ProfileViewModel
 import com.dot.gallery.feature.albums.ui.folders.FolderViewModel
 import com.dot.gallery.core.ui.settings.rememberPreference
 import com.dot.gallery.core.presentation.components.FilterKind
-import com.dot.gallery.domain.model.LastSort
 import com.dot.gallery.domain.settings.SettingsKeys
 import com.dot.gallery.domain.util.OrderType
 import com.dot.gallery.domain.model.UriMedia
@@ -175,7 +174,6 @@ import com.dot.gallery.feature.vault.domain.model.VerifyResult
 import kotlin.uuid.Uuid
 import com.google.accompanist.permissions.ExperimentalPermissionsApi
 import com.google.accompanist.permissions.rememberMultiplePermissionsState
-import com.dot.gallery.domain.model.UriMedia
 import com.dot.gallery.core.presentation.components.DragHandle
 import com.dot.gallery.domain.model.Category
 import com.dot.gallery.feature.editor.adjustments.varfilter.Pop
