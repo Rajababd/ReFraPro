@@ -505,6 +505,7 @@ fun AlbumOptionSheet(
     onDeleteAlbumThumbnailClick: ((Album) -> Unit)? = null,
     onAddToGroup: ((Album) -> Unit)? = null,
     onRemoveFromGroup: ((Album) -> Unit)? = null,
+    removeFromGroupLabel: String? = null,
     onMoveToSection: ((Album) -> Unit)? = null,
     onToggleMergeSubfolders: ((Album) -> Unit)? = null,
     onMergeParentSubfolders: ((Album) -> Unit)? = null,
@@ -528,7 +529,7 @@ fun AlbumOptionSheet(
     val ignoredTitle = stringResource(Res.string.add_to_ignored)
     val lockTitle = stringResource(if (album.isLocked) Res.string.unlock_album else Res.string.lock_album)
     val addToGroupTitle = stringResource(Res.string.add_to_group)
-    val removeFromGroupTitle = stringResource(Res.string.remove_album_from_group)
+    val removeFromGroupTitle = removeFromGroupLabel ?: stringResource(Res.string.remove_album_from_group)
     val moveToSectionTitle = stringResource(Res.string.move_to_section)
     val mergeSubfoldersTitle = stringResource(
         if (isMergedSubfolder) Res.string.unmerge_subfolders else Res.string.merge_subfolders
