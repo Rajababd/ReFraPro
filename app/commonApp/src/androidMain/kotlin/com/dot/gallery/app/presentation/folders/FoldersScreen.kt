@@ -818,6 +818,7 @@ fun FoldersScreen(
                             .weight(1f)
                             .fillMaxWidth(),
                     ) {
+                        // Reuse the collection detail grid with this folder's profile-scoped media source.
                         CollectionViewContent(
                             collectionId = -1L,
                             collectionName = parentFolderName.orEmpty(),
