@@ -1508,7 +1508,8 @@ private fun AlbumsHeading(
         actions = {
             Box(
                 modifier = Modifier.size(40.dp)
-                    .clip(RoundedCornerShape(topStart = 4.dp, bottomStart = 4.dp, topEnd = 20.dp, bottomEnd = 20.dp))
+                    .height(40.dp)
+                    .clip(RoundedCornerShape(topStart = 20.dp, bottomStart = 20.dp, topEnd = 4.dp, bottomEnd = 4.dp))
                     .background(MaterialTheme.colorScheme.surfaceContainerHigh)
                     .clickable(onClick = onCreateFolder),
                 contentAlignment = Alignment.Center,
@@ -1622,12 +1623,6 @@ internal fun FolderLibraryComponent(
         if (mediaSort.orderType == OrderType.Descending) sorted.reversed() else sorted
     }
     val cover = folder.coverMediaId?.let { id -> scopedMedia.firstOrNull { it.id == id } } ?: scopedMedia.firstOrNull()
-    LaunchedEffect(folder.id, folder.coverMediaId, scopedMedia) {
-        val selectedCoverId = folder.coverMediaId ?: return@LaunchedEffect
-        if (scopedMedia.none { it.id == selectedCoverId }) {
-            folderViewModel?.setFolderCoverMedia(folder.id, profileId, null)
-        }
-    }
     val errorContainer = MaterialTheme.colorScheme.errorContainer
     val onErrorContainer = MaterialTheme.colorScheme.onErrorContainer
     val coverAlbum = remember(folder, cover, scopedMedia.size) {
