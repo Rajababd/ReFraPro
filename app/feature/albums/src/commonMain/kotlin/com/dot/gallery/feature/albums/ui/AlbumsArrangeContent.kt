@@ -59,6 +59,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.zIndex
 import com.dot.gallery.domain.model.Album
+import com.dot.gallery.feature.albums.ui.folders.FolderViewModel
 import com.dot.gallery.domain.model.AlbumViewType
 import com.dot.gallery.feature.albums.generated.resources.Res
 import com.dot.gallery.feature.albums.generated.resources.arrange_albums_cancel
@@ -83,14 +84,13 @@ private const val ARRANGE_KEY_PREFIX = "arrange_"
 private const val ARRANGE_HEADER_KEY = "arrangeHeader"
 
 /**
- * Edit mode for the user's album arrangement. Only the albums the arrangement covers are shown,
- * as one draft list seeded with the arranged albums followed by Others. Nothing is saved until
- * [onDone]; back and close discard the draft.
+ * Edit mode for the unified album/folder sequence. Folder ids are stored as negative ids so they
+ * can share the existing persisted album-order list without colliding with MediaStore album ids.
  */
 @OptIn(ExperimentalComposeUiApi::class)
 @Composable
 internal fun AlbumsArrangeContent(
-    albums: List<Album>,
+    items: List<LibraryAlbumFolderItem>,
     viewType: AlbumViewType,
     gridCells: GridCells,
     contentPadding: PaddingValues,
@@ -98,21 +98,22 @@ internal fun AlbumsArrangeContent(
     mergedSubfolderIds: Set<Long>,
     subGalleryIds: Set<Long>,
     providerIcon: ProviderIconSlot?,
+    folderViewModel: FolderViewModel?,
+    folderProfileId: Long,
     onCancel: () -> Unit,
     onReset: () -> Unit,
-    onDone: (draft: List<Album>, changed: Boolean) -> Unit,
+    onDone: (draft: List<LibraryAlbumFolderItem>, changed: Boolean) -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    val draft = remember { mutableStateListOf<Album>().apply { addAll(albums) } }
+    val draft = remember { mutableStateListOf<LibraryAlbumFolderItem>().apply { addAll(items) } }
     var changed by remember { mutableStateOf(false) }
 
-    // Keep the draft in step with library changes without losing the user's ordering.
-    LaunchedEffect(albums) {
-        val incoming = albums.associateBy { it.id }
-        draft.removeAll { it.id !in incoming }
-        draft.indices.forEach { index -> incoming[draft[index].id]?.let { draft[index] = it } }
-        val present = draft.mapTo(HashSet()) { it.id }
-        albums.filter { it.id !in present }.forEach { draft += it }
+    LaunchedEffect(items) {
+        val incoming = items.associateBy { it.key }
+        draft.removeAll { it.key !in incoming }
+        draft.indices.forEach { index -> incoming[draft[index].key]?.let { draft[index] = it } }
+        val present = draft.mapTo(HashSet()) { it.key }
+        items.filter { it.key !in present }.forEach { draft += it }
     }
 
     BackHandler(onBack = onCancel)
@@ -126,8 +127,8 @@ internal fun AlbumsArrangeContent(
             changed = true
         }
     }
-    val moveBy: (Album, Int) -> Boolean = { album, step ->
-        val from = draft.indexOfFirst { it.id == album.id }
+    val moveBy: (LibraryAlbumFolderItem, Int) -> Boolean = { entry, step ->
+        val from = draft.indexOfFirst { it.key == entry.key }
         val to = from + step
         if (from >= 0 && to in draft.indices) {
             draft.move(from, to)
@@ -151,10 +152,7 @@ internal fun AlbumsArrangeContent(
             val reorder = rememberReorderableGridState(gridState, canDrag, onMove)
             LazyVerticalGrid(
                 state = gridState,
-                modifier = modifier
-                    .padding(horizontal = 8.dp)
-                    .fillMaxSize()
-                    .reorderable(reorder),
+                modifier = modifier.padding(horizontal = 8.dp).fillMaxSize().reorderable(reorder),
                 columns = gridCells,
                 contentPadding = contentPadding,
                 userScrollEnabled = !reorder.isDragging,
@@ -162,29 +160,36 @@ internal fun AlbumsArrangeContent(
                 horizontalArrangement = Arrangement.spacedBy(8.dp)
             ) {
                 item(span = { GridItemSpan(maxLineSpan) }, key = ARRANGE_HEADER_KEY) { header() }
-                items(items = draft, key = ::arrangeKey) { album ->
-                    val key = arrangeKey(album)
+                items(items = draft, key = ::arrangeKey) { entry ->
+                    val key = arrangeKey(entry)
                     Box(
-                        modifier = arrangeItem(reorder, key, album, moveBy)
-                            .blockTaps(),
+                        modifier = arrangeItem(reorder, key, entry, moveBy).blockTaps(),
                         contentAlignment = Alignment.TopEnd
                     ) {
-                        AlbumComponent(
-                            album = album,
-                            onItemClick = {},
-                            isMergedSubfolder = album.id in mergedSubfolderIds,
-                            isSubGallery = album.id in subGalleryIds,
-                            providerIcon = providerIcon,
-                        )
+                        when (entry) {
+                            is LibraryAlbumFolderItem.AlbumEntry -> AlbumComponent(
+                                album = entry.album,
+                                onItemClick = {},
+                                isMergedSubfolder = entry.album.id in mergedSubfolderIds,
+                                isSubGallery = entry.album.id in subGalleryIds,
+                                providerIcon = providerIcon,
+                            )
+                            is LibraryAlbumFolderItem.FolderEntryItem -> FolderLibraryComponent(
+                                modifier = Modifier.fillMaxWidth(),
+                                folder = entry.folder,
+                                grid = true,
+                                folderViewModel = folderViewModel,
+                                profileId = folderProfileId,
+                                onClick = {},
+                            )
+                        }
                         Icon(
                             imageVector = Icons.Outlined.DragIndicator,
                             contentDescription = null,
                             tint = MaterialTheme.colorScheme.onSecondaryContainer,
-                            modifier = Modifier
-                                .padding(16.dp)
+                            modifier = Modifier.padding(16.dp)
                                 .background(MaterialTheme.colorScheme.secondaryContainer, CircleShape)
-                                .padding(4.dp)
-                                .size(18.dp)
+                                .padding(4.dp).size(18.dp)
                         )
                     }
                 }
@@ -196,38 +201,42 @@ internal fun AlbumsArrangeContent(
             val reorder = rememberReorderableListState(listState, canDrag, onMove)
             LazyColumn(
                 state = listState,
-                modifier = modifier
-                    .padding(horizontal = 8.dp)
-                    .fillMaxSize()
-                    .reorderable(reorder),
+                modifier = modifier.padding(horizontal = 8.dp).fillMaxSize().reorderable(reorder),
                 contentPadding = contentPadding,
                 userScrollEnabled = !reorder.isDragging,
                 verticalArrangement = Arrangement.spacedBy(8.dp)
             ) {
                 item(key = ARRANGE_HEADER_KEY) { header() }
-                items(items = draft, key = ::arrangeKey) { album ->
-                    val key = arrangeKey(album)
+                items(items = draft, key = ::arrangeKey) { entry ->
+                    val key = arrangeKey(entry)
                     Row(
-                        modifier = arrangeItem(reorder, key, album, moveBy)
-                            .blockTaps(),
+                        modifier = arrangeItem(reorder, key, entry, moveBy).blockTaps(),
                         verticalAlignment = Alignment.CenterVertically
                     ) {
-                        AlbumRowComponent(
-                            modifier = Modifier.weight(1f),
-                            album = album,
-                            onItemClick = {},
-                            isMergedSubfolder = album.id in mergedSubfolderIds,
-                            isSubGallery = album.id in subGalleryIds,
-                            providerIcon = providerIcon,
-                        )
+                        when (entry) {
+                            is LibraryAlbumFolderItem.AlbumEntry -> AlbumRowComponent(
+                                modifier = Modifier.weight(1f),
+                                album = entry.album,
+                                onItemClick = {},
+                                isMergedSubfolder = entry.album.id in mergedSubfolderIds,
+                                isSubGallery = entry.album.id in subGalleryIds,
+                                providerIcon = providerIcon,
+                            )
+                            is LibraryAlbumFolderItem.FolderEntryItem -> FolderLibraryComponent(
+                                modifier = Modifier.weight(1f),
+                                folder = entry.folder,
+                                grid = false,
+                                folderViewModel = folderViewModel,
+                                profileId = folderProfileId,
+                                onClick = {},
+                            )
+                        }
                         Icon(
                             imageVector = Icons.Outlined.DragHandle,
                             contentDescription = null,
                             tint = if (reorder.draggingKey == key) MaterialTheme.colorScheme.primary
                             else MaterialTheme.colorScheme.onSurfaceVariant,
-                            modifier = Modifier
-                                .padding(horizontal = 16.dp)
-                                .size(24.dp)
+                            modifier = Modifier.padding(horizontal = 16.dp).size(24.dp)
                         )
                     }
                 }
@@ -236,7 +245,8 @@ internal fun AlbumsArrangeContent(
     }
 }
 
-private fun arrangeKey(album: Album): String = "$ARRANGE_KEY_PREFIX${album.id}"
+private fun arrangeKey(entry: LibraryAlbumFolderItem): String = "$ARRANGE_KEY_PREFIX${entry.key}"
+
 
 @Composable
 private fun ArrangeHeader(
@@ -291,28 +301,28 @@ private fun ArrangeHeader(
 private fun LazyGridItemScope.arrangeItem(
     state: ReorderableLazyState,
     key: Any,
-    album: Album,
-    moveBy: (Album, Int) -> Boolean,
+    entry: LibraryAlbumFolderItem,
+    moveBy: (LibraryAlbumFolderItem, Int) -> Boolean,
 ): Modifier {
     val dragging = state.draggingKey == key
     return Modifier
         .then(if (dragging) Modifier else Modifier.animateItem())
         .liftWhileDragging(state, key, dragging)
-        .moveActions(album, moveBy)
+        .moveActions(entry, moveBy)
 }
 
 @Composable
 private fun LazyItemScope.arrangeItem(
     state: ReorderableLazyState,
     key: Any,
-    album: Album,
-    moveBy: (Album, Int) -> Boolean,
+    entry: LibraryAlbumFolderItem,
+    moveBy: (LibraryAlbumFolderItem, Int) -> Boolean,
 ): Modifier {
     val dragging = state.draggingKey == key
     return Modifier
         .then(if (dragging) Modifier else Modifier.animateItem())
         .liftWhileDragging(state, key, dragging)
-        .moveActions(album, moveBy)
+        .moveActions(entry, moveBy)
 }
 
 @Composable
@@ -341,15 +351,21 @@ private fun Modifier.liftWhileDragging(
 }
 
 @Composable
-private fun Modifier.moveActions(album: Album, moveBy: (Album, Int) -> Boolean): Modifier {
+private fun Modifier.moveActions(
+    entry: LibraryAlbumFolderItem,
+    moveBy: (LibraryAlbumFolderItem, Int) -> Boolean,
+): Modifier {
     val earlier = stringResource(Res.string.arrange_albums_move_earlier)
     val later = stringResource(Res.string.arrange_albums_move_later)
-    // Replaces the album's own click actions so screen readers cannot open it while arranging.
+    val label = when (entry) {
+        is LibraryAlbumFolderItem.AlbumEntry -> entry.album.label
+        is LibraryAlbumFolderItem.FolderEntryItem -> entry.folder.name.orEmpty()
+    }
     return clearAndSetSemantics {
-        contentDescription = album.label
+        contentDescription = label
         customActions = listOf(
-            CustomAccessibilityAction(earlier) { moveBy(album, -1) },
-            CustomAccessibilityAction(later) { moveBy(album, 1) },
+            CustomAccessibilityAction(earlier) { moveBy(entry, -1) },
+            CustomAccessibilityAction(later) { moveBy(entry, 1) },
         )
     }
 }
