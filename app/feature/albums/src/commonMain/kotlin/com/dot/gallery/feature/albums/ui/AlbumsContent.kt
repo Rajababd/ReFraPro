@@ -374,7 +374,7 @@ fun AlbumsContent(
     val showPinnedAlbums by rememberPreference(SettingsKeys.showPinnedAlbums)
     val visiblePinned = if (showPinnedAlbums) albumsState.value.albumsPinned else emptyList()
 
-    val availableFilters = remember(albumsState.value, cloudProviderGroups, mediaTypeAlbums) {
+    val availableFilters = remember(albumsState.value, cloudProviderGroups, mediaTypeAlbums, collections) {
         availableAlbumFilters(
             hasDevice = albumsState.value.albumsUnpinned.isNotEmpty(),
             sectionIds = albumsState.value.albumSections.map { it.section.id },
@@ -553,7 +553,7 @@ fun AlbumsContent(
         when (mediaContentState(
             isLoading = albumsState.value.isLoading,
             error = albumsState.value.error,
-            isEmpty = albumsState.value.albums.isEmpty() && folders.isEmpty(),
+            isEmpty = albumsState.value.albums.isEmpty() && folders.isEmpty() && collections.isEmpty() && albumsState.value.albumGroups.isEmpty(),
         )) {
             MediaContentState.ERROR -> HeaderAbove(header, innerPaddingValues) {
                 Error(
@@ -1596,7 +1596,7 @@ private fun AlbumsFilterChips(
 
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
-private fun FolderLibraryComponent(
+internal fun FolderLibraryComponent(
     modifier: Modifier = Modifier,
     folder: FolderEntry,
     grid: Boolean,
