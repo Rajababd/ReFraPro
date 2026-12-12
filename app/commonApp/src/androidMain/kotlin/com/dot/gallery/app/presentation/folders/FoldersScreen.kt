@@ -89,6 +89,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.toMutableStateList
@@ -587,9 +588,7 @@ fun FoldersScreen(
     val folderSelectionMediaState = remember(folderSelectionMedia) {
         MediaState(media = folderSelectionMedia, pagerMedia = folderSelectionMedia, isLoading = false)
     }
-    val folderGridMediaState = remember(folderSelectionMediaState) {
-        mutableStateOf(folderSelectionMediaState)
-    }
+    val folderGridMediaState = rememberUpdatedState(folderSelectionMediaState)
     val selectedFolderMedia = remember(folderSelectionMediaState, selectedMediaIds) {
         folderSelectionMediaState.media.filter { it.id in selectedMediaIds }.toMutableStateList()
     }
