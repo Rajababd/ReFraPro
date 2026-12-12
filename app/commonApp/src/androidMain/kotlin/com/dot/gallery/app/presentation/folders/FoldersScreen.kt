@@ -136,6 +136,7 @@ import com.dot.gallery.core.presentation.components.SelectionSheet
 import com.dot.gallery.data.model.MediaMetadataState
 import com.dot.gallery.domain.model.UriMedia
 import com.dot.gallery.domain.model.MediaState
+import com.dot.gallery.domain.model.MediaItem
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.dot.gallery.app.presentation.profiles.ProfileViewModel
 import com.dot.gallery.domain.model.FolderEntry
@@ -585,8 +586,26 @@ fun FoldersScreen(
         }
         if (folderMediaSort.orderType == OrderType.Descending) sorted.reversed() else sorted
     }
-    val folderSelectionMediaState = remember(folderSelectionMedia) {
-        MediaState(media = folderSelectionMedia, pagerMedia = folderSelectionMedia, isLoading = false)
+    // CollectionViewContent renders MediaItem lists, not the raw media list alone.
+    // Supplying only media/pagerMedia leaves its mapped grid empty, so direct folder
+    // placements were stored successfully but never appeared in the Photos tab.
+    val folderMappedMedia = remember(folderSelectionMedia) {
+        folderSelectionMedia.map { media ->
+            MediaItem.MediaViewItem(
+                key = "folder_media_${media.id}",
+                media = media,
+            )
+        }
+    }
+    val folderSelectionMediaState = remember(folderSelectionMedia, folderMappedMedia) {
+        MediaState(
+            media = folderSelectionMedia,
+            pagerMedia = folderSelectionMedia,
+            mappedMedia = folderMappedMedia,
+            mappedMediaWithMonthly = folderMappedMedia,
+            mappedMediaWithYearly = folderMappedMedia,
+            isLoading = false,
+        )
     }
     val folderGridMediaState = rememberUpdatedState(folderSelectionMediaState)
     val selectedFolderMedia = remember(folderSelectionMediaState, selectedMediaIds) {
