@@ -284,11 +284,16 @@ fun AlbumsScreen(
         onMultiSelectModeChange = onMultiSelectModeChange,
         onCreateFolder = { showCreateFolderDialog = true },
         folders = folders,
+        collections = collections,
+        folderViewModel = folderViewModel,
+        folderProfileId = activeProfileId,
         onFolderClick = { folder ->
             eventHandler.navigate(Screen.FoldersScreen.folderId(folder.id))
         },
-        onFolderLongClick = { folder -> folderActionTarget = folder },
-        onAddAlbumsToCollection = null,
+        onAddAlbumsToCollection = { ids ->
+            pendingAlbumIds = ids
+            showAddToCollectionSheet = true
+        },
     )
     ProfileTargetSheet(
         visible = showProfileTargetSheet,
