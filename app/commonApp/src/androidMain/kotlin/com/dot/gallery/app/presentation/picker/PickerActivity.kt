@@ -224,17 +224,17 @@ class PickerActivity : FragmentActivity() {
 
     private fun sendMediaAsResult(selectedMedia: List<Uri>, selectedAlbumIds: Set<Long>) {
         if (!exportAsMedia) {
-            if (selectedMedia.isEmpty()) return
+            if (selectedMedia.isEmpty() && selectedAlbumIds.isEmpty()) return
             val newIntent = Intent().apply {
                 addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
-                data = selectedMedia[0]
+                selectedMedia.firstOrNull()?.let { data = it }
                 putExtra(SELECTED_ALBUM_IDS, selectedAlbumIds.toLongArray())
             }
-            if (selectedMedia.size == 1)
+            if (selectedMedia.size <= 1) {
                 setResult(RESULT_OK, newIntent)
-            else {
+            } else {
                 val newClipData = ClipData.newUri(contentResolver, null, selectedMedia[0])
-                for (nextUri in selectedMedia.stream().skip(1)) {
+                for (nextUri in selectedMedia.drop(1)) {
                     newClipData.addItem(contentResolver, ClipData.Item(nextUri))
                 }
                 newIntent.clipData = newClipData
