@@ -24,6 +24,7 @@ import androidx.compose.material.icons.automirrored.outlined.KeyboardArrowRight
 import androidx.compose.material.icons.outlined.Add
 import androidx.compose.material.icons.outlined.DriveFileRenameOutline
 import androidx.compose.material.icons.outlined.PhotoAlbum
+import androidx.compose.material.icons.outlined.Folder
 import androidx.compose.material.icons.outlined.Lock
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -54,6 +55,9 @@ import com.dot.gallery.core.ui.util.rememberAppBottomSheetState
 import com.dot.gallery.domain.date.formatEpochSec
 import com.dot.gallery.domain.model.Album
 import com.dot.gallery.domain.model.AlbumGroupWithAlbums
+import com.dot.gallery.domain.model.FolderEntry
+import com.dot.gallery.domain.model.UriMedia
+import com.dot.gallery.feature.albums.ui.folders.FolderViewModel
 import com.dot.gallery.feature.albums.generated.resources.Res
 import com.dot.gallery.feature.albums.generated.resources.detail_album_group
 import com.dot.gallery.feature.albums.generated.resources.detail_rename
@@ -217,9 +221,19 @@ fun AlbumGroupViewContent(
     }
 }
 
+private sealed interface FolderAlbumEntry {
+    val key: String
+    data class AlbumItem(val album: Album) : FolderAlbumEntry {
+        override val key: String = "album_${album.id}"
+    }
+    data class FolderItem(val folder: FolderEntry) : FolderAlbumEntry {
+        override val key: String = "folder_${folder.id}"
+    }
+}
+
 /**
- * Folder-linked albums use the same detail header and member-row presentation as album groups,
- * while keeping folder membership as the removal action.
+ * Folder contents use the same album-member rows as Groups. Child folders are inserted into the
+ * same ordered list rather than being rendered in a separate "Subfolders" section.
  */
 @OptIn(ExperimentalSharedTransitionApi::class)
 @Composable
@@ -234,16 +248,42 @@ fun FolderAlbumsViewContent(
     supportsTrash: Boolean,
     sharedTransitionScope: SharedTransitionScope,
     animatedContentScope: AnimatedContentScope,
+    folders: List<FolderEntry> = emptyList(),
+    folderViewModel: FolderViewModel? = null,
+    profileId: Long = 0L,
+    sortMode: String = "NAME",
+    ascending: Boolean = true,
+    onFolderClick: (FolderEntry) -> Unit = {},
+    onFolderLongClick: (FolderEntry) -> Unit = {},
     modifier: Modifier = Modifier,
     showDetailTopBar: Boolean = true,
 ) {
     val hazeState = LocalHazeState.current
     val listState = rememberLazyListState()
     val collapsed by rememberDetailHeaderCollapsed(listState)
+    val orderedEntries = remember(albums, folders, sortMode, ascending) {
+        val mixed = albums.map { FolderAlbumEntry.AlbumItem(it) } +
+            folders.map { FolderAlbumEntry.FolderItem(it) }
+        val sorted = when (sortMode) {
+            "DATE" -> mixed.sortedBy {
+                when (it) {
+                    is FolderAlbumEntry.AlbumItem -> it.album.timestamp
+                    is FolderAlbumEntry.FolderItem -> it.folder.createdAt / 1000L
+                }
+            }
+            else -> mixed.sortedBy {
+                when (it) {
+                    is FolderAlbumEntry.AlbumItem -> it.album.label.lowercase()
+                    is FolderAlbumEntry.FolderItem -> it.folder.name.orEmpty().lowercase()
+                }
+            }
+        }
+        if (ascending) sorted else sorted.reversed()
+    }
     val albumCount = pluralStringResource(Res.plurals.group_album_count, albums.size, albums.size)
     val itemCount = stringResource(Res.string.s_items, albums.sumOf { it.count }.toString())
 
-    Box(modifier = modifier.fillMaxWidth().heightIn(max = 420.dp)) {
+    Box(modifier = modifier.fillMaxWidth().heightIn(max = 560.dp)) {
         LazyColumn(
             state = listState,
             modifier = Modifier.fillMaxSize().hazeSource(hazeState),
@@ -267,38 +307,53 @@ fun FolderAlbumsViewContent(
                     },
                 )
             }
-            item(key = "folderAlbumsMembersHeader") {
+            item(key = "folderContentsHeader") {
                 Box(Modifier.padding(horizontal = 16.dp)) {
-                    SettingsItem(item = SettingsEntity.Header(title = "Albums"))
+                    SettingsItem(item = SettingsEntity.Header(title = "Contents"))
                 }
             }
-            itemsIndexed(items = albums, key = { _, album -> album.key }) { index, album ->
-                GroupMemberRow(
-                    album = album,
-                    thumbnailModifier = with(sharedTransitionScope) {
-                        Modifier.mediaSharedElement(album = album, animatedVisibilityScope = animatedContentScope)
-                    },
-                    position = when {
-                        albums.size == 1 -> Position.Alone
-                        index == 0 -> Position.Top
-                        index == albums.lastIndex -> Position.Bottom
-                        else -> Position.Middle
-                    },
-                    onClick = { onAlbumClick(album) },
-                    onTogglePinClick = onAlbumLongClick,
-                    onMoveAlbumToTrash = onMoveAlbumToTrash,
-                    onIgnoreAlbum = onIgnoreAlbum,
-                    onRemoveFromGroup = onRemoveFromFolder,
-                    removeFromGroupLabel = "Remove from folder",
-                    supportsTrash = supportsTrash,
-                    thumbnailActions = null,
-                    modifier = Modifier.animateItem().padding(horizontal = 16.dp),
-                )
+            itemsIndexed(items = orderedEntries, key = { _, entry -> entry.key }) { index, entry ->
+                when (entry) {
+                    is FolderAlbumEntry.AlbumItem -> {
+                        val album = entry.album
+                        GroupMemberRow(
+                            album = album,
+                            thumbnailModifier = with(sharedTransitionScope) {
+                                Modifier.mediaSharedElement(album = album, animatedVisibilityScope = animatedContentScope)
+                            },
+                            position = when {
+                                orderedEntries.size == 1 -> Position.Alone
+                                index == 0 -> Position.Top
+                                index == orderedEntries.lastIndex -> Position.Bottom
+                                else -> Position.Middle
+                            },
+                            onClick = { onAlbumClick(album) },
+                            onTogglePinClick = onAlbumLongClick,
+                            onMoveAlbumToTrash = onMoveAlbumToTrash,
+                            onIgnoreAlbum = onIgnoreAlbum,
+                            onRemoveFromGroup = onRemoveFromFolder,
+                            removeFromGroupLabel = "Remove from folder",
+                            supportsTrash = supportsTrash,
+                            thumbnailActions = null,
+                            modifier = Modifier.animateItem().padding(horizontal = 16.dp),
+                        )
+                    }
+                    is FolderAlbumEntry.FolderItem -> {
+                        FolderMemberRow(
+                            folder = entry.folder,
+                            folderViewModel = folderViewModel,
+                            profileId = profileId,
+                            onClick = { onFolderClick(entry.folder) },
+                            onLongClick = { onFolderLongClick(entry.folder) },
+                            modifier = Modifier.animateItem().padding(horizontal = 16.dp),
+                        )
+                    }
+                }
             }
-            if (albums.isEmpty()) {
-                item(key = "emptyFolderAlbums") {
+            if (orderedEntries.isEmpty()) {
+                item(key = "emptyFolderContents") {
                     Text(
-                        text = "No albums have been added to this folder yet.",
+                        text = "No albums or subfolders have been added to this folder yet.",
                         style = MaterialTheme.typography.bodyLarge,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                         modifier = Modifier.padding(horizontal = 24.dp, vertical = 16.dp),
@@ -315,6 +370,58 @@ fun FolderAlbumsViewContent(
             )
         }
     }
+}
+
+@Composable
+private fun FolderMemberRow(
+    folder: FolderEntry,
+    folderViewModel: FolderViewModel?,
+    profileId: Long,
+    onClick: () -> Unit,
+    onLongClick: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val occurrences by remember(folder.id, profileId, folderViewModel) {
+        folderViewModel?.observeRecursiveMedia(folder.id, profileId)
+            ?: kotlinx.coroutines.flow.flowOf(emptyList())
+    }.collectAsState(initial = emptyList())
+    val scoped = if (folder.includeDescendantMedia) occurrences
+        else occurrences.filter { it.folderId == folder.id }
+    val media = scoped.map { it.media }.distinctBy { it.id }
+    val cover = folder.coverMediaId?.let { id -> media.firstOrNull { it.id == id } } ?: media.firstOrNull()
+    SettingsItem(
+        modifier = modifier.fillMaxWidth(),
+        item = SettingsEntity.Preference(
+            icon = Icons.Outlined.Folder,
+            title = folder.name.orEmpty(),
+            summary = "Folder · ${media.size} items",
+            screenPosition = Position.Alone,
+            onClick = onClick,
+            onLongClick = onLongClick,
+        ),
+        customIcon = { _, _, _ ->
+            if (cover != null) {
+                LocalMediaImageRenderer.current.RenderImage(
+                    modifier = Modifier.size(56.dp).clip(RoundedCornerShape(16.dp)),
+                    model = cover.uri.toString(),
+                    contentScale = ContentScale.Crop,
+                    contentDescription = null,
+                    signature = cover,
+                )
+            } else {
+                Icon(Icons.Outlined.Folder, contentDescription = null,
+                    modifier = Modifier.size(56.dp).clip(RoundedCornerShape(16.dp)),
+                    tint = MaterialTheme.colorScheme.primary)
+            }
+        },
+        customTrailingContent = {
+            Icon(
+                imageVector = Icons.AutoMirrored.Outlined.KeyboardArrowRight,
+                contentDescription = null,
+                tint = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        },
+    )
 }
 
 /** A member album: its thumbnail, name, item count and newest month; long press for options. */
