@@ -1507,15 +1507,14 @@ private fun AlbumsHeading(
         },
         actions = {
             Box(
-                modifier = Modifier.size(40.dp)
-                    .height(40.dp)
+                modifier = Modifier.height(40.dp)
                     .clip(RoundedCornerShape(4.dp))
                     .background(MaterialTheme.colorScheme.surfaceContainerHigh)
                     .clickable(onClick = onCreateFolder),
                 contentAlignment = Alignment.Center,
             ) {
                 Icon(Icons.Outlined.CreateNewFolder, contentDescription = "Create folder",
-                    tint = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.size(20.dp))
+                    tint = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(horizontal = 8.dp).size(20.dp))
             }
         },
     )
