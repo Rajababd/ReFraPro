@@ -1742,11 +1742,6 @@ internal fun FolderLibraryComponent(
                         .combinedClickable(onClick = onClick, onLongClick = openOptions),
                     contentAlignment = Alignment.Center,
                 ) { Icon(Icons.Outlined.Folder, null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(44.dp)) }
-                Surface(Modifier.align(Alignment.TopStart).padding(6.dp),
-                    color = MaterialTheme.colorScheme.tertiaryContainer, contentColor = MaterialTheme.colorScheme.onTertiaryContainer,
-                    shape = RoundedCornerShape(6.dp)) {
-                    Text("Folder", Modifier.padding(horizontal = 6.dp, vertical = 3.dp), style = MaterialTheme.typography.labelSmall)
-                }
             }
             Text(folder.name.orEmpty(), Modifier.fillMaxWidth().padding(horizontal = 4.dp, vertical = 6.dp),
                 style = MaterialTheme.typography.bodyMedium, maxLines = 2, overflow = TextOverflow.Ellipsis)
