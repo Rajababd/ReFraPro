@@ -472,7 +472,7 @@ fun AlbumsContent(
     val visibleOthers = if (showDevice) arrangement.others else emptyList()
     val showOthersHeader = arrangement.hasArrangement && visibleOthers.isNotEmpty()
     val visibleFolders = if (showDevice) folders.filter { it.parentFolderId == null } else emptyList()
-    val unifiedAlbumFolderItems = remember(visibleArranged, visibleOthers, visibleFolders, lastSort) {
+    val unifiedAlbumFolderItems = remember(visibleArranged, visibleOthers, visibleFolders, lastSort, customOrder) {
         val albums = visibleArranged + visibleOthers
         val mixed = albums.map { LibraryAlbumFolderItem.AlbumEntry(it) } +
             visibleFolders.map { LibraryAlbumFolderItem.FolderEntryItem(it) }
@@ -1628,6 +1628,12 @@ internal fun FolderLibraryComponent(
         if (mediaSort.orderType == OrderType.Descending) sorted.reversed() else sorted
     }
     val cover = folder.coverMediaId?.let { id -> scopedMedia.firstOrNull { it.id == id } } ?: scopedMedia.firstOrNull()
+    LaunchedEffect(folder.id, folder.coverMediaId, scopedMedia) {
+        val selectedCoverId = folder.coverMediaId ?: return@LaunchedEffect
+        if (scopedMedia.none { it.id == selectedCoverId }) {
+            folderViewModel?.setFolderCoverMedia(folder.id, profileId, null)
+        }
+    }
     val coverAlbum = remember(folder, cover, scopedMedia.size) {
         cover?.let { media ->
             Album(id = folder.id, label = folder.name.orEmpty(), uri = media.uri,
@@ -1730,7 +1736,7 @@ internal fun FolderLibraryComponent(
     val thumbnailShape = RoundedCornerShape(16.dp)
     val openOptions: () -> Unit = { scope.launch { sheetState.show() } }
     if (grid) {
-        Column(modifier = modifier.padding(horizontal = 8.dp)) {
+        Column(modifier = modifier.padding(horizontal = 8.dp).combinedClickable(onClick = onClick, onLongClick = openOptions)) {
             Box(Modifier.fillMaxWidth().aspectRatio(1f)) {
                 if (coverAlbum != null) AlbumImage(
                     modifier = Modifier.fillMaxSize(), album = coverAlbum, isEnabled = true,
