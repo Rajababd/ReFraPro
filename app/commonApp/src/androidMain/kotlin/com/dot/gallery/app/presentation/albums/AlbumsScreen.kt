@@ -217,7 +217,7 @@ fun AlbumsScreen(
         onEditGroup = onEditGroup,
         lockedGroupIds = lockedGroupIds,
         onToggleGroupLock = onToggleGroupLock,
-        onAddToGroup = null,
+        onAddToGroup = onAddToGroup,
         onToggleMergeSubfolders = onToggleMergeSubfolders,
         onMergeParentSubfolders = onMergeParentSubfolders,
         onToggleMergedSubfolderDisplayMode = onToggleMergedSubfolderDisplayMode,
