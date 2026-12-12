@@ -1676,7 +1676,7 @@ internal fun FolderLibraryComponent(
             Row(Modifier.fillMaxWidth().padding(start = 8.dp, end = 8.dp, top = 4.dp, bottom = 16.dp),
                 verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(16.dp)) {
                 if (coverAlbum != null) {
-                    AlbumImage(Modifier.size(72.dp).clip(RoundedCornerShape(16.dp)), coverAlbum, isEnabled = false)
+                    AlbumImage(Modifier.size(72.dp).clip(RoundedCornerShape(16.dp)), coverAlbum, isEnabled = false, onItemClick = {}, onItemLongClick = null)
                 } else Icon(Icons.Outlined.Folder, null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(72.dp))
                 Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                     Text(folder.name.orEmpty(), style = MaterialTheme.typography.titleLarge, maxLines = 2)
