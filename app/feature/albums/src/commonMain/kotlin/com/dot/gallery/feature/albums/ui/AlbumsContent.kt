@@ -771,8 +771,9 @@ fun AlbumsContent(
                                                 mediaState.value.media.firstOrNull { it.id == id }
                                             },
                                             grid = true,
+                                            folderViewModel = folderViewModel,
+                                            profileId = folderProfileId,
                                             onClick = { onFolderClick(folder) },
-                                            onLongClick = { onFolderLongClick(folder) },
                                         )
                                     }
                                 }
@@ -1101,8 +1102,9 @@ fun AlbumsContent(
                                             mediaState.value.media.firstOrNull { it.id == id }
                                         },
                                         grid = false,
+                                        folderViewModel = folderViewModel,
+                                        profileId = folderProfileId,
                                         onClick = { onFolderClick(folder) },
-                                        onLongClick = { onFolderLongClick(folder) },
                                     )
                                 }
                             }
