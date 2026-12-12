@@ -176,6 +176,7 @@ fun FoldersScreen(
     var folderNavigationStack by remember { mutableStateOf<List<FolderEntry>>(emptyList()) }
     var selectedTab by rememberSaveable { mutableStateOf(0) }
     var showContentsSortMenu by remember { mutableStateOf(false) }
+    var showContentAddMenu by remember { mutableStateOf(false) }
     var folderSortMode by rememberSaveable { mutableStateOf("NAME") }
     var folderSortAscending by rememberSaveable { mutableStateOf(true) }
     var folderMediaSort by rememberPreference(SettingsKeys.albumMediaSort)
@@ -800,6 +801,46 @@ fun FoldersScreen(
                             Icon(Icons.Outlined.CreateNewFolder, contentDescription = "New folder")
                         }
                     }
+                    if (parentFolderId != null && selectedTab == 1) {
+                        Box {
+                            IconButton(onClick = { showContentAddMenu = true }) {
+                                Icon(Icons.Outlined.AddCircleOutline, contentDescription = "Add collection or group")
+                            }
+                            DropdownMenu(
+                                expanded = showContentAddMenu,
+                                onDismissRequest = { showContentAddMenu = false }
+                            ) {
+                                DropdownMenuItem(
+                                    text = { Text("Create collection") },
+                                    leadingIcon = { Icon(Icons.Outlined.Collections, contentDescription = null) },
+                                    onClick = {
+                                        showContentAddMenu = false
+                                        collectionSheetMode = "create"
+                                        scope.launch { collectionSheetState.show() }
+                                    }
+                                )
+                                DropdownMenuItem(
+                                    text = { Text("Add existing collections") },
+                                    leadingIcon = { Icon(Icons.Outlined.Collections, contentDescription = null) },
+                                    onClick = { showContentAddMenu = false; showLinkCollectionsDialog = true }
+                                )
+                                DropdownMenuItem(
+                                    text = { Text("Create group") },
+                                    leadingIcon = { Icon(Icons.Outlined.CreateNewFolder, contentDescription = null) },
+                                    onClick = {
+                                        showContentAddMenu = false
+                                        groupSheetMode = "create"
+                                        scope.launch { groupSheetState.show() }
+                                    }
+                                )
+                                DropdownMenuItem(
+                                    text = { Text("Add existing groups") },
+                                    leadingIcon = { Icon(Icons.Outlined.CreateNewFolder, contentDescription = null) },
+                                    onClick = { showContentAddMenu = false; showLinkGroupsDialog = true }
+                                )
+                            }
+                        }
+                    }
                     if (parentFolderId != null) {
                         IconButton(onClick = { mediaPicker.launch(null) }) {
                             Icon(Icons.Outlined.AddCircleOutline, contentDescription = "Add media or albums to folder")
@@ -860,66 +901,96 @@ fun FoldersScreen(
                         )
                     }
                 } else {
-                    FolderAlbumsViewContent(
-                        title = parentFolderName.orEmpty(),
-                        albums = linkedFolderAlbums,
-                        onAlbumClick = { album ->
-                            albumsViewModel.onAlbumClick(eventHandler::navigate)(album)
-                        },
-                        onAlbumLongClick = albumsViewModel.onAlbumLongClick,
-                        onMoveAlbumToTrash = { album ->
-                            albumsViewModel.moveAlbumToTrash(albumTrashResult, album)
-                        },
-                        onIgnoreAlbum = albumsViewModel::addAlbumToIgnored,
-                        onRemoveFromFolder = { album ->
-                            visibleAlbumReferences.firstOrNull { it.albumId == album.id }?.let { reference ->
-                                folderViewModel.removeAlbum(parentFolderId!!, profileId, reference.id)
+                    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        if (folderCollections.isNotEmpty()) {
+                            Text("Collections", style = MaterialTheme.typography.titleSmall)
+                            folderCollections.forEach { item ->
+                                FolderCollectionCard(
+                                    collectionWithCount = item,
+                                    displayMode = folderDisplayMode,
+                                    onOpen = { openCollection(item) },
+                                    onRename = {
+                                        renameCollectionTarget = it
+                                        collectionSheetMode = "rename"
+                                        scope.launch { collectionSheetState.show() }
+                                    },
+                                    onDelete = {
+                                        deleteCollectionTarget = it
+                                        scope.launch { deleteCollectionSheetState.show() }
+                                    },
+                                    onTogglePin = { collectionViewModel.togglePin(it.collection.id, !it.collection.isPinned) },
+                                    onEditAlbums = { openCollection(item) },
+                                    onRemoveFromFolder = {
+                                        collectionReferences.firstOrNull { it.mediaId == item.collection.id }?.let { reference ->
+                                            folderViewModel.removeCollection(parentFolderId!!, profileId, reference.id)
+                                        }
+                                    },
+                                    thumbnailModel = folderCollectionThumbnailModel,
+                                    isLocked = item.collection.id in lockedCollectionIds,
+                                    onToggleLock = toggleCollectionLock,
+                                )
                             }
-                        },
-                        supportsTrash = SdkCompat.supportsTrash,
-                        sharedTransitionScope = sharedTransitionScope,
-                        animatedContentScope = animatedContentScope,
-                        modifier = Modifier.fillMaxWidth(),
-                        showDetailTopBar = false,
-                    )
-                    Text("Subfolders", style = MaterialTheme.typography.titleSmall)
-                    if (childFolders.isEmpty()) Text("No subfolders.")
-                    FolderEntriesGridOrList(
-                        folders = sortedChildFolders,
-                        displayMode = folderDisplayMode,
-                        mediaSort = folderMediaSort,
-                        onOpen = { child ->
-                            currentFolder?.let { folderNavigationStack = folderNavigationStack + it }
-                            parentFolderId = child.id
-                            parentFolderName = child.name
-                            selectedTab = 0
-                        },
-                        onDelete = { showDeleteDialog = it },
-                        onRename = {
-                            renameFolderTarget = it
-                            renameFolderName = it.name.orEmpty()
-                        },
-                        onMove = { child ->
-                            moveFolderTarget = child
-                            scope.launch {
-                                val all = folderViewModel.getAllFolders(profileId)
-                                val descendants = mutableSetOf<Long>()
-                                var frontier = setOf(child.id)
-                                while (frontier.isNotEmpty()) {
-                                    val next = all.filter { it.parentFolderId != null && it.parentFolderId in frontier }
-                                        .map { it.id }.toSet() - descendants
-                                    descendants.addAll(next)
-                                    frontier = next
+                        }
+                        if (folderGroups.isNotEmpty()) {
+                            Text("Groups", style = MaterialTheme.typography.titleSmall)
+                            folderGroups.forEach { item ->
+                                FolderGroupCard(
+                                    group = item,
+                                    displayMode = folderDisplayMode,
+                                    onOpen = openGroup,
+                                    onRename = {
+                                        renameGroupTarget = it
+                                        groupSheetMode = "rename"
+                                        scope.launch { groupSheetState.show() }
+                                    },
+                                    onDelete = {
+                                        deleteGroupTarget = it
+                                        scope.launch { deleteGroupSheetState.show() }
+                                    },
+                                    onEdit = { openGroup(it) },
+                                    onRemoveFromFolder = {
+                                        groupReferences.firstOrNull { it.albumId == item.group.id }?.let { reference ->
+                                            folderViewModel.removeGroup(parentFolderId!!, profileId, reference.id)
+                                        }
+                                    },
+                                    isLocked = item.group.id in lockedGroupIds,
+                                    onToggleLock = toggleGroupLock,
+                                )
+                            }
+                        }
+                        FolderAlbumsViewContent(
+                            title = parentFolderName.orEmpty(),
+                            albums = linkedFolderAlbums,
+                            onAlbumClick = { album -> albumsViewModel.onAlbumClick(eventHandler::navigate)(album) },
+                            onAlbumLongClick = albumsViewModel.onAlbumLongClick,
+                            onMoveAlbumToTrash = { album -> albumsViewModel.moveAlbumToTrash(albumTrashResult, album) },
+                            onIgnoreAlbum = albumsViewModel::addAlbumToIgnored,
+                            onRemoveFromFolder = { album ->
+                                visibleAlbumReferences.firstOrNull { it.albumId == album.id }?.let { reference ->
+                                    folderViewModel.removeAlbum(parentFolderId!!, profileId, reference.id)
                                 }
-                                moveDestinations = all.filter { it.id != child.id && it.id !in descendants }
-                            }
-                        },
-                        onSetCover = { folderCoverTarget = it },
-                        profileId = profileId,
-                        folderViewModel = folderViewModel,
-                        metadataState = emptyMetadataState,
-                        eventHandler = eventHandler,
-                    )
+                            },
+                            supportsTrash = SdkCompat.supportsTrash,
+                            sharedTransitionScope = sharedTransitionScope,
+                            animatedContentScope = animatedContentScope,
+                            folders = sortedChildFolders,
+                            folderViewModel = folderViewModel,
+                            profileId = profileId,
+                            sortMode = folderSortMode,
+                            ascending = folderSortAscending,
+                            onFolderClick = { child ->
+                                currentFolder?.let { folderNavigationStack = folderNavigationStack + it }
+                                parentFolderId = child.id
+                                parentFolderName = child.name
+                                selectedTab = 0
+                            },
+                            onFolderLongClick = { child ->
+                                folderCoverTarget = child
+                            },
+                            modifier = Modifier.fillMaxWidth(),
+                            showDetailTopBar = false,
+                        )
+                    }
                 }
             }
 
