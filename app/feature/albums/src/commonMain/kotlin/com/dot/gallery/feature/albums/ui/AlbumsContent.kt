@@ -45,8 +45,15 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Add
 import androidx.compose.material.icons.outlined.Folder
 import androidx.compose.material.icons.outlined.CreateNewFolder
+import androidx.compose.material.icons.outlined.Wallpaper
+import androidx.compose.material.icons.outlined.Edit
+import androidx.compose.material.icons.outlined.Delete
+import androidx.compose.material.icons.outlined.PushPin
+import androidx.compose.material.icons.outlined.Restore
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
@@ -65,6 +72,8 @@ import androidx.compose.runtime.produceState
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.mutableStateListOf
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
@@ -93,6 +102,9 @@ import com.dot.gallery.core.presentation.components.Error
 import com.dot.gallery.core.presentation.components.FilterButton
 import com.dot.gallery.core.presentation.components.FilterKind
 import com.dot.gallery.core.presentation.components.FilterOption
+import com.dot.gallery.core.presentation.components.OptionItem
+import com.dot.gallery.core.presentation.components.OptionLayoutStyle
+import com.dot.gallery.core.presentation.components.OptionSheet
 import com.dot.gallery.core.presentation.components.FloatingTopBarScrim
 import com.dot.gallery.core.presentation.components.TopBarScrimScrollFade
 import com.dot.gallery.core.presentation.components.topScrimVisibility
@@ -107,6 +119,7 @@ import com.dot.gallery.core.presentation.util.LocalHazeState
 import com.dot.gallery.core.presentation.util.mediaSharedElement
 import com.dot.gallery.core.ui.settings.rememberPreference
 import com.dot.gallery.core.ui.util.supportsLoadingShimmer
+import com.dot.gallery.core.ui.util.rememberAppBottomSheetState
 import com.dot.gallery.domain.model.Album
 import com.dot.gallery.domain.model.AlbumGroupWithAlbums
 import com.dot.gallery.domain.model.AlbumSectionWithAlbums
@@ -116,6 +129,7 @@ import com.dot.gallery.domain.model.MediaState
 import com.dot.gallery.domain.model.FolderEntry
 import com.dot.gallery.domain.model.MergedSubfolderAlbum
 import com.dot.gallery.domain.model.UriMedia
+import com.dot.gallery.domain.util.OrderType
 import com.dot.gallery.domain.settings.SettingsKeys
 import com.dot.gallery.domain.util.MediaOrder
 import com.dot.gallery.domain.util.getUri
@@ -132,6 +146,7 @@ import com.dot.gallery.feature.albums.ui.components.CarouselPinnedAlbums
 import com.dot.gallery.feature.albums.ui.components.CloudAlbumSectionHeader
 import com.dot.gallery.feature.albums.ui.components.ProviderIconSlot
 import com.dot.gallery.feature.albums.ui.util.AlbumArrangement
+import com.dot.gallery.feature.albums.ui.folders.FolderViewModel
 import com.dot.gallery.feature.albums.ui.util.AlbumsFilter
 import com.dot.gallery.feature.albums.ui.util.AlbumsFilterKind
 import com.dot.gallery.feature.albums.ui.util.KEY_ALBUMS_HEADING
@@ -247,6 +262,9 @@ fun AlbumsContent(
     onCreateCollection: () -> Unit = {},
     onCreateFolder: () -> Unit = {},
     folders: List<FolderEntry> = emptyList(),
+    collections: List<CollectionWithCount> = emptyList(),
+    folderViewModel: FolderViewModel? = null,
+    folderProfileId: Long = 0L,
     onFolderClick: (FolderEntry) -> Unit = {},
     onFolderLongClick: (FolderEntry) -> Unit = {},
     onMoveToSection: ((Album) -> Unit)? = null,
@@ -358,7 +376,7 @@ fun AlbumsContent(
         availableAlbumFilters(
             hasDevice = albumsState.value.albumsUnpinned.isNotEmpty(),
             sectionIds = albumsState.value.albumSections.map { it.section.id },
-            hasCollections = false,
+            hasCollections = collections.isNotEmpty(),
             hasCloud = cloudProviderGroups.isNotEmpty(),
             hasMediaTypes = mediaTypeAlbums.isNotEmpty(),
         )
@@ -370,8 +388,7 @@ fun AlbumsContent(
     val showDevice = showAll || activeKind == AlbumsFilterKind.DEVICE
     val showCloud = showAll || activeKind == AlbumsFilterKind.CLOUD
     val showMediaTypes = showAll || activeKind == AlbumsFilterKind.MEDIA_TYPES
-    // Legacy top-level groups and collections now live inside the unified Folders feature.
-    val visibleGroups: List<AlbumGroupWithAlbums> = emptyList()
+    val visibleGroups = if (showDevice) albumsState.value.albumGroups else emptyList()
     // A chip already names its section, so that view drops the header and ignores collapsing.
     val showSectionHeaders = activeKind != AlbumsFilterKind.SECTION
     val visibleSections = remember(activeFilter, albumsState.value.albumSections) {
@@ -383,7 +400,7 @@ fun AlbumsContent(
             else -> emptyList()
         }
     }
-    val visibleCollections: List<CollectionWithCount> = emptyList()
+    val visibleCollections = if (showDevice || activeKind == AlbumsFilterKind.COLLECTIONS) collections else emptyList()
     val visibleCloudGroups = if (showCloud) cloudProviderGroups else emptyList()
     val visibleMediaTypes = if (showMediaTypes) mediaTypeAlbums else emptyList()
     val filterChips: (@Composable (bleed: Dp) -> Unit)? = remember(
@@ -1458,12 +1475,15 @@ private fun AlbumsHeading(
             }
         },
         actions = {
-            IconButton(onClick = onCreateFolder) {
-                Icon(
-                    imageVector = Icons.Outlined.CreateNewFolder,
-                    contentDescription = "Create folder",
-                    tint = MaterialTheme.colorScheme.primary,
-                )
+            Box(
+                modifier = Modifier.size(40.dp)
+                    .clip(RoundedCornerShape(topStart = 4.dp, bottomStart = 4.dp, topEnd = 20.dp, bottomEnd = 20.dp))
+                    .background(MaterialTheme.colorScheme.surfaceContainerHigh)
+                    .clickable(onClick = onCreateFolder),
+                contentAlignment = Alignment.Center,
+            ) {
+                Icon(Icons.Outlined.CreateNewFolder, contentDescription = "Create folder",
+                    tint = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.size(20.dp))
             }
         },
     )
@@ -1537,124 +1557,176 @@ private fun AlbumsFilterChips(
     }
 }
 
+@OptIn(ExperimentalFoundationApi::class)
 @Composable
 private fun FolderLibraryComponent(
     modifier: Modifier = Modifier,
     folder: FolderEntry,
-    cover: UriMedia?,
     grid: Boolean,
+    folderViewModel: FolderViewModel?,
+    profileId: Long,
     onClick: () -> Unit,
-    onLongClick: () -> Unit,
 ) {
-    val coverAlbum = remember(folder, cover) {
+    val scope = rememberCoroutineScope()
+    val sheetState = rememberAppBottomSheetState()
+    var renameDialog by remember { mutableStateOf(false) }
+    var renameValue by remember(folder.id) { mutableStateOf(folder.name.orEmpty()) }
+    var coverDialog by remember { mutableStateOf(false) }
+    var deleteDialog by remember { mutableStateOf(false) }
+    var moveDialog by remember { mutableStateOf(false) }
+    var moveDestinations by remember { mutableStateOf<List<FolderEntry>>(emptyList()) }
+    val folderOccurrences by remember(folder.id, profileId, folderViewModel) {
+        folderViewModel?.observeRecursiveMedia(folder.id, profileId)
+            ?: kotlinx.coroutines.flow.flowOf(emptyList())
+    }.collectAsState(initial = emptyList())
+    val mediaSort by rememberPreference(SettingsKeys.albumMediaSort)
+    val scopedMedia = remember(folderOccurrences, folder.includeDescendantMedia, folder.id, mediaSort) {
+        val scoped = if (folder.includeDescendantMedia) folderOccurrences else folderOccurrences.filter { it.folderId == folder.id }
+        val media = scoped.map { it.media }.distinctBy { it.id }
+        val sorted = when (mediaSort.kind) {
+            FilterKind.DATE, FilterKind.DATE_MODIFIED -> media.sortedBy { it.timestamp }
+            FilterKind.NAME -> media.sortedBy { it.label.lowercase() }
+            FilterKind.CUSTOM -> media
+        }
+        if (mediaSort.orderType == OrderType.Descending) sorted.reversed() else sorted
+    }
+    val cover = folder.coverMediaId?.let { id -> scopedMedia.firstOrNull { it.id == id } } ?: scopedMedia.firstOrNull()
+    val coverAlbum = remember(folder, cover, scopedMedia.size) {
         cover?.let { media ->
-            Album(
-                id = folder.id,
-                label = folder.name.orEmpty(),
-                uri = media.uri,
-                pathToThumbnail = media.path,
-                relativePath = media.relativePath,
-                timestamp = media.timestamp,
-                count = 1L,
-            )
+            Album(id = folder.id, label = folder.name.orEmpty(), uri = media.uri,
+                pathToThumbnail = media.path, relativePath = media.relativePath,
+                timestamp = media.timestamp, count = scopedMedia.size.toLong())
         }
     }
+    val optionList = remember(folder.id, folder.isPinned, folder.coverMediaId) {
+        mutableStateListOf(
+            OptionItem(icon = Icons.Outlined.CreateNewFolder, text = "Open folder",
+                onClick = { scope.launch { sheetState.hide(); onClick() } }),
+            OptionItem(icon = Icons.Outlined.Wallpaper, text = "Change cover image",
+                onClick = { scope.launch { sheetState.hide(); coverDialog = true } }),
+            OptionItem(icon = Icons.Outlined.Edit, text = "Rename",
+                onClick = { scope.launch { sheetState.hide(); renameDialog = true } }),
+            OptionItem(icon = Icons.Outlined.Folder, text = "Move",
+                onClick = {
+                    scope.launch {
+                        sheetState.hide()
+                        val all = folderViewModel?.getAllFolders(profileId).orEmpty()
+                        val descendants = mutableSetOf<Long>()
+                        var frontier = setOf(folder.id)
+                        while (frontier.isNotEmpty()) {
+                            val next = all.filter { it.parentFolderId in frontier }.map { it.id }.toSet() - descendants
+                            descendants.addAll(next)
+                            frontier = next
+                        }
+                        moveDestinations = all.filter { it.id != folder.id && it.id !in descendants }
+                        moveDialog = true
+                    }
+                }),
+            OptionItem(icon = Icons.Outlined.PushPin, text = if (folder.isPinned) "Unpin" else "Pin",
+                onClick = { scope.launch { sheetState.hide(); folderViewModel?.setFolderPinned(folder.id, profileId, !folder.isPinned) } }),
+            OptionItem(icon = Icons.Outlined.Restore, text = "Use automatic cover",
+                enabled = folder.coverMediaId != null,
+                onClick = { scope.launch { sheetState.hide(); folderViewModel?.setFolderCoverMedia(folder.id, profileId, null) } }),
+            OptionItem(icon = Icons.Outlined.Delete, text = "Delete",
+                containerColor = MaterialTheme.colorScheme.errorContainer,
+                contentColor = MaterialTheme.colorScheme.onErrorContainer,
+                onClick = { scope.launch { sheetState.hide(); deleteDialog = true } }),
+        )
+    }
+    OptionSheet(
+        state = sheetState, optionList = arrayOf(optionList), style = OptionLayoutStyle.Grid,
+        headerContent = {
+            Row(Modifier.fillMaxWidth().padding(start = 8.dp, end = 8.dp, top = 4.dp, bottom = 16.dp),
+                verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(16.dp)) {
+                if (coverAlbum != null) {
+                    AlbumImage(Modifier.size(72.dp).clip(RoundedCornerShape(16.dp)), coverAlbum, isEnabled = false)
+                } else Icon(Icons.Outlined.Folder, null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(72.dp))
+                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                    Text(folder.name.orEmpty(), style = MaterialTheme.typography.titleLarge, maxLines = 2)
+                    Text("Folder · ${scopedMedia.size} items", style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant)
+                }
+            }
+        },
+    )
+    if (coverDialog) AlertDialog(
+        onDismissRequest = { coverDialog = false }, title = { Text("Choose folder cover") },
+        text = {
+            if (scopedMedia.isEmpty()) Text("This folder has no media to use as a cover.")
+            else LazyColumn { items(scopedMedia, key = { it.id }) { media ->
+                Row(Modifier.fillMaxWidth().clickable {
+                    folderViewModel?.setFolderCoverMedia(folder.id, profileId, media.id); coverDialog = false
+                }.padding(vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Text(media.label, Modifier.weight(1f), maxLines = 1)
+                    if (folder.coverMediaId == media.id) Text("✓")
+                }
+            } }
+        },
+        confirmButton = { TextButton(onClick = { folderViewModel?.setFolderCoverMedia(folder.id, profileId, null); coverDialog = false }) { Text("Use automatic cover") } },
+        dismissButton = { TextButton(onClick = { coverDialog = false }) { Text("Cancel") } },
+    )
+    if (renameDialog) AlertDialog(
+        onDismissRequest = { renameDialog = false }, title = { Text("Rename folder") },
+        text = { OutlinedTextField(value = renameValue, onValueChange = { renameValue = it }, singleLine = true, label = { Text("Folder name") }) },
+        confirmButton = { TextButton(enabled = renameValue.isNotBlank(), onClick = { folderViewModel?.renameFolder(folder.id, profileId, renameValue); renameDialog = false }) { Text("Save") } },
+        dismissButton = { TextButton(onClick = { renameDialog = false }) { Text("Cancel") } },
+    )
+    if (moveDialog) AlertDialog(
+        onDismissRequest = { moveDialog = false }, title = { Text("Move folder") },
+        text = {
+            LazyColumn {
+                item { TextButton(onClick = { folderViewModel?.moveFolder(folder.id, profileId, null); moveDialog = false }) { Text("Root folder") } }
+                items(moveDestinations, key = { it.id }) { destination ->
+                    TextButton(onClick = { folderViewModel?.moveFolder(folder.id, profileId, destination.id); moveDialog = false }) { Text(destination.name.orEmpty()) }
+                }
+            }
+        },
+        confirmButton = { TextButton(onClick = { moveDialog = false }) { Text("Cancel") } },
+    )
+    if (deleteDialog) AlertDialog(
+        onDismissRequest = { deleteDialog = false }, title = { Text("Delete folder?") },
+        text = { Text("This deletes the folder, all its subfolders, and their organizational contents.") },
+        confirmButton = { TextButton(onClick = { folderViewModel?.deleteFolderTree(folder.id, profileId); deleteDialog = false }) { Text("Delete") } },
+        dismissButton = { TextButton(onClick = { deleteDialog = false }) { Text("Cancel") } },
+    )
+
     val thumbnailShape = RoundedCornerShape(16.dp)
+    val openOptions: () -> Unit = { scope.launch { sheetState.show() } }
     if (grid) {
         Column(modifier = modifier.padding(horizontal = 8.dp)) {
-            Box(modifier = Modifier.fillMaxWidth().aspectRatio(1f)) {
-                if (coverAlbum != null) {
-                    AlbumImage(
-                        modifier = Modifier.fillMaxSize(),
-                        album = coverAlbum,
-                        isEnabled = true,
-                        onItemClick = { onClick() },
-                        onItemLongClick = { onLongClick() },
-                    )
-                } else {
-                    Box(
-                        modifier = Modifier
-                            .fillMaxSize()
-                            .clip(thumbnailShape)
-                            .background(MaterialTheme.colorScheme.surfaceContainerHigh)
-                            .combinedClickable(onClick = onClick, onLongClick = onLongClick),
-                        contentAlignment = Alignment.Center,
-                    ) {
-                        Icon(
-                            imageVector = Icons.Outlined.Folder,
-                            contentDescription = null,
-                            tint = MaterialTheme.colorScheme.primary,
-                            modifier = Modifier.size(44.dp),
-                        )
-                    }
-                }
-                Surface(
-                    modifier = Modifier.align(Alignment.TopStart).padding(6.dp),
-                    color = MaterialTheme.colorScheme.tertiaryContainer,
-                    contentColor = MaterialTheme.colorScheme.onTertiaryContainer,
-                    shape = RoundedCornerShape(6.dp),
-                ) {
-                    Text(
-                        "Folder",
-                        modifier = Modifier.padding(horizontal = 6.dp, vertical = 3.dp),
-                        style = MaterialTheme.typography.labelSmall,
-                    )
+            Box(Modifier.fillMaxWidth().aspectRatio(1f)) {
+                if (coverAlbum != null) AlbumImage(
+                    modifier = Modifier.fillMaxSize(), album = coverAlbum, isEnabled = true,
+                    onItemClick = { onClick() }, onItemLongClick = { openOptions() },
+                ) else Box(
+                    Modifier.fillMaxSize().clip(thumbnailShape).background(MaterialTheme.colorScheme.surfaceContainerHigh)
+                        .combinedClickable(onClick = onClick, onLongClick = openOptions),
+                    contentAlignment = Alignment.Center,
+                ) { Icon(Icons.Outlined.Folder, null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(44.dp)) }
+                Surface(Modifier.align(Alignment.TopStart).padding(6.dp),
+                    color = MaterialTheme.colorScheme.tertiaryContainer, contentColor = MaterialTheme.colorScheme.onTertiaryContainer,
+                    shape = RoundedCornerShape(6.dp)) {
+                    Text("Folder", Modifier.padding(horizontal = 6.dp, vertical = 3.dp), style = MaterialTheme.typography.labelSmall)
                 }
             }
-            Text(
-                text = folder.name.orEmpty(),
-                modifier = Modifier.fillMaxWidth().padding(horizontal = 4.dp, vertical = 6.dp),
-                style = MaterialTheme.typography.bodyMedium,
-                maxLines = 2,
-                overflow = TextOverflow.Ellipsis,
-            )
+            Text(folder.name.orEmpty(), Modifier.fillMaxWidth().padding(horizontal = 4.dp, vertical = 6.dp),
+                style = MaterialTheme.typography.bodyMedium, maxLines = 2, overflow = TextOverflow.Ellipsis)
         }
-    } else {
-        Row(
-            modifier = modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 6.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(12.dp),
-        ) {
-            Box(modifier = Modifier.size(72.dp)) {
-                if (coverAlbum != null) {
-                    AlbumImage(
-                        modifier = Modifier.fillMaxSize(),
-                        album = coverAlbum,
-                        isEnabled = true,
-                        onItemClick = { onClick() },
-                        onItemLongClick = { onLongClick() },
-                    )
-                } else {
-                    Box(
-                        modifier = Modifier
-                            .fillMaxSize()
-                            .clip(thumbnailShape)
-                            .background(MaterialTheme.colorScheme.surfaceContainerHigh)
-                            .combinedClickable(onClick = onClick, onLongClick = onLongClick),
-                        contentAlignment = Alignment.Center,
-                    ) {
-                        Icon(
-                            imageVector = Icons.Outlined.Folder,
-                            contentDescription = null,
-                            tint = MaterialTheme.colorScheme.primary,
-                            modifier = Modifier.size(32.dp),
-                        )
-                    }
-                }
+    } else Row(
+        modifier = modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 6.dp).combinedClickable(onClick = onClick, onLongClick = openOptions),
+        verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp),
+    ) {
+        Box(Modifier.size(72.dp)) {
+            if (coverAlbum != null) AlbumImage(Modifier.fillMaxSize(), coverAlbum, isEnabled = true,
+                onItemClick = { onClick() }, onItemLongClick = { openOptions() })
+            else Box(Modifier.fillMaxSize().clip(thumbnailShape).background(MaterialTheme.colorScheme.surfaceContainerHigh),
+                contentAlignment = Alignment.Center) {
+                Icon(Icons.Outlined.Folder, null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(32.dp))
             }
-            Column(modifier = Modifier.weight(1f)) {
-                Text(
-                    folder.name.orEmpty(),
-                    style = MaterialTheme.typography.bodyLarge,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                )
-                Text(
-                    "Folder",
-                    style = MaterialTheme.typography.labelSmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
-            }
+        }
+        Column(Modifier.weight(1f)) {
+            Text(folder.name.orEmpty(), style = MaterialTheme.typography.bodyLarge, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Text("Folder · ${scopedMedia.size} items", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
     }
 }
