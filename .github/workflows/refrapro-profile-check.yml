@@ -74,4 +74,4 @@ jobs:
           path: app/androidApp/build/outputs/apk-renamed/arm64-v8aNoML/optimized/*.apk
           if-no-files-found: error
           retention-days: 14
-# Manual CI trigger marker: [run-refrapro-check] validate folder cover persistence, album-like folder actions, mixed album/folder ordering, folder media grid binding, group/collection restoration, and compile fixes.
+# Manual CI trigger marker: [run-refrapro-check] validate folder cover persistence, album-like folder actions, mapped folder media rendering, mixed album/folder ordering, combined picker selection, and restored groups/collections.
