@@ -37,6 +37,7 @@ import com.dot.gallery.core.setFollowTheme
 import com.dot.gallery.domain.model.AlbumState
 import com.dot.gallery.domain.model.AllowedMedia
 import com.dot.gallery.domain.model.Media
+import com.dot.gallery.domain.util.getUri
 import com.dot.gallery.domain.model.Vault
 import com.dot.gallery.domain.model.VaultState
 import com.dot.gallery.feature.albums.ui.components.AlbumImage
@@ -307,12 +308,17 @@ fun PickerScreen(
                 }
             },
             onPickConfirmed = { selected, selectedAlbumIds, onProgress ->
-                val uris = mediaVM.materializeToShareableUris(selected, onProgress)
-                if (uris.isEmpty()) {
+                val materializedUris = mediaVM.materializeToShareableUris(selected, onProgress)
+                // Folder selection needs MediaStore ids, not necessarily shareable copies. If
+                // materialization is unavailable, keep the original MediaStore URIs.
+                val resultUris = materializedUris.ifEmpty {
+                    selected.mapNotNull { media -> runCatching { media.getUri() }.getOrNull() }
+                }
+                if (resultUris.isEmpty() && selectedAlbumIds.isEmpty()) {
                     false
                 } else {
-                    sendMediaAsResult(uris, selectedAlbumIds)
-                    sendMediaAsMediaResult(selected)
+                    sendMediaAsResult(resultUris, selectedAlbumIds)
+                    if (selected.isNotEmpty()) sendMediaAsMediaResult(selected)
                     true
                 }
             },
