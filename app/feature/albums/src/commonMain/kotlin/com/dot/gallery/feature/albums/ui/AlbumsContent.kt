@@ -650,7 +650,7 @@ fun AlbumsContent(
                                 if (!multiSelectAlbums) {
                                     AlbumsHeading(
                                         modifier = Modifier.pinchItem(key = KEY_ALBUMS_HEADING),
-                                        albumCount = albumsState.value.albums.size,
+                                        albumCount = albumsState.value.albums.size + folders.size,
                                         filterOptions = filterOptions,
                                         viewType = viewType,
                                         onViewTypeChange = { viewType = it },
@@ -802,9 +802,6 @@ fun AlbumsContent(
                                         FolderLibraryComponent(
                                             modifier = Modifier.pinchItem(key = entry.key).animateItem(),
                                             folder = folder,
-                                            cover = folder.coverMediaId?.let { id ->
-                                                mediaState.value.media.firstOrNull { it.id == id }
-                                            },
                                             grid = true,
                                             folderViewModel = folderViewModel,
                                             profileId = folderProfileId,
@@ -1133,9 +1130,6 @@ fun AlbumsContent(
                                     FolderLibraryComponent(
                                         modifier = Modifier.animateItem(),
                                         folder = folder,
-                                        cover = folder.coverMediaId?.let { id ->
-                                            mediaState.value.media.firstOrNull { it.id == id }
-                                        },
                                         grid = false,
                                         folderViewModel = folderViewModel,
                                         profileId = folderProfileId,
@@ -1634,6 +1628,8 @@ internal fun FolderLibraryComponent(
             folderViewModel?.setFolderCoverMedia(folder.id, profileId, null)
         }
     }
+    val errorContainer = MaterialTheme.colorScheme.errorContainer
+    val onErrorContainer = MaterialTheme.colorScheme.onErrorContainer
     val coverAlbum = remember(folder, cover, scopedMedia.size) {
         cover?.let { media ->
             Album(id = folder.id, label = folder.name.orEmpty(), uri = media.uri,
@@ -1641,7 +1637,7 @@ internal fun FolderLibraryComponent(
                 timestamp = media.timestamp, count = scopedMedia.size.toLong())
         }
     }
-    val optionList = remember(folder.id, folder.isPinned, folder.coverMediaId) {
+    val optionList = remember(folder.id, folder.isPinned, folder.coverMediaId, errorContainer, onErrorContainer) {
         mutableStateListOf(
             OptionItem(icon = Icons.Outlined.CreateNewFolder, text = "Open folder",
                 onClick = { scope.launch { sheetState.hide(); onClick() } }),
@@ -1657,7 +1653,7 @@ internal fun FolderLibraryComponent(
                         val descendants = mutableSetOf<Long>()
                         var frontier = setOf(folder.id)
                         while (frontier.isNotEmpty()) {
-                            val next = all.filter { it.parentFolderId in frontier }.map { it.id }.toSet() - descendants
+                            val next = all.filter { it.parentFolderId != null && it.parentFolderId in frontier }.map { it.id }.toSet() - descendants
                             descendants.addAll(next)
                             frontier = next
                         }
@@ -1671,8 +1667,8 @@ internal fun FolderLibraryComponent(
                 enabled = folder.coverMediaId != null,
                 onClick = { scope.launch { sheetState.hide(); folderViewModel?.setFolderCoverMedia(folder.id, profileId, null) } }),
             OptionItem(icon = Icons.Outlined.Delete, text = "Delete",
-                containerColor = MaterialTheme.colorScheme.errorContainer,
-                contentColor = MaterialTheme.colorScheme.onErrorContainer,
+                containerColor = errorContainer,
+                contentColor = onErrorContainer,
                 onClick = { scope.launch { sheetState.hide(); deleteDialog = true } }),
         )
     }
@@ -1769,7 +1765,7 @@ internal fun FolderLibraryComponent(
         }
         Column(Modifier.weight(1f)) {
             Text(folder.name.orEmpty(), style = MaterialTheme.typography.bodyLarge, maxLines = 1, overflow = TextOverflow.Ellipsis)
-            Text("Folder · ${scopedMedia.size} items", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Text("${scopedMedia.size} items", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
     }
 }
