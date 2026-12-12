@@ -2160,18 +2160,6 @@ private fun FolderRow(
     }
     val cover = orderedMedia.firstOrNull { it.id == folder.coverMediaId } ?: orderedMedia.firstOrNull()
 
-    // Observe the database flow so a manual cover is cleared whenever it leaves the active folder scope.
-    LaunchedEffect(folder.id, profileId, folder.coverMediaId, folder.includeDescendantMedia) {
-        val selectedCoverId = folder.coverMediaId ?: return@LaunchedEffect
-        folderViewModel.observeRecursiveMedia(folder.id, profileId).collect { occurrences ->
-            val scopedOccurrences = if (folder.includeDescendantMedia) occurrences
-            else occurrences.filter { it.folderId == folder.id }
-            if (scopedOccurrences.none { it.media.id == selectedCoverId }) {
-                folderViewModel.setFolderCoverMedia(folder.id, profileId, null)
-                return@collect
-            }
-        }
-    }
 
     val errorContainer = MaterialTheme.colorScheme.errorContainer
     val onErrorContainer = MaterialTheme.colorScheme.onErrorContainer
