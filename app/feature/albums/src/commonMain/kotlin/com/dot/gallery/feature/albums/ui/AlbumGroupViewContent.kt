@@ -339,13 +339,13 @@ fun FolderAlbumsViewContent(
                         )
                     }
                     is FolderAlbumEntry.FolderItem -> {
-                        FolderMemberRow(
+                        FolderLibraryComponent(
+                            modifier = Modifier.animateItem().padding(horizontal = 16.dp),
                             folder = entry.folder,
+                            grid = false,
                             folderViewModel = folderViewModel,
                             profileId = profileId,
                             onClick = { onFolderClick(entry.folder) },
-                            onLongClick = { onFolderLongClick(entry.folder) },
-                            modifier = Modifier.animateItem().padding(horizontal = 16.dp),
                         )
                     }
                 }
@@ -370,58 +370,6 @@ fun FolderAlbumsViewContent(
             )
         }
     }
-}
-
-@Composable
-private fun FolderMemberRow(
-    folder: FolderEntry,
-    folderViewModel: FolderViewModel?,
-    profileId: Long,
-    onClick: () -> Unit,
-    onLongClick: () -> Unit,
-    modifier: Modifier = Modifier,
-) {
-    val occurrences by remember(folder.id, profileId, folderViewModel) {
-        folderViewModel?.observeRecursiveMedia(folder.id, profileId)
-            ?: kotlinx.coroutines.flow.flowOf(emptyList())
-    }.collectAsState(initial = emptyList())
-    val scoped = if (folder.includeDescendantMedia) occurrences
-        else occurrences.filter { it.folderId == folder.id }
-    val media = scoped.map { it.media }.distinctBy { it.id }
-    val cover = folder.coverMediaId?.let { id -> media.firstOrNull { it.id == id } } ?: media.firstOrNull()
-    SettingsItem(
-        modifier = modifier.fillMaxWidth(),
-        item = SettingsEntity.Preference(
-            icon = Icons.Outlined.Folder,
-            title = folder.name.orEmpty(),
-            summary = "Folder · ${media.size} items",
-            screenPosition = Position.Alone,
-            onClick = onClick,
-            onLongClick = onLongClick,
-        ),
-        customIcon = { _, _, _ ->
-            if (cover != null) {
-                LocalMediaImageRenderer.current.RenderImage(
-                    modifier = Modifier.size(56.dp).clip(RoundedCornerShape(16.dp)),
-                    model = cover.uri.toString(),
-                    contentScale = ContentScale.Crop,
-                    contentDescription = null,
-                    signature = cover,
-                )
-            } else {
-                Icon(Icons.Outlined.Folder, contentDescription = null,
-                    modifier = Modifier.size(56.dp).clip(RoundedCornerShape(16.dp)),
-                    tint = MaterialTheme.colorScheme.primary)
-            }
-        },
-        customTrailingContent = {
-            Icon(
-                imageVector = Icons.AutoMirrored.Outlined.KeyboardArrowRight,
-                contentDescription = null,
-                tint = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
-        },
-    )
 }
 
 /** A member album: its thumbnail, name, item count and newest month; long press for options. */
