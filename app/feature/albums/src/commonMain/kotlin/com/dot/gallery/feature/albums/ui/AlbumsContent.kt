@@ -1509,7 +1509,7 @@ private fun AlbumsHeading(
             Box(
                 modifier = Modifier.size(40.dp)
                     .height(40.dp)
-                    .clip(RoundedCornerShape(topStart = 20.dp, bottomStart = 20.dp, topEnd = 4.dp, bottomEnd = 4.dp))
+                    .clip(RoundedCornerShape(4.dp))
                     .background(MaterialTheme.colorScheme.surfaceContainerHigh)
                     .clickable(onClick = onCreateFolder),
                 contentAlignment = Alignment.Center,
