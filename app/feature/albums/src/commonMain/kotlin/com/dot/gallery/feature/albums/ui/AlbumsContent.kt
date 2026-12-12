@@ -185,7 +185,7 @@ import com.dot.gallery.feature.albums.generated.resources.new_collection
 import com.dot.gallery.feature.albums.generated.resources.images_videos
 import com.dot.gallery.feature.albums.generated.resources.media_type_albums_section
 
-private sealed interface LibraryAlbumFolderItem {
+internal sealed interface LibraryAlbumFolderItem {
     val key: String
 
     data class AlbumEntry(val album: Album) : LibraryAlbumFolderItem {
@@ -495,14 +495,28 @@ fun AlbumsContent(
                 }
                 if (lastSort.orderType == com.dot.gallery.domain.util.OrderType.Descending) sorted.reversed() else sorted
             }
-            FilterKind.CUSTOM -> visibleArranged.map { LibraryAlbumFolderItem.AlbumEntry(it) } +
-                visibleFolders.sortedBy { it.name.orEmpty().lowercase() }
-                    .map { LibraryAlbumFolderItem.FolderEntryItem(it) } +
-                visibleOthers.map { LibraryAlbumFolderItem.AlbumEntry(it) }
+            FilterKind.CUSTOM -> {
+                val customSplit = AlbumArrangement.split(
+                    sortedAlbums = mixed,
+                    order = customOrder,
+                    idOf = { entry ->
+                        when (entry) {
+                            is LibraryAlbumFolderItem.AlbumEntry -> entry.album.id
+                            is LibraryAlbumFolderItem.FolderEntryItem -> -entry.folder.id
+                        }
+                    },
+                    sourceIdsOf = { entry ->
+                        when (entry) {
+                            is LibraryAlbumFolderItem.AlbumEntry -> entry.album.sourceAlbumIds
+                            is LibraryAlbumFolderItem.FolderEntryItem -> emptyList()
+                        }
+                    },
+                )
+                customSplit.arranged + customSplit.others
+            }
         }
     }
-    val canArrange = albumsState.value.albumSections.isEmpty() &&
-            albumsState.value.albumsUnpinned.size > 1
+    val canArrange = albumsState.value.albumSections.isEmpty() && unifiedAlbumFolderItems.size > 1
     var arranging by rememberSaveable { mutableStateOf(false) }
     if (arranging && !canArrange) arranging = false
 
@@ -555,24 +569,43 @@ fun AlbumsContent(
         Box(modifier = Modifier.fillMaxSize()) {
         if (arranging) {
             AlbumsArrangeContent(
-                albums = arrangement.arranged + arrangement.others,
+                items = unifiedAlbumFolderItems,
                 viewType = viewType,
                 gridCells = pinchState.currentCells,
                 contentPadding = PaddingValues(
                     top = innerPaddingValues.calculateTopPadding(),
                     bottom = rememberBottomBarInset(innerPaddingValues) + 16.dp + 64.dp
                 ),
-                hasArrangement = arrangement.hasArrangement,
+                hasArrangement = customOrder.isNotEmpty(),
                 mergedSubfolderIds = mergedSubfolderIds,
                 subGalleryIds = subGalleryIds,
                 providerIcon = providerIcon,
+                folderViewModel = folderViewModel,
+                folderProfileId = folderProfileId,
                 onCancel = { arranging = false },
                 onReset = {
                     customOrder = emptyList()
                     arranging = false
                 },
                 onDone = { draft, changed ->
-                    if (changed) customOrder = AlbumArrangement.mergeOrder(customOrder, draft)
+                    if (changed) {
+                        customOrder = AlbumArrangement.mergeOrder(
+                            customOrder,
+                            draft,
+                            idOf = { entry ->
+                                when (entry) {
+                                    is LibraryAlbumFolderItem.AlbumEntry -> entry.album.id
+                                    is LibraryAlbumFolderItem.FolderEntryItem -> -entry.folder.id
+                                }
+                            },
+                            sourceIdsOf = { entry ->
+                                when (entry) {
+                                    is LibraryAlbumFolderItem.AlbumEntry -> entry.album.sourceAlbumIds
+                                    is LibraryAlbumFolderItem.FolderEntryItem -> emptyList()
+                                }
+                            },
+                        )
+                    }
                     arranging = false
                 },
             )
