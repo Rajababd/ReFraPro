@@ -1709,10 +1709,27 @@ internal fun FolderLibraryComponent(
         text = {
             if (scopedMedia.isEmpty()) Text("This folder has no media to use as a cover.")
             else LazyColumn { items(scopedMedia, key = { it.id }) { media ->
+                val candidateAlbum = Album(
+                    id = folder.id,
+                    label = folder.name.orEmpty(),
+                    uri = media.uri,
+                    pathToThumbnail = media.path,
+                    relativePath = media.relativePath,
+                    timestamp = media.timestamp,
+                    count = 1L
+                )
                 Row(Modifier.fillMaxWidth().clickable {
                     folderViewModel?.setFolderCoverMedia(folder.id, profileId, media.id); coverDialog = false
-                }.padding(vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-                    Text(media.label, Modifier.weight(1f), maxLines = 1)
+                }.padding(vertical = 8.dp), verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                    AlbumImage(
+                        modifier = Modifier.size(64.dp).clip(RoundedCornerShape(12.dp)),
+                        album = candidateAlbum,
+                        isEnabled = false,
+                        onItemClick = {},
+                        onItemLongClick = null
+                    )
+                    Text(media.label, Modifier.weight(1f), maxLines = 2)
                     if (folder.coverMediaId == media.id) Text("✓")
                 }
             } }
