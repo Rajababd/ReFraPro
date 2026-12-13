@@ -1651,7 +1651,7 @@ internal fun FolderLibraryComponent(
                 timestamp = media.timestamp, count = scopedMedia.size.toLong())
         }
     }
-    val optionList = remember(folder.id, folder.isPinned, folder.coverMediaId, errorContainer, onErrorContainer) {
+    val optionList = remember(folder.id, folder.isPinned, folder.coverMediaId, isLocked, onToggleLock, errorContainer, onErrorContainer) {
         mutableStateListOf(
             OptionItem(icon = Icons.Outlined.CreateNewFolder, text = "Open folder",
                 onClick = { scope.launch { sheetState.hide(); onClick() } }),
