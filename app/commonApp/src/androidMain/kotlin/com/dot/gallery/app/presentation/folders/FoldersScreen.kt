@@ -322,6 +322,7 @@ fun FoldersScreen(
         }
     }.collectAsStateWithLifecycle(emptySet())
     // [run-refrapro-check] Validate persistent folder locking and gated folder navigation.
+    // Folder options and nested navigation regression build.
     // [run-refrapro-check] Verify locked-folder indicator and context-menu integration.
     val lockedFolderIds by remember(context) {
         context.activeDataStore.data.map { prefs ->
