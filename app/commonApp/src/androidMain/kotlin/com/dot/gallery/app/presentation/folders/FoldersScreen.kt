@@ -177,6 +177,7 @@ fun FoldersScreen(
     val visibleAlbumIds = remember(visibleAlbums) { visibleAlbums.map { it.id }.toSet() }
     var parentFolderId by rememberSaveable { mutableStateOf<Long?>(initialFolderId) }
     var parentFolderName by rememberSaveable { mutableStateOf<String?>(null) }
+    // [run-refrapro-check] Preserve the parent folder's active tab across nested navigation.
     var folderNavigationStack by remember { mutableStateOf<List<Pair<FolderEntry, Int>>>(emptyList()) }
     var selectedTab by rememberSaveable { mutableStateOf(0) }
     var showContentsSortMenu by remember { mutableStateOf(false) }
