@@ -111,6 +111,9 @@ import com.dot.gallery.generated.resources.more_options
 import com.dot.gallery.generated.resources.s_items
 import com.dot.gallery.core.presentation.components.ModalSheet
 import com.dot.gallery.core.presentation.components.SelectionSheet
+import com.dot.gallery.core.presentation.components.SelectionBarColumn
+import androidx.compose.material.icons.outlined.Folder
+import com.dot.gallery.app.presentation.folders.AddToFolderSheet
 import com.dot.gallery.core.presentation.components.SetupButton
 import com.dot.gallery.domain.model.Album
 import com.dot.gallery.domain.model.Media
@@ -228,6 +231,8 @@ fun AlbumTimelineScreen(
     val mediaTagViewModel = injectViewModel<MediaTagViewModel> { mediaTagViewModel }
     var showMediaTagDialog by rememberSaveable { mutableStateOf(false) }
     var showMediaTagFilterDialog by rememberSaveable { mutableStateOf(false) }
+    var showAddToFolderSheet by rememberSaveable { mutableStateOf(false) }
+    var pendingFolderMediaIds by remember { mutableStateOf(emptyList<Long>()) }
     val profileItems by profileViewModel.profiles.collectAsStateWithLifecycle()
     val activeProfileId by profileViewModel.activeProfileId.collectAsStateWithLifecycle()
     var selectedTagIds by rememberSaveable(albumId, activeProfileId) { mutableStateOf(emptySet<Long>()) }
@@ -654,7 +659,26 @@ fun AlbumTimelineScreen(
             modifier = Modifier
                 .align(Alignment.BottomEnd),
             allMedia = mediaState.value,
-            selectedMedia = selectedMediaList
+            selectedMedia = selectedMediaList,
+            extraBottomActions = {
+                SelectionBarColumn(
+                    imageVector = Icons.Outlined.Folder,
+                    title = "Add to folder",
+                    onItemClick = {
+                        pendingFolderMediaIds = selectedMediaList.map { it.id }.distinct()
+                        showAddToFolderSheet = true
+                    },
+                )
+            }
+        )
+        AddToFolderSheet(
+            visible = showAddToFolderSheet,
+            profileId = activeProfileId,
+            mediaIds = pendingFolderMediaIds,
+            onDismiss = {
+                showAddToFolderSheet = false
+                pendingFolderMediaIds = emptyList()
+            }
         )
         MediaTagEditorDialog(
             visible = showMediaTagDialog,
