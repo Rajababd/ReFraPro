@@ -175,7 +175,7 @@ fun FoldersScreen(
     val visibleAlbumIds = remember(visibleAlbums) { visibleAlbums.map { it.id }.toSet() }
     var parentFolderId by rememberSaveable { mutableStateOf<Long?>(initialFolderId) }
     var parentFolderName by rememberSaveable { mutableStateOf<String?>(null) }
-    var folderNavigationStack by remember { mutableStateOf<List<FolderEntry>>(emptyList()) }
+    var folderNavigationStack by remember { mutableStateOf<List<Pair<FolderEntry, Int>>>(emptyList()) }
     var selectedTab by rememberSaveable { mutableStateOf(0) }
     var showContentsSortMenu by remember { mutableStateOf(false) }
     var showContentAddMenu by remember { mutableStateOf(false) }
@@ -697,14 +697,14 @@ fun FoldersScreen(
     }
 
     BackHandler(enabled = parentFolderId != null) {
-        val previousFolder = folderNavigationStack.lastOrNull()
-        if (previousFolder == null && initialFolderId != null) {
+        val previousFolderState = folderNavigationStack.lastOrNull()
+        if (previousFolderState == null && initialFolderId != null) {
             eventHandler.navigateUpAction()
         } else {
             folderNavigationStack = folderNavigationStack.dropLast(1)
-            parentFolderId = previousFolder?.id
-            parentFolderName = previousFolder?.name
-            selectedTab = 0
+            parentFolderId = previousFolderState?.first?.id
+            parentFolderName = previousFolderState?.first?.name
+            selectedTab = previousFolderState?.second ?: 0
         }
     }
 
@@ -738,14 +738,14 @@ fun FoldersScreen(
                 navigationIcon = {
                     if (parentFolderId != null) {
                         IconButton(onClick = {
-                            val previousFolder = folderNavigationStack.lastOrNull()
-                            if (previousFolder == null && initialFolderId != null) {
+                            val previousFolderState = folderNavigationStack.lastOrNull()
+                            if (previousFolderState == null && initialFolderId != null) {
                                 eventHandler.navigateUpAction()
                             } else {
                                 folderNavigationStack = folderNavigationStack.dropLast(1)
-                                parentFolderId = previousFolder?.id
-                                parentFolderName = previousFolder?.name
-                                selectedTab = 0
+                                parentFolderId = previousFolderState?.first?.id
+                                parentFolderName = previousFolderState?.first?.name
+                                selectedTab = previousFolderState?.second ?: 0
                             }
                         }) {
                             Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back")
@@ -997,7 +997,7 @@ fun FoldersScreen(
                             sortMode = folderSortMode,
                             ascending = folderSortAscending,
                             onFolderClick = { child ->
-                                currentFolder?.let { folderNavigationStack = folderNavigationStack + it }
+                                currentFolder?.let { folderNavigationStack = folderNavigationStack + (it to selectedTab) }
                                 parentFolderId = child.id
                                 parentFolderName = child.name
                                 selectedTab = 0
