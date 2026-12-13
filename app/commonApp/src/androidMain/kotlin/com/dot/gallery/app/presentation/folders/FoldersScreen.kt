@@ -320,6 +320,12 @@ fun FoldersScreen(
                 .mapNotNull(String::toLongOrNull).toSet()
         }
     }.collectAsStateWithLifecycle(emptySet())
+    val lockedFolderIds by remember(context) {
+        context.activeDataStore.data.map { prefs ->
+            prefs[stringSetPreferencesKey("locked_folder_ids")].orEmpty()
+                .mapNotNull(String::toLongOrNull).toSet()
+        }
+    }.collectAsStateWithLifecycle(emptySet())
     var pendingContentLock by remember { mutableStateOf<PendingFolderContentLock?>(null) }
     var pendingBiometricOpen by remember { mutableStateOf<(() -> Unit)?>(null) }
     var contentLockPassword by rememberSaveable { mutableStateOf("") }
@@ -490,7 +496,68 @@ fun FoldersScreen(
         contentLockPasswordConfirm = ""
         contentLockError = ""
     }
-    val linkedCollectionIds = remember(collectionReferences) {
+        val toggleFolderLock: (FolderEntry) -> Unit = { item ->
+        val id = item.id
+        val credentialId = folderContentCredentialUuid("folder", id)
+        val unlock: () -> Unit = {
+            scope.launch {
+                context.activeDataStore.edit { prefs ->
+                    prefs[stringSetPreferencesKey("locked_folder_ids")] =
+                        prefs[stringSetPreferencesKey("locked_folder_ids")].orEmpty() - id.toString()
+                }
+                VaultPasswordManager.clearVaultSecrets(context, credentialId)
+            }
+        }
+        if (id in lockedFolderIds) {
+            scope.launch {
+                if (VaultPasswordManager.hasCustomPassword(context, credentialId)) {
+                    pendingContentLock = PendingFolderContentLock(credentialId, item.name.orEmpty(), isSetting = false, onAuthorized = unlock)
+                } else if (contentBiometricState.isSupported) {
+                    pendingBiometricOpen = unlock
+                    contentBiometricState.authenticate()
+                } else {
+                    pendingContentLock = PendingFolderContentLock(credentialId, item.name.orEmpty(), isSetting = true, onAuthorized = unlock)
+                }
+            }
+        } else {
+            pendingContentLock = PendingFolderContentLock(credentialId, item.name.orEmpty(), isSetting = true) {
+                scope.launch {
+                    context.activeDataStore.edit { prefs ->
+                        prefs[stringSetPreferencesKey("locked_folder_ids")] =
+                            prefs[stringSetPreferencesKey("locked_folder_ids")].orEmpty() + id.toString()
+                    }
+                }
+            }
+        }
+        contentLockPassword = ""
+        contentLockPasswordConfirm = ""
+        contentLockError = ""
+    }
+    val openFolder: (FolderEntry) -> Unit = { item ->
+        val navigate = {
+            if (parentFolderId == null) folderNavigationStack = emptyList()
+            else currentFolder?.let { folderNavigationStack = folderNavigationStack + (it to selectedTab) }
+            parentFolderId = item.id
+            parentFolderName = item.name
+            selectedTab = 0
+        }
+        if (item.id !in lockedFolderIds) navigate()
+        else scope.launch {
+            val credentialId = folderContentCredentialUuid("folder", item.id)
+            contentLockPassword = ""
+            contentLockPasswordConfirm = ""
+            contentLockError = ""
+            if (VaultPasswordManager.hasCustomPassword(context, credentialId)) {
+                pendingContentLock = PendingFolderContentLock(credentialId, item.name.orEmpty(), isSetting = false, onAuthorized = navigate)
+            } else if (contentBiometricState.isSupported) {
+                pendingBiometricOpen = navigate
+                contentBiometricState.authenticate()
+            } else {
+                pendingContentLock = PendingFolderContentLock(credentialId, item.name.orEmpty(), isSetting = true, onAuthorized = navigate)
+            }
+        }
+    }
+val linkedCollectionIds = remember(collectionReferences) {
         collectionReferences.mapNotNull { it.mediaId }.toSet()
     }
     val linkedGroupIds = remember(groupReferences) {
@@ -1000,12 +1067,9 @@ fun FoldersScreen(
                             profileId = profileId,
                             sortMode = folderSortMode,
                             ascending = folderSortAscending,
-                            onFolderClick = { child ->
-                                currentFolder?.let { folderNavigationStack = folderNavigationStack + (it to selectedTab) }
-                                parentFolderId = child.id
-                                parentFolderName = child.name
-                                selectedTab = 0
-                            },
+                            onFolderClick = { child -> openFolder(child) },
+                            lockedFolderIds = lockedFolderIds,
+                            onToggleFolderLock = toggleFolderLock,
                             onFolderLongClick = { child ->
                                 folderCoverTarget = child
                             },
@@ -1029,12 +1093,7 @@ fun FoldersScreen(
                         folders = sortedFolders,
                         displayMode = folderDisplayMode,
                         mediaSort = folderMediaSort,
-                        onOpen = { folder ->
-                            folderNavigationStack = emptyList()
-                            parentFolderId = folder.id
-                            parentFolderName = folder.name
-                            selectedTab = 0
-                        },
+                        onOpen = { folder -> openFolder(folder) },
                         onDelete = { showDeleteDialog = it },
                         onRename = {
                             renameFolderTarget = it
@@ -1944,6 +2003,7 @@ private fun folderContentCredentialUuid(kind: String, id: Long): Uuid {
     val prefix = when (kind) {
         "album" -> "00000002"
         "group" -> "00000003"
+        "folder" -> "00000005"
         else -> "00000004"
     }
     val suffix = id.toString(16).takeLast(12).padStart(12, '0')
