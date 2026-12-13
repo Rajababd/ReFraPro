@@ -1607,6 +1607,7 @@ private fun AlbumsFilterChips(
 }
 
 @OptIn(ExperimentalFoundationApi::class)
+// [run-refrapro-check] Validate folder option sheet, cover picker, and lock action.
 @Composable
 internal fun FolderLibraryComponent(
     modifier: Modifier = Modifier,
