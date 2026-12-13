@@ -1681,13 +1681,19 @@ internal fun FolderLibraryComponent(
             OptionItem(icon = Icons.Outlined.Restore, text = "Use automatic cover",
                 enabled = folder.coverMediaId != null,
                 onClick = { scope.launch { sheetState.hide(); folderViewModel?.setFolderCoverMedia(folder.id, profileId, null) } }),
-            if (onToggleLock != null) OptionItem(icon = Icons.Outlined.Lock, text = if (isLocked) "Unlock folder" else "Lock folder",
-                onClick = { scope.launch { sheetState.hide(); onToggleLock() } }),
             OptionItem(icon = Icons.Outlined.Delete, text = "Delete",
                 containerColor = errorContainer,
                 contentColor = onErrorContainer,
                 onClick = { scope.launch { sheetState.hide(); deleteDialog = true } }),
-        )
+        ).apply {
+            if (onToggleLock != null) add(
+                OptionItem(
+                    icon = Icons.Outlined.Lock,
+                    text = if (isLocked) "Unlock folder" else "Lock folder",
+                    onClick = { scope.launch { sheetState.hide(); onToggleLock() } }
+                )
+            )
+        }
     }
     OptionSheet(
         state = sheetState, optionList = arrayOf(optionList), style = OptionLayoutStyle.Grid,
