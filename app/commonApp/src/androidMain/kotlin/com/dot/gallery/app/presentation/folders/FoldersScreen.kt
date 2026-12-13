@@ -63,6 +63,7 @@ import androidx.compose.material.icons.outlined.Edit
 import androidx.compose.material.icons.outlined.Delete
 import androidx.compose.material.icons.outlined.Restore
 import androidx.compose.material.icons.outlined.PushPin
+import androidx.compose.material.icons.outlined.Lock
 import androidx.compose.material.icons.outlined.Slideshow
 import androidx.compose.material.icons.outlined.CreateNewFolder
 import androidx.compose.material.icons.automirrored.outlined.Sort
@@ -1115,6 +1116,8 @@ val linkedCollectionIds = remember(collectionReferences) {
                             }
                         },
                         onSetCover = { folderCoverTarget = it },
+                        onToggleLock = toggleFolderLock,
+                        lockedFolderIds = lockedFolderIds,
                         profileId = profileId,
                         folderViewModel = folderViewModel,
                         metadataState = emptyMetadataState,
@@ -1885,6 +1888,8 @@ private fun FolderEntriesGridOrList(
     onRename: (FolderEntry) -> Unit,
     onMove: (FolderEntry) -> Unit,
     onSetCover: (FolderEntry) -> Unit,
+    onToggleLock: (FolderEntry) -> Unit,
+    lockedFolderIds: Set<Long>,
     profileId: Long,
     folderViewModel: FolderViewModel,
     metadataState: androidx.compose.runtime.State<MediaMetadataState>,
@@ -1910,6 +1915,8 @@ private fun FolderEntriesGridOrList(
                     onRename = { onRename(folder) },
                     onMove = { onMove(folder) },
                     onSetCover = { onSetCover(folder) },
+                    onToggleLock = { onToggleLock(folder) },
+                    isLocked = folder.id in lockedFolderIds,
                     grid = true
                 )
             }
@@ -1932,6 +1939,8 @@ private fun FolderEntriesGridOrList(
                     onRename = { onRename(folder) },
                     onMove = { onMove(folder) },
                     onSetCover = { onSetCover(folder) },
+                    onToggleLock = { onToggleLock(folder) },
+                    isLocked = folder.id in lockedFolderIds,
                     grid = false
                 )
             }
@@ -2237,6 +2246,8 @@ private fun FolderRow(
     onRename: () -> Unit,
     onMove: () -> Unit,
     onSetCover: () -> Unit,
+    onToggleLock: () -> Unit,
+    isLocked: Boolean,
     grid: Boolean = false,
 ) {
     val scope = rememberCoroutineScope()
@@ -2292,6 +2303,13 @@ private fun FolderRow(
                 text = "Move",
                 onClick = {
                     scope.launch { sheetState.hide(); onMove() }
+                }
+            ),
+            OptionItem(
+                icon = Icons.Outlined.Lock,
+                text = if (isLocked) "Unlock folder" else "Lock folder",
+                onClick = {
+                    scope.launch { sheetState.hide(); onToggleLock() }
                 }
             ),
             OptionItem(
