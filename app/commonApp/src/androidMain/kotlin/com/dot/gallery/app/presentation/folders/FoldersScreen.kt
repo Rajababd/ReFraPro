@@ -133,6 +133,8 @@ import com.dot.gallery.core.presentation.components.OptionItem
 import com.dot.gallery.core.presentation.components.OptionLayoutStyle
 import com.dot.gallery.core.presentation.components.OptionSheet
 import com.dot.gallery.core.presentation.components.SelectionSheet
+import com.dot.gallery.core.presentation.components.SelectionBarColumn
+import androidx.compose.material.icons.outlined.Folder
 import com.dot.gallery.data.model.MediaMetadataState
 import com.dot.gallery.domain.model.UriMedia
 import com.dot.gallery.domain.model.MediaState
@@ -190,6 +192,8 @@ fun FoldersScreen(
     var showAlbumDialog by remember { mutableStateOf(false) }
     var selectedFolderAlbumIds by remember { mutableStateOf(emptySet<Long>()) }
     var selectedFolderMediaIds by remember { mutableStateOf(emptySet<Long>()) }
+    var showAddToFolderSheet by rememberSaveable { mutableStateOf(false) }
+    var pendingFolderTargetMediaIds by remember { mutableStateOf(emptyList<Long>()) }
     var albumToBrowse by remember { mutableStateOf<Album?>(null) }
     var pendingMediaIds by remember { mutableStateOf(emptyList<Long>()) }
     var folderName by rememberSaveable { mutableStateOf("") }
@@ -1078,6 +1082,14 @@ fun FoldersScreen(
             selectedMedia = selectedFolderMedia,
             extraBottomActions = {
                 if (selectedFolderMedia.isNotEmpty()) {
+                    SelectionBarColumn(
+                        imageVector = Icons.Outlined.Folder,
+                        title = "Add to folder",
+                        onItemClick = {
+                            pendingFolderTargetMediaIds = selectedFolderMedia.map { it.id }.distinct()
+                            showAddToFolderSheet = true
+                        },
+                    )
                     TextButton(onClick = {
                         val folderId = parentFolderId
                         if (folderId != null) {
@@ -1104,6 +1116,15 @@ fun FoldersScreen(
                         Text("Remove from folder")
                     }
                 }
+            }
+        )
+        AddToFolderSheet(
+            visible = showAddToFolderSheet,
+            profileId = profileId,
+            mediaIds = pendingFolderTargetMediaIds,
+            onDismiss = {
+                showAddToFolderSheet = false
+                pendingFolderTargetMediaIds = emptyList()
             }
         )
         }
