@@ -256,6 +256,8 @@ fun FolderAlbumsViewContent(
     ascending: Boolean = true,
     onFolderClick: (FolderEntry) -> Unit = {},
     onFolderLongClick: (FolderEntry) -> Unit = {},
+    lockedFolderIds: Set<Long> = emptySet(),
+    onToggleFolderLock: ((FolderEntry) -> Unit)? = null,
     modifier: Modifier = Modifier,
     showDetailTopBar: Boolean = true,
 ) {
@@ -347,6 +349,8 @@ fun FolderAlbumsViewContent(
                             folderViewModel = folderViewModel,
                             profileId = profileId,
                             onClick = { onFolderClick(entry.folder) },
+                            isLocked = entry.folder.id in lockedFolderIds,
+                            onToggleLock = onToggleFolderLock?.let { callback -> { callback(entry.folder) } },
                         )
                     }
                 }
