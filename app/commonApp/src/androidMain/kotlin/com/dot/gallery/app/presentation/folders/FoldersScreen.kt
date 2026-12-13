@@ -321,6 +321,7 @@ fun FoldersScreen(
                 .mapNotNull(String::toLongOrNull).toSet()
         }
     }.collectAsStateWithLifecycle(emptySet())
+    // [run-refrapro-check] Validate persistent folder locking and gated folder navigation.
     val lockedFolderIds by remember(context) {
         context.activeDataStore.data.map { prefs ->
             prefs[stringSetPreferencesKey("locked_folder_ids")].orEmpty()
