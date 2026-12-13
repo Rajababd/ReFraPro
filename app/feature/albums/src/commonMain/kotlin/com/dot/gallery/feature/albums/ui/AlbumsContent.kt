@@ -51,6 +51,7 @@ import androidx.compose.material.icons.outlined.Edit
 import androidx.compose.material.icons.outlined.Delete
 import androidx.compose.material.icons.outlined.PushPin
 import androidx.compose.material.icons.outlined.Restore
+import androidx.compose.material.icons.outlined.Lock
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.FilledTonalIconButton
@@ -1614,6 +1615,8 @@ internal fun FolderLibraryComponent(
     folderViewModel: FolderViewModel?,
     profileId: Long,
     onClick: () -> Unit,
+    isLocked: Boolean = false,
+    onToggleLock: (() -> Unit)? = null,
 ) {
     val scope = rememberCoroutineScope()
     val sheetState = rememberAppBottomSheetState()
@@ -1677,6 +1680,8 @@ internal fun FolderLibraryComponent(
             OptionItem(icon = Icons.Outlined.Restore, text = "Use automatic cover",
                 enabled = folder.coverMediaId != null,
                 onClick = { scope.launch { sheetState.hide(); folderViewModel?.setFolderCoverMedia(folder.id, profileId, null) } }),
+            if (onToggleLock != null) OptionItem(icon = Icons.Outlined.Lock, text = if (isLocked) "Unlock folder" else "Lock folder",
+                onClick = { scope.launch { sheetState.hide(); onToggleLock() } }),
             OptionItem(icon = Icons.Outlined.Delete, text = "Delete",
                 containerColor = errorContainer,
                 contentColor = onErrorContainer,
