@@ -2430,7 +2430,10 @@ private fun FolderRow(
                         modifier = Modifier.size(56.dp),
                     )
                 }
-                Text(folder.name.orEmpty(), style = MaterialTheme.typography.titleSmall, maxLines = 2)
+                Row(verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
+                    Text(folder.name.orEmpty(), modifier = Modifier.weight(1f), style = MaterialTheme.typography.titleSmall, maxLines = 2)
+                    if (isLocked) Icon(Icons.Outlined.Lock, contentDescription = "Locked folder", tint = MaterialTheme.colorScheme.primary)
+                }
                 Surface(
                     color = MaterialTheme.colorScheme.tertiaryContainer,
                     contentColor = MaterialTheme.colorScheme.onTertiaryContainer,
@@ -2462,7 +2465,10 @@ private fun FolderRow(
                         tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(48.dp))
                 }
                 Column(modifier = Modifier.weight(1f).padding(horizontal = 12.dp)) {
-                    Text(folder.name.orEmpty(), style = MaterialTheme.typography.titleMedium, maxLines = 1)
+                    Row(verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
+                        Text(folder.name.orEmpty(), modifier = Modifier.weight(1f), style = MaterialTheme.typography.titleMedium, maxLines = 1)
+                        if (isLocked) Icon(Icons.Outlined.Lock, contentDescription = "Locked folder", tint = MaterialTheme.colorScheme.primary)
+                    }
                     Text("Folder · ${orderedMedia.size} items", style = MaterialTheme.typography.bodySmall)
                 }
             }
