@@ -246,6 +246,7 @@ fun AlbumsContent(
     onMultiSelectModeChange: (Boolean) -> Unit = {},
     onAddAlbumsToCollection: ((List<Long>) -> Unit)? = null,
     onAddAlbumsToFolder: ((List<Long>) -> Unit)? = null,
+    folderOnlyAlbumIds: Set<Long> = emptySet(),
     onLockAlbum: (Album) -> Unit,
     onGroupClick: (AlbumGroupWithAlbums) -> Unit = {},
     onRenameGroup: (AlbumGroupWithAlbums) -> Unit = {},
@@ -304,7 +305,26 @@ fun AlbumsContent(
         context = Dispatchers.Default,
         initial = MediaState<UriMedia>()
     )
-    val albumsState = distributor.albumsFlow.collectAsState()
+    val sourceAlbumsState = distributor.albumsFlow.collectAsState()
+    val albumsState = remember(sourceAlbumsState.value, folderOnlyAlbumIds) {
+        mutableStateOf(
+            sourceAlbumsState.value.copy(
+                albums = sourceAlbumsState.value.albums.filterNot { it.id in folderOnlyAlbumIds },
+                albumsWithBlacklisted = sourceAlbumsState.value.albumsWithBlacklisted.filterNot { it.id in folderOnlyAlbumIds },
+                albumsUnpinned = sourceAlbumsState.value.albumsUnpinned.filterNot { it.id in folderOnlyAlbumIds },
+                albumsCloud = sourceAlbumsState.value.albumsCloud.filterNot { it.id in folderOnlyAlbumIds },
+                albumsPinned = sourceAlbumsState.value.albumsPinned.filterNot { it.id in folderOnlyAlbumIds },
+                albumGroups = sourceAlbumsState.value.albumGroups.mapNotNull { group ->
+                    val members = group.albums.filterNot { it.id in folderOnlyAlbumIds }
+                    if (members.isEmpty()) null else group.copy(albums = members)
+                },
+                albumSections = sourceAlbumsState.value.albumSections.mapNotNull { section ->
+                    val members = section.albums.filterNot { it.id in folderOnlyAlbumIds }
+                    if (members.isEmpty()) null else section.copy(albums = members)
+                }
+            )
+        )
+    }
     var multiSelectAlbums by rememberSaveable { mutableStateOf(false) }
     var selectedAlbumIds by remember { mutableStateOf(emptySet<Long>()) }
     val selectedAlbums = remember(selectedAlbumIds, albumsState.value.albums) {
