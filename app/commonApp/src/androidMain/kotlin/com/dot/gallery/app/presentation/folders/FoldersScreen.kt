@@ -141,6 +141,8 @@ import com.dot.gallery.domain.model.MediaState
 import com.dot.gallery.domain.model.MediaItem
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.dot.gallery.app.presentation.profiles.ProfileViewModel
+import com.dot.gallery.app.presentation.profiles.ProfileTargetAction
+import com.dot.gallery.app.presentation.profiles.ProfileTargetSheet
 import com.dot.gallery.domain.model.FolderEntry
 import com.dot.gallery.domain.model.Album
 import com.dot.gallery.feature.albums.ui.folders.FolderDuplicateLocation
@@ -170,6 +172,21 @@ fun FoldersScreen(
     val emptyMetadataState = remember { mutableStateOf(MediaMetadataState()) }
     val profileViewModel = injectViewModel<ProfileViewModel> { profileViewModel }
     val profileId by profileViewModel.activeProfileId.collectAsStateWithLifecycle()
+    val profiles by profileViewModel.profiles.collectAsStateWithLifecycle()
+    var showAlbumProfileTargetSheet by rememberSaveable { mutableStateOf(false) }
+    var albumProfileTargetAction by rememberSaveable { mutableStateOf(ProfileTargetAction.ADD) }
+    var pendingProfileAlbumIds by rememberSaveable { mutableStateOf(emptyList<Long>()) }
+    var initiallySelectedAlbumProfileIds by remember { mutableStateOf(emptySet<Long>()) }
+
+    LaunchedEffect(showAlbumProfileTargetSheet, pendingProfileAlbumIds, profiles, albumProfileTargetAction) {
+        initiallySelectedAlbumProfileIds = if (showAlbumProfileTargetSheet) {
+            if (albumProfileTargetAction == ProfileTargetAction.ADD) {
+                profileViewModel.profilesContainingAllAlbums(pendingProfileAlbumIds)
+            } else {
+                profileViewModel.profilesContainingAlbums(pendingProfileAlbumIds)
+            }
+        } else emptySet()
+    }
     val visibleAlbums by remember(profileId) { profileViewModel.albumsInProfile(profileId) }
         .collectAsStateWithLifecycle(initialValue = emptyList())
     val visibleMediaIds by remember(profileId) { profileViewModel.mediaIdsInProfile(profileId) }
@@ -1063,6 +1080,16 @@ val linkedCollectionIds = remember(collectionReferences) {
                                     folderViewModel.removeAlbum(parentFolderId!!, profileId, reference.id)
                                 }
                             },
+                            onAddToProfile = { album ->
+                                pendingProfileAlbumIds = album.sourceAlbumIds.takeIf { it.isNotEmpty() } ?: listOf(album.id)
+                                albumProfileTargetAction = ProfileTargetAction.ADD
+                                showAlbumProfileTargetSheet = true
+                            },
+                            onRemoveFromProfile = { album ->
+                                pendingProfileAlbumIds = album.sourceAlbumIds.takeIf { it.isNotEmpty() } ?: listOf(album.id)
+                                albumProfileTargetAction = ProfileTargetAction.REMOVE
+                                showAlbumProfileTargetSheet = true
+                            },
                             supportsTrash = SdkCompat.supportsTrash,
                             sharedTransitionScope = sharedTransitionScope,
                             animatedContentScope = animatedContentScope,
@@ -1181,6 +1208,21 @@ val linkedCollectionIds = remember(collectionReferences) {
                         Text("Remove from folder")
                     }
                 }
+            }
+        )
+        ProfileTargetSheet(
+            visible = showAlbumProfileTargetSheet,
+            profiles = profiles,
+            action = albumProfileTargetAction,
+            initiallySelectedProfileIds = initiallySelectedAlbumProfileIds,
+            onDismiss = { showAlbumProfileTargetSheet = false },
+            onConfirm = { targetProfileIds ->
+                if (albumProfileTargetAction == ProfileTargetAction.ADD) {
+                    profileViewModel.addAlbumsToProfiles(targetProfileIds, pendingProfileAlbumIds)
+                } else {
+                    profileViewModel.removeAlbumsFromProfiles(targetProfileIds, pendingProfileAlbumIds)
+                }
+                showAlbumProfileTargetSheet = false
             }
         )
         AddToFolderSheet(
