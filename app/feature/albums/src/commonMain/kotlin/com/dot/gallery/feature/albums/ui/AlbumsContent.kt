@@ -834,11 +834,11 @@ fun AlbumsContent(
                                             profileId = folderProfileId,
                                             onClick = { onFolderClick(folder) },
 
-                                            onSetCover = { onSetFolderCover?.invoke(folder) },
+                                            onSetCover = onSetFolderCover?.let { callback -> { callback(folder) } },
 
-                                            onAddToProfile = { onAddFolderToProfile?.invoke(folder) },
+                                            onAddToProfile = onAddFolderToProfile?.let { callback -> { callback(folder) } },
 
-                                            onRemoveFromProfile = { onRemoveFolderFromProfile?.invoke(folder) },
+                                            onRemoveFromProfile = onRemoveFolderFromProfile?.let { callback -> { callback(folder) } },
                                         )
                                     }
                                 }
@@ -1168,11 +1168,11 @@ fun AlbumsContent(
                                         profileId = folderProfileId,
                                         onClick = { onFolderClick(folder) },
 
-                                        onSetCover = { onSetFolderCover?.invoke(folder) },
+                                        onSetCover = onSetFolderCover?.let { callback -> { callback(folder) } },
 
-                                        onAddToProfile = { onAddFolderToProfile?.invoke(folder) },
+                                        onAddToProfile = onAddFolderToProfile?.let { callback -> { callback(folder) } },
 
-                                        onRemoveFromProfile = { onRemoveFolderFromProfile?.invoke(folder) },
+                                        onRemoveFromProfile = onRemoveFolderFromProfile?.let { callback -> { callback(folder) } },
                                     )
                                 }
                             }
