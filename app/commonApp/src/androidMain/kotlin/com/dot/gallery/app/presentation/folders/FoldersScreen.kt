@@ -2121,6 +2121,9 @@ private fun FolderEntriesGridOrList(
     onSelectMultiple: (FolderEntry) -> Unit,
     onAddToProfile: (FolderEntry) -> Unit,
     onRemoveFromProfile: (FolderEntry) -> Unit,
+    selectionMode: Boolean,
+    selectedFolderIds: Set<Long>,
+    onToggleSelection: (FolderEntry) -> Unit,
     lockedFolderIds: Set<Long>,
     profileId: Long,
     folderViewModel: FolderViewModel,
@@ -2152,6 +2155,9 @@ private fun FolderEntriesGridOrList(
                     onSelectMultiple = { onSelectMultiple(folder) },
                     onAddToProfile = { onAddToProfile(folder) },
                     onRemoveFromProfile = { onRemoveFromProfile(folder) },
+                    selectionMode = selectionMode,
+                    isSelected = folder.id in selectedFolderIds,
+                    onToggleSelection = { onToggleSelection(folder) },
                     grid = true
                 )
             }
@@ -2179,6 +2185,9 @@ private fun FolderEntriesGridOrList(
                     onSelectMultiple = { onSelectMultiple(folder) },
                     onAddToProfile = { onAddToProfile(folder) },
                     onRemoveFromProfile = { onRemoveFromProfile(folder) },
+                    selectionMode = selectionMode,
+                    isSelected = folder.id in selectedFolderIds,
+                    onToggleSelection = { onToggleSelection(folder) },
                     grid = false
                 )
             }
@@ -2524,6 +2533,9 @@ private fun FolderRow(
     onSelectMultiple: () -> Unit,
     onAddToProfile: () -> Unit,
     onRemoveFromProfile: () -> Unit,
+    selectionMode: Boolean = false,
+    isSelected: Boolean = false,
+    onToggleSelection: () -> Unit = {},
     grid: Boolean = false,
 ) {
     val scope = rememberCoroutineScope()
@@ -2690,7 +2702,7 @@ private fun FolderRow(
         val contentModifier = Modifier
             .fillMaxWidth()
             .combinedClickable(
-                onClick = onOpen,
+                onClick = { if (selectionMode) onToggleSelection() else onOpen() },
                 onLongClick = {
                     scope.launch { sheetState.show() }
                 }
@@ -2709,7 +2721,7 @@ private fun FolderRow(
                         metadataState = metadataState,
                         aspectRatio = 1f,
                         canClick = { true },
-                        onMediaClick = { onOpen() },
+                        onMediaClick = { if (selectionMode) onToggleSelection() else onOpen() },
                         onItemSelect = {},
                         onMediaLongClick = { scope.launch { sheetState.show() } }
                     )
@@ -2723,6 +2735,7 @@ private fun FolderRow(
                 }
                 Row(verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
                     Text(folder.name.orEmpty(), modifier = Modifier.weight(1f), style = MaterialTheme.typography.titleSmall, maxLines = 2)
+                    if (selectionMode) Checkbox(checked = isSelected, onCheckedChange = { onToggleSelection() })
                     if (isLocked) Icon(Icons.Outlined.Lock, contentDescription = "Locked folder", tint = MaterialTheme.colorScheme.primary)
                 }
                 Surface(
@@ -2758,6 +2771,7 @@ private fun FolderRow(
                 Column(modifier = Modifier.weight(1f).padding(horizontal = 12.dp)) {
                     Row(verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
                         Text(folder.name.orEmpty(), modifier = Modifier.weight(1f), style = MaterialTheme.typography.titleMedium, maxLines = 1)
+                        if (selectionMode) Checkbox(checked = isSelected, onCheckedChange = { onToggleSelection() })
                         if (isLocked) Icon(Icons.Outlined.Lock, contentDescription = "Locked folder", tint = MaterialTheme.colorScheme.primary)
                     }
                     Text("Folder · ${orderedMedia.size} items", style = MaterialTheme.typography.bodySmall)
