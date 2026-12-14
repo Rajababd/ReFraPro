@@ -225,6 +225,9 @@ fun FoldersScreen(
     var showMediaProfileError by remember { mutableStateOf(false) }
     var showLinkCollectionsDialog by remember { mutableStateOf(false) }
     var showLinkGroupsDialog by remember { mutableStateOf(false) }
+    var albumToAddToFolder by remember { mutableStateOf<Album?>(null) }
+    var albumFolderDestinations by remember { mutableStateOf(emptyList<FolderEntry>()) }
+    var showAlbumFolderDestinationDialog by rememberSaveable { mutableStateOf(false) }
     var selectedCollectionIds by remember { mutableStateOf(emptySet<Long>()) }
     var selectedGroupIds by remember { mutableStateOf(emptySet<Long>()) }
     var collectionSheetMode by remember { mutableStateOf("create") }
@@ -1090,6 +1093,14 @@ val linkedCollectionIds = remember(collectionReferences) {
                                 albumProfileTargetAction = ProfileTargetAction.REMOVE
                                 showAlbumProfileTargetSheet = true
                             },
+                            onAddToFolder = { album ->
+                                albumToAddToFolder = album
+                                scope.launch {
+                                    albumFolderDestinations = folderViewModel.getAllFolders(profileId)
+                                        .filterNot { it.id == parentFolderId }
+                                    showAlbumFolderDestinationDialog = true
+                                }
+                            },
                             onShowOnlyInFolder = { album ->
                                 scope.launch {
                                     context.activeDataStore.edit { prefs ->
@@ -1227,6 +1238,41 @@ val linkedCollectionIds = remember(collectionReferences) {
                 }
             }
         )
+        if (showAlbumFolderDestinationDialog) {
+            AlertDialog(
+                onDismissRequest = {
+                    showAlbumFolderDestinationDialog = false
+                    albumToAddToFolder = null
+                },
+                title = { Text("Add album to folder") },
+                text = {
+                    if (albumFolderDestinations.isEmpty()) {
+                        Text("There are no other folders in this profile.")
+                    } else {
+                        LazyColumn {
+                            items(albumFolderDestinations, key = { it.id }) { destination ->
+                                TextButton(
+                                    onClick = {
+                                        albumToAddToFolder?.let { album ->
+                                            folderViewModel.addAlbumNow(destination.id, profileId, album.id)
+                                        }
+                                        showAlbumFolderDestinationDialog = false
+                                        albumToAddToFolder = null
+                                    },
+                                    modifier = Modifier.fillMaxWidth()
+                                ) { Text(destination.name.orEmpty()) }
+                            }
+                        }
+                    }
+                },
+                confirmButton = {
+                    TextButton(onClick = {
+                        showAlbumFolderDestinationDialog = false
+                        albumToAddToFolder = null
+                    }) { Text("Close") }
+                }
+            )
+        }
         ProfileTargetSheet(
             visible = showAlbumProfileTargetSheet,
             profiles = profiles,
