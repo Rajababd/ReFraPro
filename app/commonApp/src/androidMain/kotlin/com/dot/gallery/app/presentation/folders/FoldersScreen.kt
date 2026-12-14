@@ -2482,7 +2482,7 @@ private fun FolderMediaThumbnail(
 }
 
 @Composable
-// [run-refrapro-check] Validate folder viewer loading, profile copies, multi-selection, and unified folder actions.
+// [run-refrapro-check] Compile folder viewer loading, profile-copy workflows, multi-select menus, and cover/navigation fixes.
 private fun FolderMediaItems(
     folderId: Long,
     media: List<UriMedia>,
