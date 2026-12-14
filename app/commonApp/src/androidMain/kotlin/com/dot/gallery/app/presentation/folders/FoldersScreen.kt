@@ -279,6 +279,7 @@ fun FoldersScreen(
     val groupSheetState = rememberAppBottomSheetState()
     val deleteGroupSheetState = rememberAppBottomSheetState()
     val scope = rememberCoroutineScope()
+    // Persist each folder's active tab so returning from a nested album restores the Albums tab.
     val folderTabKey = remember(profileId, parentFolderId) {
         intPreferencesKey("folder_selected_tab_${profileId}_${parentFolderId ?: 0L}")
     }
