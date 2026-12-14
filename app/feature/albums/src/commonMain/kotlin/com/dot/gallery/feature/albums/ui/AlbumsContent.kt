@@ -1641,6 +1641,8 @@ internal fun FolderLibraryComponent(
     onSelectMultiple: (() -> Unit)? = null,
     onAddToProfile: (() -> Unit)? = null,
     onRemoveFromProfile: (() -> Unit)? = null,
+    selectionMode: Boolean = false,
+    isSelected: Boolean = false,
 ) {
     val scope = rememberCoroutineScope()
     val sheetState = rememberAppBottomSheetState()
@@ -1751,6 +1753,14 @@ internal fun FolderLibraryComponent(
                     Text(folder.name.orEmpty(), style = MaterialTheme.typography.titleLarge, maxLines = 2)
                     Text("Folder · ${scopedMedia.size} items", style = MaterialTheme.typography.bodyMedium,
                         color = MaterialTheme.colorScheme.onSurfaceVariant)
+                }
+                if (selectionMode) {
+                    Icon(
+                        imageVector = if (isSelected) Icons.Outlined.CheckCircle else Icons.Outlined.Add,
+                        contentDescription = if (isSelected) "Selected" else "Not selected",
+                        tint = if (isSelected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.size(28.dp),
+                    )
                 }
             }
         },
