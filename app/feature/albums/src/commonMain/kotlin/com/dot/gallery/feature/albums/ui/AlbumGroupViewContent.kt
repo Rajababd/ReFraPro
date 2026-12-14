@@ -262,6 +262,9 @@ fun FolderAlbumsViewContent(
     onFolderLongClick: (FolderEntry) -> Unit = {},
     lockedFolderIds: Set<Long> = emptySet(),
     onToggleFolderLock: ((FolderEntry) -> Unit)? = null,
+    onSelectMultipleFolder: ((FolderEntry) -> Unit)? = null,
+    onAddFolderToProfile: ((FolderEntry) -> Unit)? = null,
+    onRemoveFolderFromProfile: ((FolderEntry) -> Unit)? = null,
     modifier: Modifier = Modifier,
     showDetailTopBar: Boolean = true,
 ) {
@@ -360,6 +363,9 @@ fun FolderAlbumsViewContent(
                             onClick = { onFolderClick(entry.folder) },
                             isLocked = entry.folder.id in lockedFolderIds,
                             onToggleLock = onToggleFolderLock?.let { callback -> { callback(entry.folder) } },
+                            onSelectMultiple = onSelectMultipleFolder?.let { callback -> { callback(entry.folder) } },
+                            onAddToProfile = onAddFolderToProfile?.let { callback -> { callback(entry.folder) } },
+                            onRemoveFromProfile = onRemoveFolderFromProfile?.let { callback -> { callback(entry.folder) } },
                         )
                     }
                 }
