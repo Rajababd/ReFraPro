@@ -184,6 +184,7 @@ fun FoldersScreen(
     var initiallySelectedFolderProfileIds by remember { mutableStateOf(emptySet<Long>()) }
     var folderSelectionMode by rememberSaveable { mutableStateOf(false) }
     var selectedFolderIds by remember { mutableStateOf(emptySet<Long>()) }
+    var showDeleteSelectedFoldersDialog by rememberSaveable { mutableStateOf(false) }
 
     LaunchedEffect(showFolderProfileTargetSheet, folderProfileTarget, folderProfileTargetAction) {
         val target = folderProfileTarget
@@ -880,15 +881,20 @@ val linkedCollectionIds = remember(collectionReferences) {
         }
     }
 
-    BackHandler(enabled = parentFolderId != null) {
-        val previousFolderState = folderNavigationStack.lastOrNull()
-        if (previousFolderState == null && initialFolderId != null) {
-            eventHandler.navigateUpAction()
+    BackHandler(enabled = folderSelectionMode || parentFolderId != null) {
+        if (folderSelectionMode) {
+            folderSelectionMode = false
+            selectedFolderIds = emptySet()
         } else {
-            folderNavigationStack = folderNavigationStack.dropLast(1)
-            parentFolderId = previousFolderState?.first?.id
-            parentFolderName = previousFolderState?.first?.name
-            selectedTab = previousFolderState?.second ?: 0
+            val previousFolderState = folderNavigationStack.lastOrNull()
+            if (previousFolderState == null && initialFolderId != null) {
+                eventHandler.navigateUpAction()
+            } else {
+                folderNavigationStack = folderNavigationStack.dropLast(1)
+                parentFolderId = previousFolderState?.first?.id
+                parentFolderName = previousFolderState?.first?.name
+                selectedTab = previousFolderState?.second ?: 0
+            }
         }
     }
 
@@ -1057,6 +1063,23 @@ val linkedCollectionIds = remember(collectionReferences) {
             modifier = Modifier.fillMaxSize().padding(padding).padding(horizontal = 16.dp),
             verticalArrangement = Arrangement.spacedBy(10.dp)
         ) {
+            if (folderSelectionMode) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = androidx.compose.ui.Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    Text("${selectedFolderIds.size} folders selected", modifier = Modifier.weight(1f))
+                    TextButton(onClick = {
+                        folderSelectionMode = false
+                        selectedFolderIds = emptySet()
+                    }) { Text("Cancel") }
+                    TextButton(
+                        enabled = selectedFolderIds.isNotEmpty(),
+                        onClick = { showDeleteSelectedFoldersDialog = true }
+                    ) { Text("Delete") }
+                }
+            }
             if (parentFolderId == null) {
                 Text(
                     "Folders are separated by the active profile.",
