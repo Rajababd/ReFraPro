@@ -1249,6 +1249,7 @@ class MediaRepositoryImpl(
                             contentResolver.saveVideoStream(
                                 writeBlock = { out -> decryptPortableStream(vault, encFile, out) },
                                 displayName = media.label,
+                                dateTakenMillis = media.takenTimestamp,
                                 mimeType = media.mimeType,
                                 relativePath = originalRelativePath
                             )
@@ -1256,6 +1257,7 @@ class MediaRepositoryImpl(
                             contentResolver.saveRawStream(
                                 writeBlock = { out -> decryptPortableStream(vault, encFile, out) },
                                 displayName = media.label,
+                                dateTakenMillis = media.takenTimestamp,
                                 mimeType = media.mimeType,
                                 relativePath = originalRelativePath
                             )
@@ -1267,6 +1269,7 @@ class MediaRepositoryImpl(
                             contentResolver.saveVideo(
                                 data = encryptedMedia.bytes,
                                 displayName = media.label,
+                                dateTakenMillis = media.takenTimestamp,
                                 mimeType = media.mimeType,
                                 relativePath = originalRelativePath
                             )
@@ -1274,6 +1277,7 @@ class MediaRepositoryImpl(
                             contentResolver.saveRawImage(
                                 data = encryptedMedia.bytes,
                                 displayName = media.label,
+                                dateTakenMillis = media.takenTimestamp,
                                 mimeType = media.mimeType,
                                 relativePath = originalRelativePath
                             )
