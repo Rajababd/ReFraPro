@@ -370,7 +370,8 @@ suspend fun ContentResolver.saveVideo(
     data: ByteArray,
     mimeType: String,
     relativePath: String = Environment.DIRECTORY_MOVIES,
-    displayName: String
+    displayName: String,
+    dateTakenMillis: Long? = null
 ): Uri? = performInsertWrite(
     MediaStore.Video.Media.EXTERNAL_CONTENT_URI,
     ContentValues().apply {
@@ -380,6 +381,7 @@ suspend fun ContentResolver.saveVideo(
             MediaStore.MediaColumns.RELATIVE_PATH,
             relativePath.ifBlank { Environment.DIRECTORY_MOVIES + "/Restored" }
         )
+        dateTakenMillis?.let { put(MediaStore.Video.Media.DATE_TAKEN, it) }
     }
 ) { out ->
     out.write(data)
@@ -393,7 +395,8 @@ suspend fun ContentResolver.saveRawImage(
     data: ByteArray,
     mimeType: String,
     relativePath: String = Environment.DIRECTORY_PICTURES,
-    displayName: String
+    displayName: String,
+    dateTakenMillis: Long? = null
 ): Uri? = performInsertWrite(
     MediaStore.Images.Media.EXTERNAL_CONTENT_URI,
     ContentValues().apply {
@@ -403,6 +406,7 @@ suspend fun ContentResolver.saveRawImage(
             MediaStore.MediaColumns.RELATIVE_PATH,
             relativePath.ifBlank { Environment.DIRECTORY_PICTURES + "/Restored" }
         )
+        dateTakenMillis?.let { put(MediaStore.Images.Media.DATE_TAKEN, it) }
     }
 ) { out ->
     out.write(data)
@@ -412,7 +416,8 @@ suspend fun ContentResolver.saveRawStream(
     writeBlock: (OutputStream) -> Unit,
     mimeType: String,
     relativePath: String = Environment.DIRECTORY_PICTURES,
-    displayName: String
+    displayName: String,
+    dateTakenMillis: Long? = null
 ): Uri? = performInsertWrite(
     MediaStore.Images.Media.EXTERNAL_CONTENT_URI,
     ContentValues().apply {
@@ -422,6 +427,7 @@ suspend fun ContentResolver.saveRawStream(
             MediaStore.MediaColumns.RELATIVE_PATH,
             relativePath.ifBlank { Environment.DIRECTORY_PICTURES + "/Restored" }
         )
+        dateTakenMillis?.let { put(MediaStore.Images.Media.DATE_TAKEN, it) }
     }
 ) { out ->
     writeBlock(out)
@@ -431,7 +437,8 @@ suspend fun ContentResolver.saveVideoStream(
     writeBlock: (OutputStream) -> Unit,
     mimeType: String,
     relativePath: String = Environment.DIRECTORY_MOVIES,
-    displayName: String
+    displayName: String,
+    dateTakenMillis: Long? = null
 ): Uri? = performInsertWrite(
     MediaStore.Video.Media.EXTERNAL_CONTENT_URI,
     ContentValues().apply {
@@ -441,6 +448,7 @@ suspend fun ContentResolver.saveVideoStream(
             MediaStore.MediaColumns.RELATIVE_PATH,
             relativePath.ifBlank { Environment.DIRECTORY_MOVIES + "/Restored" }
         )
+        dateTakenMillis?.let { put(MediaStore.Video.Media.DATE_TAKEN, it) }
     }
 ) { out ->
     writeBlock(out)
