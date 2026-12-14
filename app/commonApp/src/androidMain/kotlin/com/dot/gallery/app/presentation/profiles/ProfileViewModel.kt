@@ -116,6 +116,19 @@ class ProfileViewModel @Inject constructor(
     fun addMediaListToProfile(profileId: Long, mediaIds: List<Long>) =
         addMediaListToProfiles(listOf(profileId), mediaIds)
 
+    suspend fun addMediaListToProfileNow(profileId: Long, mediaIds: List<Long>) {
+        val ids = mediaIds.distinct()
+        if (ids.isEmpty()) return
+        if (profileId == Profile.ALL_PHOTOS_ID) {
+            dataStore.edit { prefs ->
+                prefs[ALL_PHOTOS_EXCLUDED_MEDIA_IDS] =
+                    prefs[ALL_PHOTOS_EXCLUDED_MEDIA_IDS].orEmpty() - ids.map(Long::toString).toSet()
+            }
+        } else {
+            repository.addMediaListToProfile(profileId, ids)
+        }
+    }
+
     fun removeMediaListFromProfile(profileId: Long, mediaIds: List<Long>) =
         removeMediaListFromProfiles(listOf(profileId), mediaIds)
 
@@ -155,6 +168,19 @@ class ProfileViewModel @Inject constructor(
 
     fun addAlbumsToProfile(profileId: Long, albumIds: List<Long>) =
         addAlbumsToProfiles(listOf(profileId), albumIds)
+
+    suspend fun addAlbumsToProfileNow(profileId: Long, albumIds: List<Long>) {
+        val ids = albumIds.distinct()
+        if (ids.isEmpty()) return
+        if (profileId == Profile.ALL_PHOTOS_ID) {
+            dataStore.edit { prefs ->
+                prefs[ALL_PHOTOS_EXCLUDED_ALBUM_IDS] =
+                    prefs[ALL_PHOTOS_EXCLUDED_ALBUM_IDS].orEmpty() - ids.map(Long::toString).toSet()
+            }
+        } else {
+            repository.addAlbumsToProfile(profileId, ids)
+        }
+    }
 
     fun addAlbumsToProfiles(profileIds: List<Long>, albumIds: List<Long>) {
         val ids = albumIds.distinct()
