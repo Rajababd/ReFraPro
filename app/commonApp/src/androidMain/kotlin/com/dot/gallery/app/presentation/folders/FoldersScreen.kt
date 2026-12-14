@@ -2144,6 +2144,7 @@ private fun FolderMediaThumbnail(
 }
 
 @Composable
+// [run-refrapro-check] Compile folder media viewer routing and contextual actions.
 private fun FolderMediaItems(
     folderId: Long,
     media: List<UriMedia>,
