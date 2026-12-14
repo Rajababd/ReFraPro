@@ -218,6 +218,12 @@ fun FoldersScreen(
     val visibleMediaIds by remember(profileId) { profileViewModel.mediaIdsInProfile(profileId) }
         .collectAsStateWithLifecycle(initialValue = emptySet())
     val visibleAlbumIds = remember(visibleAlbums) { visibleAlbums.map { it.id }.toSet() }
+    val folderOnlyAlbumIds by remember(profileId) {
+        context.activeDataStore.data.map { prefs ->
+            prefs[stringSetPreferencesKey("folder_only_album_ids_$profileId")]
+                .orEmpty().mapNotNull(String::toLongOrNull).toSet()
+        }
+    }.collectAsStateWithLifecycle(emptySet())
     var parentFolderId by rememberSaveable { mutableStateOf<Long?>(initialFolderId) }
     var parentFolderName by rememberSaveable { mutableStateOf<String?>(null) }
     // [run-refrapro-check] Preserve the parent folder's active tab across nested navigation.
@@ -1247,11 +1253,19 @@ val linkedCollectionIds = remember(collectionReferences) {
                                     showAlbumFolderDestinationDialog = true
                                 }
                             },
-                            onShowOnlyInFolder = { album ->
+                            onShowOnlyInFolder = if (album.id in folderOnlyAlbumIds) null else { album ->
                                 scope.launch {
                                     context.activeDataStore.edit { prefs ->
                                         val key = stringSetPreferencesKey("folder_only_album_ids_$profileId")
                                         prefs[key] = prefs[key].orEmpty() + album.id.toString()
+                                    }
+                                }
+                            },
+                            onShowInAlbums = if (album.id !in folderOnlyAlbumIds) null else { album ->
+                                scope.launch {
+                                    context.activeDataStore.edit { prefs ->
+                                        val key = stringSetPreferencesKey("folder_only_album_ids_$profileId")
+                                        prefs[key] = prefs[key].orEmpty() - album.id.toString()
                                     }
                                 }
                             },
