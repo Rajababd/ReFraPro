@@ -413,38 +413,7 @@ fun FoldersScreen(
     val folderCoverCandidates by remember(
         folderCoverTarget?.id, folderCoverTarget?.includeDescendantMedia, profileId, folderMediaSort
     ) {
-        OptionSheet(
-        state = folderOnlyMediaSheetState,
-        optionList = arrayOf(
-            remember(folderOnlyMediaTarget, profileId) {
-                mutableListOf(
-                    OptionItem(
-                        icon = Icons.Outlined.Folder,
-                        text = "Show only in folder",
-                        onClick = {
-                            val target = folderOnlyMediaTarget
-                            if (target != null) scope.launch {
-                                context.activeDataStore.edit { prefs ->
-                                    val key = stringSetPreferencesKey("folder_only_media_ids_${profileId}")
-                                    prefs[key] = prefs[key].orEmpty() + target.id.toString()
-                                }
-                                folderOnlyMediaTarget = null
-                                folderOnlyMediaSheetState.hide()
-                            }
-                        }
-                    )
-                ).toMutableStateList()
-            }
-        ),
-        style = OptionLayoutStyle.Grid,
-        headerContent = {
-            folderOnlyMediaTarget?.let { target ->
-                Text(target.label, modifier = Modifier.padding(16.dp), style = MaterialTheme.typography.titleMedium)
-            }
-        }
-    )
-
-    folderCoverTarget?.let { target ->
+        folderCoverTarget?.let { target ->
             folderViewModel.observeRecursiveMedia(target.id, profileId)
                 .map { occurrences ->
                     val scoped = if (target.includeDescendantMedia) occurrences
@@ -2043,6 +2012,37 @@ val linkedCollectionIds = remember(collectionReferences) {
             }
         )
     }
+
+    OptionSheet(
+        state = folderOnlyMediaSheetState,
+        optionList = arrayOf(
+            remember(folderOnlyMediaTarget, profileId) {
+                mutableListOf(
+                    OptionItem(
+                        icon = Icons.Outlined.Folder,
+                        text = "Show only in folder",
+                        onClick = {
+                            val target = folderOnlyMediaTarget
+                            if (target != null) scope.launch {
+                                context.activeDataStore.edit { prefs ->
+                                    val key = stringSetPreferencesKey("folder_only_media_ids_${profileId}")
+                                    prefs[key] = prefs[key].orEmpty() + target.id.toString()
+                                }
+                                folderOnlyMediaTarget = null
+                                folderOnlyMediaSheetState.hide()
+                            }
+                        }
+                    )
+                ).toMutableStateList()
+            }
+        ),
+        style = OptionLayoutStyle.Grid,
+        headerContent = {
+            folderOnlyMediaTarget?.let { target ->
+                Text(target.label, modifier = Modifier.padding(16.dp), style = MaterialTheme.typography.titleMedium)
+            }
+        }
+    )
 
     folderCoverTarget?.let { target ->
         AlertDialog(
