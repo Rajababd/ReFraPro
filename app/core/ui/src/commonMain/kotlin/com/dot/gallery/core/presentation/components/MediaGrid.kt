@@ -154,7 +154,8 @@ fun <T : Media> GridPinchZoomScope.MediaGrid(
     onReorderMedia: (fromIndex: Int, toIndex: Int) -> Unit = { _, _ -> },
     onReorderFinished: () -> Unit = {},
     animateItemChanges: Boolean = true,
-    onMediaClick: @DisallowComposableCalls (media: T) -> Unit
+    onMediaClick: @DisallowComposableCalls (media: T) -> Unit,
+    onMediaLongClick: ((T) -> Unit)? = null
 ) {
     LaunchedEffect(gridState.isScrollInProgress) {
         snapshotFlow {
@@ -215,6 +216,8 @@ fun <T : Media> GridPinchZoomScope.MediaGrid(
             canScroll = canScroll,
             bigHeaders = bigHeaders,
             onMediaClick = onMediaClick,
+
+            onMediaLongClick = onMediaLongClick,
             topContent = topContent,
             leadingItemCount = if (aboveGridContent != null) 1 else 0,
             sharedTransitionScope = sharedTransitionScope,
@@ -231,6 +234,8 @@ fun <T : Media> GridPinchZoomScope.MediaGrid(
             allowSelection = allowSelection,
             canScroll = canScroll,
             onMediaClick = onMediaClick,
+
+            onMediaLongClick = onMediaLongClick,
             topContent = topContent,
             leadingItemCount = if (aboveGridContent != null) 1 else 0,
             sharedTransitionScope = sharedTransitionScope,
@@ -258,6 +263,7 @@ private fun <T : Media> GridPinchZoomScope.MediaGridContentWithHeaders(
     canScroll: Boolean,
     bigHeaders: Boolean,
     onMediaClick: @DisallowComposableCalls (media: T) -> Unit,
+    onMediaLongClick: ((T) -> Unit)?,
     topContent: LazyGridScope.() -> Unit,
     leadingItemCount: Int,
     sharedTransitionScope: SharedTransitionScope,
@@ -460,6 +466,8 @@ private fun <T : Media> GridPinchZoomScope.MediaGridContentWithHeaders(
                         isCloudGroup = it.isCloudGroup,
                         canClick = { canScroll },
                         onMediaClick = { onMediaClick(it) },
+
+                        onMediaLongClick = onMediaLongClick?.let { handler -> { handler(it.media) } },
                         metadataState = metadataState,
                         onItemSelect = {
                             if (allowSelection) {
@@ -491,6 +499,7 @@ private fun <T : Media> GridPinchZoomScope.MediaGridContent(
     allowSelection: Boolean,
     canScroll: Boolean,
     onMediaClick: @DisallowComposableCalls (media: T) -> Unit,
+    onMediaLongClick: ((T) -> Unit)?,
     topContent: LazyGridScope.() -> Unit,
     leadingItemCount: Int,
     sharedTransitionScope: SharedTransitionScope,
@@ -654,6 +663,8 @@ private fun <T : Media> GridPinchZoomScope.MediaGridContent(
                 metadataState = metadataState,
                 canClick = { canScroll && !reorderEnabled },
                 onMediaClick = { onMediaClick(it) },
+
+                onMediaLongClick = onMediaLongClick?.let { handler -> { handler(media) } },
                 onItemSelect = {
                     if (allowSelection && !reorderEnabled) {
                         feedbackManager.vibrate()

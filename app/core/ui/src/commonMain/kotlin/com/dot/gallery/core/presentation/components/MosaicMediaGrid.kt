@@ -250,7 +250,8 @@ fun <T : Media> MosaicMediaGrid(
     animatedContentScope: AnimatedContentScope,
     onRetry: (() -> Unit)? = null,
     animateItemChanges: Boolean = true,
-    onMediaClick: @DisallowComposableCalls (media: T) -> Unit
+    onMediaClick: @DisallowComposableCalls (media: T) -> Unit,
+    onMediaLongClick: ((T) -> Unit)? = null
 ) {
     LaunchedEffect(gridState.isScrollInProgress) {
         snapshotFlow { gridState.isScrollInProgress }.collectLatest {
@@ -512,6 +513,8 @@ fun <T : Media> MosaicMediaGrid(
                                 aspectRatio = item.dynamicAspectRatio,
                                 canClick = { canScroll },
                                 onMediaClick = { onMediaClick(it) },
+
+                                onMediaLongClick = onMediaLongClick?.let { handler -> { handler(mi.media) } },
                                 metadataState = metadataState,
                                 onItemSelect = {
                                     if (allowSelection) {
@@ -549,6 +552,8 @@ fun <T : Media> MosaicMediaGrid(
                                                     isCloudGroup = mi.isCloudGroup,
                                                     canClick = { canScroll },
                                                     onMediaClick = { onMediaClick(it) },
+
+                                                    onMediaLongClick = onMediaLongClick?.let { handler -> { handler(mi.media) } },
                                                     metadataState = metadataState,
                                                     onItemSelect = {
                                                         if (allowSelection) {
@@ -585,6 +590,8 @@ fun <T : Media> MosaicMediaGrid(
                                                     isCloudGroup = mi.isCloudGroup,
                                                     canClick = { canScroll },
                                                     onMediaClick = { onMediaClick(it) },
+
+                                                    onMediaLongClick = onMediaLongClick?.let { handler -> { handler(mi.media) } },
                                                     metadataState = metadataState,
                                                     onItemSelect = {
                                                         if (allowSelection) {
@@ -626,6 +633,8 @@ fun <T : Media> MosaicMediaGrid(
                                                 isCloudGroup = mi.isCloudGroup,
                                                 canClick = { canScroll },
                                                 onMediaClick = { onMediaClick(it) },
+
+                                                onMediaLongClick = onMediaLongClick?.let { handler -> { handler(mi.media) } },
                                                 metadataState = metadataState,
                                                 onItemSelect = {
                                                     if (allowSelection) {
@@ -659,6 +668,8 @@ fun <T : Media> MosaicMediaGrid(
                                 isCloudGroup = mi.isCloudGroup,
                                 canClick = { canScroll },
                                 onMediaClick = { onMediaClick(it) },
+
+                                onMediaLongClick = onMediaLongClick?.let { handler -> { handler(mi.media) } },
                                 metadataState = metadataState,
                                 onItemSelect = {
                                     if (allowSelection) {

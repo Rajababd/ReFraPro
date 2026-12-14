@@ -7,6 +7,7 @@ import android.net.Uri
 import android.content.ContentUris
 import android.provider.MediaStore
 import androidx.datastore.preferences.core.stringSetPreferencesKey
+import androidx.datastore.preferences.core.intPreferencesKey
 import androidx.datastore.preferences.core.edit
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.input.PasswordVisualTransformation
@@ -26,6 +27,7 @@ import androidx.compose.foundation.layout.PaddingValues
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.compose.runtime.rememberCoroutineScope
 import com.dot.gallery.app.presentation.picker.FolderPickerActivityContract
+import com.dot.gallery.app.presentation.picker.PickerActivityContract
 import com.dot.gallery.app.presentation.albumtimeline.components.SlideshowOptionsSheet
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.flow.map
@@ -228,6 +230,21 @@ fun FoldersScreen(
     var showCreateDialog by rememberSaveable { mutableStateOf(false) }
     var showDeleteDialog by remember { mutableStateOf<FolderEntry?>(null) }
     var folderCoverTarget by remember { mutableStateOf<FolderEntry?>(null) }
+    var pendingFolderCoverId by rememberSaveable { mutableStateOf<Long?>(null) }
+    var folderOnlyMediaTarget by remember { mutableStateOf<UriMedia?>(null) }
+    val folderOnlyMediaSheetState = rememberAppBottomSheetState()
+    val folderCoverPicker = rememberLauncherForActivityResult(
+        contract = PickerActivityContract(mediaType = "image/*", allowMultiple = false)
+    ) { selectedUris ->
+        val selectedMediaId = selectedUris.firstOrNull()?.let { selectedUri ->
+            runCatching { Uri.parse(selectedUri).lastPathSegment?.toLongOrNull() }.getOrNull()
+        }
+        val targetFolderId = pendingFolderCoverId
+        if (targetFolderId != null && selectedMediaId != null) {
+            folderViewModel.setFolderCoverMedia(targetFolderId, profileId, selectedMediaId)
+        }
+        pendingFolderCoverId = null
+    }
     var showAlbumDialog by remember { mutableStateOf(false) }
     var selectedFolderAlbumIds by remember { mutableStateOf(emptySet<Long>()) }
     var selectedFolderMediaIds by remember { mutableStateOf(emptySet<Long>()) }
@@ -262,6 +279,18 @@ fun FoldersScreen(
     val groupSheetState = rememberAppBottomSheetState()
     val deleteGroupSheetState = rememberAppBottomSheetState()
     val scope = rememberCoroutineScope()
+    val folderTabKey = remember(profileId, parentFolderId) {
+        intPreferencesKey("folder_selected_tab_${profileId}_${parentFolderId ?: 0L}")
+    }
+    LaunchedEffect(profileId, parentFolderId) {
+        selectedTab = context.activeDataStore.data.first()[folderTabKey]?.coerceIn(0, 1) ?: 0
+    }
+    val setFolderTab: (Int) -> Unit = { tab ->
+        selectedTab = tab.coerceIn(0, 1)
+        scope.launch {
+            context.activeDataStore.edit { prefs -> prefs[folderTabKey] = selectedTab }
+        }
+    }
     val albumTrashResult = rememberActivityResult()
     val startFolderMultiSelect: (FolderEntry) -> Unit = { folder ->
         folderSelectionMode = true
@@ -384,7 +413,38 @@ fun FoldersScreen(
     val folderCoverCandidates by remember(
         folderCoverTarget?.id, folderCoverTarget?.includeDescendantMedia, profileId, folderMediaSort
     ) {
-        folderCoverTarget?.let { target ->
+        OptionSheet(
+        state = folderOnlyMediaSheetState,
+        optionList = arrayOf(
+            remember(folderOnlyMediaTarget, profileId) {
+                mutableListOf(
+                    OptionItem(
+                        icon = Icons.Outlined.Folder,
+                        text = "Show only in folder",
+                        onClick = {
+                            val target = folderOnlyMediaTarget
+                            if (target != null) scope.launch {
+                                context.activeDataStore.edit { prefs ->
+                                    val key = stringSetPreferencesKey("folder_only_media_ids_${profileId}")
+                                    prefs[key] = prefs[key].orEmpty() + target.id.toString()
+                                }
+                                folderOnlyMediaTarget = null
+                                folderOnlyMediaSheetState.hide()
+                            }
+                        }
+                    )
+                ).toMutableStateList()
+            }
+        ),
+        style = OptionLayoutStyle.Grid,
+        headerContent = {
+            folderOnlyMediaTarget?.let { target ->
+                Text(target.label, modifier = Modifier.padding(16.dp), style = MaterialTheme.typography.titleMedium)
+            }
+        }
+    )
+
+    folderCoverTarget?.let { target ->
             folderViewModel.observeRecursiveMedia(target.id, profileId)
                 .map { occurrences ->
                     val scoped = if (target.includeDescendantMedia) occurrences
@@ -661,7 +721,6 @@ fun FoldersScreen(
             else currentFolder?.let { folderNavigationStack = folderNavigationStack + (it to selectedTab) }
             parentFolderId = item.id
             parentFolderName = item.name
-            selectedTab = 0
         }
         if (item.id !in lockedFolderIds) navigate()
         else scope.launch {
@@ -829,7 +888,6 @@ val linkedCollectionIds = remember(collectionReferences) {
         parentFolderId = initialFolderId
         parentFolderName = null
         folderNavigationStack = emptyList()
-        selectedTab = 0
         showCreateDialog = false
         folderName = ""
         renameFolderName = ""
@@ -1095,8 +1153,8 @@ val linkedCollectionIds = remember(collectionReferences) {
                 )
             } else {
                 TabRow(selectedTabIndex = selectedTab) {
-                    Tab(selected = selectedTab == 0, onClick = { selectedTab = 0 }, text = { Text("Photos") })
-                    Tab(selected = selectedTab == 1, onClick = { selectedTab = 1 }, text = { Text("Albums") })
+                    Tab(selected = selectedTab == 0, onClick = { setFolderTab(0) }, text = { Text("Photos") })
+                    Tab(selected = selectedTab == 1, onClick = { setFolderTab(1) }, text = { Text("Albums") })
                 }
                 if (selectedTab == 0) {
                     Box(
@@ -1126,6 +1184,10 @@ val linkedCollectionIds = remember(collectionReferences) {
                                         Screen.MediaViewScreen.idAndFolder(media.id, folderId)
                                     )
                                 }
+                            },
+                            onMediaLongClick = { media ->
+                                folderOnlyMediaTarget = media
+                                scope.launch { folderOnlyMediaSheetState.show() }
                             },
                             onSlideshow = { startId ->
                                 slideshowStartId = startId
@@ -1297,7 +1359,10 @@ val linkedCollectionIds = remember(collectionReferences) {
                                 moveDestinations = all.filter { it.id != folder.id && it.id !in descendants }
                             }
                         },
-                        onSetCover = { folderCoverTarget = it },
+                        onSetCover = { folder ->
+                            pendingFolderCoverId = folder.id
+                            folderCoverPicker.launch(null)
+                        },
                         onToggleLock = toggleFolderLock,
                         onSelectMultiple = startFolderMultiSelect,
                         onAddToProfile = { folder ->
@@ -2678,13 +2743,6 @@ private fun FolderRow(
     ) {
         mutableListOf(
             OptionItem(
-                icon = Icons.Outlined.CreateNewFolder,
-                text = "Open folder",
-                onClick = {
-                    scope.launch { sheetState.hide(); onOpen() }
-                }
-            ),
-            OptionItem(
                 icon = Icons.Outlined.Wallpaper,
                 text = "Change cover image",
                 onClick = {
@@ -2699,13 +2757,6 @@ private fun FolderRow(
                 }
             ),
             OptionItem(
-                icon = Icons.Outlined.Folder,
-                text = "Move",
-                onClick = {
-                    scope.launch { sheetState.hide(); onMove() }
-                }
-            ),
-            OptionItem(
                 icon = Icons.Outlined.Lock,
                 text = if (isLocked) "Unlock folder" else "Lock folder",
                 onClick = {
@@ -2714,7 +2765,7 @@ private fun FolderRow(
             ),
             OptionItem(
                 icon = Icons.Outlined.PushPin,
-                text = if (folder.isPinned) "Unpin" else "Pin",
+                text = if (folder.isPinned) "Unpin from top" else "Pin to top",
                 onClick = {
                     scope.launch {
                         sheetState.hide()
@@ -2747,15 +2798,6 @@ private fun FolderRow(
                 icon = Icons.Outlined.Folder,
                 text = "Remove from profile",
                 onClick = { scope.launch { sheetState.hide(); onRemoveFromProfile() } }
-            ),
-            OptionItem(
-                icon = Icons.Outlined.Delete,
-                text = "Delete",
-                containerColor = errorContainer,
-                contentColor = onErrorContainer,
-                onClick = {
-                    scope.launch { sheetState.hide(); onDelete() }
-                }
             )
         ).toMutableStateList()
     }

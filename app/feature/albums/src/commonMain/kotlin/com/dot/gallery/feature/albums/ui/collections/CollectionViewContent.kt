@@ -119,6 +119,7 @@ fun CollectionViewContent(
     gridSizeIndex: MutableState<Int>,
     mosaicGridSizeIndex: MutableState<Int>,
     onMediaClick: (UriMedia) -> Unit,
+    onMediaLongClick: ((UriMedia) -> Unit)? = null,
     onEditAlbums: (() -> Unit)? = null,
     /** Opens the slideshow options from this media id; null hides the Slideshow action. */
     onSlideshow: ((startMediaId: Long) -> Unit)? = null,
@@ -290,6 +291,8 @@ fun CollectionViewContent(
                         sharedTransitionScope = sharedTransitionScope,
                         animatedContentScope = animatedContentScope,
                         onMediaClick = onMediaClick,
+
+                        onMediaLongClick = onMediaLongClick,
                     )
                 }
             }
@@ -315,6 +318,8 @@ fun CollectionViewContent(
                     sharedTransitionScope = sharedTransitionScope,
                     animatedContentScope = animatedContentScope,
                     onMediaClick = onMediaClick,
+
+                    onMediaLongClick = onMediaLongClick,
                 )
             }
         }

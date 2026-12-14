@@ -102,6 +102,7 @@ fun <T : Media> GridPinchZoomScope.MediaGridView(
     onReorderFinished: () -> Unit = {},
     animateItemChanges: Boolean = true,
     onMediaClick: @DisallowComposableCalls (media: T) -> Unit = {},
+    onMediaLongClick: ((T) -> Unit)? = null,
 ) {
     val mappedData by rememberedDerivedState(mediaState, groupMethod) {
         when (groupMethod) {
@@ -258,6 +259,8 @@ fun <T : Media> GridPinchZoomScope.MediaGridView(
                 isScrolling = isScrolling,
                 emptyContent = emptyContent,
                 onMediaClick = onMediaClick,
+
+                onMediaLongClick = if (isSelectionActive) null else onMediaLongClick,
                 sharedTransitionScope = sharedTransitionScope,
                 animatedContentScope = animatedContentScope,
                 allowSharedElements = allowSharedElements,
@@ -295,6 +298,8 @@ fun <T : Media> GridPinchZoomScope.MediaGridView(
                 isScrolling = isScrolling,
                 emptyContent = emptyContent,
                 onMediaClick = onMediaClick,
+
+                onMediaLongClick = if (isSelectionActive) null else onMediaLongClick,
                 sharedTransitionScope = sharedTransitionScope,
                 animatedContentScope = animatedContentScope,
                 allowSharedElements = allowSharedElements,
