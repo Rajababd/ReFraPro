@@ -1312,6 +1312,43 @@ val linkedCollectionIds = remember(collectionReferences) {
                 }
             }
         }
+        if (showDeleteSelectedFoldersDialog) {
+            AlertDialog(
+                onDismissRequest = { showDeleteSelectedFoldersDialog = false },
+                title = { Text("Delete selected folders?") },
+                text = { Text("The selected folders, their subfolders, and linked contents will be removed from this profile.") },
+                confirmButton = {
+                    TextButton(onClick = {
+                        scope.launch {
+                            selectedFolderIds.forEach { folderId ->
+                                val key = stringSetPreferencesKey("folder_profile_copies_${profileId}_${folderId}")
+                                val copies = context.activeDataStore.data.first()[key].orEmpty()
+                                copies.forEach { value ->
+                                    val parts = value.split(':', limit = 2)
+                                    val targetId = parts.getOrNull(0)?.toLongOrNull()
+                                    val copiedId = parts.getOrNull(1)?.toLongOrNull()
+                                    if (targetId != null && copiedId != null) {
+                                        folderViewModel.deleteFolderTree(copiedId, targetId)
+                                    }
+                                }
+                                folderViewModel.deleteFolderTree(folderId, profileId)
+                                context.activeDataStore.edit { prefs ->
+                                    prefs[key] = emptySet()
+                                    prefs[stringSetPreferencesKey("locked_folder_ids")] =
+                                        prefs[stringSetPreferencesKey("locked_folder_ids")].orEmpty() - folderId.toString()
+                                }
+                            }
+                            showDeleteSelectedFoldersDialog = false
+                            folderSelectionMode = false
+                            selectedFolderIds = emptySet()
+                        }
+                    }) { Text("Delete") }
+                },
+                dismissButton = {
+                    TextButton(onClick = { showDeleteSelectedFoldersDialog = false }) { Text("Cancel") }
+                }
+            )
+        }
         SlideshowOptionsSheet(
             state = slideshowSheetState,
             canStart = slideshowStartId != null,
