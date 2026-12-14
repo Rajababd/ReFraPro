@@ -7,6 +7,7 @@ package com.dot.gallery.feature.albums.ui
 
 import androidx.compose.runtime.Stable
 import com.dot.gallery.domain.model.Album
+import com.dot.gallery.domain.uri.Uri
 import kotlinx.coroutines.flow.Flow
 
 /**
@@ -19,6 +20,8 @@ import kotlinx.coroutines.flow.Flow
 class AlbumThumbnailActions(
     /** Whether the album currently has a user-set custom cover. */
     val hasThumbnail: (albumId: Long) -> Flow<Boolean>,
+    /** Current custom cover URI; changes are observed from Room. */
+    val getThumbnailUri: (albumId: Long) -> Flow<Uri?>,
     /** Launch the image picker flow for [album]'s new cover. */
     val onPickThumbnail: (album: Album) -> Unit,
     /** Remove the user-set cover for [albumId]. */
