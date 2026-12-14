@@ -56,6 +56,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.snapshots.SnapshotStateList
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.platform.LocalContext
 import androidx.datastore.preferences.core.stringSetPreferencesKey
 import androidx.datastore.preferences.core.edit
@@ -223,9 +224,7 @@ fun AlbumsScreen(
             val key = stringSetPreferencesKey("folder_profile_copies_${activeProfileId}_${target.id}")
             val copies = context.activeDataStore.data.first()[key].orEmpty()
             val profileIds = copies.mapNotNull { it.substringBefore(':').toLongOrNull() }.toSet()
-            if (folderProfileTargetAction == ProfileTargetAction.ADD &&
-                activeProfileId == com.dot.gallery.domain.model.Profile.ALL_PHOTOS_ID
-            ) profileIds + activeProfileId else profileIds
+            if (folderProfileTargetAction == ProfileTargetAction.ADD) profileIds + activeProfileId else profileIds
         } else emptySet()
     }
 
@@ -578,6 +577,7 @@ fun AlbumsScreen(
                         value = folderLockPassword,
                         onValueChange = { folderLockPassword = it; folderLockError = "" },
                         label = { Text("Password") },
+                        visualTransformation = PasswordVisualTransformation(),
                         singleLine = true,
                     )
                     if (folderLockMode == "SET") {
@@ -585,6 +585,7 @@ fun AlbumsScreen(
                             value = folderLockConfirm,
                             onValueChange = { folderLockConfirm = it; folderLockError = "" },
                             label = { Text("Confirm password") },
+                            visualTransformation = PasswordVisualTransformation(),
                             singleLine = true,
                         )
                     }
