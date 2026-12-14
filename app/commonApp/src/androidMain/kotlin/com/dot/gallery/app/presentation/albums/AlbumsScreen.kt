@@ -761,6 +761,7 @@ internal fun rememberAlbumThumbnailActions(): AlbumThumbnailActions {
     return remember(handler) {
         AlbumThumbnailActions(
             hasThumbnail = { albumId -> handler.hasAlbumThumbnail(albumId) },
+            getThumbnailUri = { albumId -> handler.getAlbumThumbnailUri(albumId) },
             onPickThumbnail = { album ->
                 pendingThumbnailAlbum.value = album
                 pickerLauncher.launch(Unit)
