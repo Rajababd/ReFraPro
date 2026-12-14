@@ -318,10 +318,17 @@ fun FoldersScreen(
                     }
                 }
             } else {
+                val removedCopyIds = mutableSetOf<Long>()
                 targetProfileIds.forEach { targetId ->
                     copies.remove(targetId)?.let { copiedFolderId ->
+                        removedCopyIds += copiedFolderId
                         folderViewModel.deleteFolderTree(copiedFolderId, targetId)
                     }
+                }
+                context.activeDataStore.edit { prefs ->
+                    prefs[stringSetPreferencesKey("locked_folder_ids")] =
+                        prefs[stringSetPreferencesKey("locked_folder_ids")].orEmpty() -
+                            removedCopyIds.map(Long::toString).toSet()
                 }
             }
 
