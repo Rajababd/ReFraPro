@@ -297,7 +297,7 @@ fun FoldersScreen(
                 var frontier = setOf(sourceFolder.id)
                 while (frontier.isNotEmpty()) {
                     val next = allSourceFolders
-                        .filter { it.parentFolderId in frontier }
+                        .filter { it.parentFolderId != null && it.parentFolderId in frontier }
                         .map { it.id }
                         .toSet() - sourceFolderIds
                     sourceFolderIds.addAll(next)
