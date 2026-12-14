@@ -20,6 +20,8 @@ fun <T : Media> T.asUriMedia(uri: Uri): UriMedia {
         uri = uri,
         path = path,
         timestamp = timestamp,
+        expiryTimestamp = expiryTimestamp,
+        takenTimestamp = takenTimestamp,
         mimeType = mimeType,
         duration = duration,
         trashed = trashed,
