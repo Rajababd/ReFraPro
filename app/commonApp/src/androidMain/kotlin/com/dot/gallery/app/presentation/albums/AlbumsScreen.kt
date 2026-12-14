@@ -56,6 +56,10 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.snapshots.SnapshotStateList
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
+import androidx.datastore.preferences.core.stringSetPreferencesKey
+import com.dot.gallery.core.activeDataStore
+import kotlinx.coroutines.flow.map
 import androidx.compose.ui.unit.Dp
 import androidx.core.net.toUri
 import com.dot.gallery.cloud.ui.descriptor.ProviderBrandIcon
@@ -145,6 +149,13 @@ fun AlbumsScreen(
     val profileViewModel = injectViewModel<ProfileViewModel> { profileViewModel }
     val profiles by profileViewModel.profiles.collectAsStateWithLifecycle()
     val activeProfileId by profileViewModel.activeProfileId.collectAsStateWithLifecycle()
+    val context = LocalContext.current
+    val folderOnlyAlbumIds by remember(context, activeProfileId) {
+        context.activeDataStore.data.map { prefs ->
+            prefs[stringSetPreferencesKey("folder_only_album_ids_$activeProfileId")]
+                .orEmpty().mapNotNull(String::toLongOrNull).toSet()
+        }
+    }.collectAsStateWithLifecycle(emptySet())
     val folderViewModel = injectViewModel<FolderViewModel> { folderViewModel }
     val folders by remember(activeProfileId) { folderViewModel.observeFolders(activeProfileId, null) }
         .collectAsStateWithLifecycle(initialValue = emptyList())
@@ -271,6 +282,7 @@ fun AlbumsScreen(
             pendingFolderAlbumIds = ids
             showAddToFolderSheet = true
         },
+        folderOnlyAlbumIds = folderOnlyAlbumIds,
         onAddAlbumsToProfiles = { ids ->
             pendingAlbumIds = ids
             profileTargetAction = ProfileTargetAction.ADD
