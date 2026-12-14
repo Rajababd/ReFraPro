@@ -277,8 +277,8 @@ fun AlbumsContent(
     onSetFolderCover: ((FolderEntry) -> Unit)? = null,
     onAddFolderToProfile: ((FolderEntry) -> Unit)? = null,
     onRemoveFolderFromProfile: ((FolderEntry) -> Unit)? = null,
-    lockedFolderIds: Set<Long> = emptySet(),
-    onToggleFolderLock: ((FolderEntry) -> Unit)? = null,
+    onDeleteFolders: ((List<Long>) -> Unit)? = null,
+    lockedFolderIds: Set<Long> = emptySet(),    onToggleFolderLock: ((FolderEntry) -> Unit)? = null,
     onMoveToSection: ((Album) -> Unit)? = null,
     onToggleSectionExpanded: (AlbumSectionWithAlbums, Boolean) -> Unit = { _, _ -> },
     startupGate: AlbumsStartupGate? = null,
@@ -332,6 +332,9 @@ fun AlbumsContent(
         )
     }
     var multiSelectAlbums by rememberSaveable { mutableStateOf(false) }
+    var multiSelectFolders by rememberSaveable { mutableStateOf(false) }
+    var selectedFolderIds by remember { mutableStateOf(emptySet<Long>()) }
+    var showDeleteFoldersConfirm by rememberSaveable { mutableStateOf(false) }
     var selectedAlbumIds by remember { mutableStateOf(emptySet<Long>()) }
     val selectedAlbums = remember(selectedAlbumIds, albumsState.value.albums) {
         albumsState.value.albums.filter { it.id in selectedAlbumIds }
@@ -360,8 +363,25 @@ fun AlbumsContent(
         selectedAlbumIds = emptySet()
         multiSelectAlbums = false
     }
-    LaunchedEffect(multiSelectAlbums) {
-        onMultiSelectModeChange(multiSelectAlbums)
+
+    val clearFolderSelection: () -> Unit = {
+        selectedFolderIds = emptySet()
+        multiSelectFolders = false
+    }
+    val toggleFolderSelection: (FolderEntry) -> Unit = { folder ->
+        selectedFolderIds = if (folder.id in selectedFolderIds) {
+            selectedFolderIds - folder.id
+        } else {
+            selectedFolderIds + folder.id
+        }
+        if (selectedFolderIds.isEmpty()) multiSelectFolders = false
+    }
+    val startFolderSelection: (FolderEntry) -> Unit = { folder ->
+        selectedFolderIds = setOf(folder.id)
+        multiSelectFolders = true
+    }
+    LaunchedEffect(multiSelectAlbums, multiSelectFolders) {
+        onMultiSelectModeChange(multiSelectAlbums || multiSelectFolders)
     }
     DisposableEffect(Unit) {
         onDispose { onMultiSelectModeChange(false) }
@@ -571,7 +591,7 @@ fun AlbumsContent(
             .consumeWindowInsets(horizontalInsets),
         containerColor = pageColor,
         topBar = {
-            if (!multiSelectAlbums) {
+            if (!multiSelectAlbums && !multiSelectFolders) {
                 topBar(if (canArrange && !arranging) ({ arranging = true }) else null)
             }
         }
@@ -834,7 +854,7 @@ fun AlbumsContent(
                                             grid = true,
                                             folderViewModel = folderViewModel,
                                             profileId = folderProfileId,
-                                            onClick = { onFolderClick(folder) },
+                                            onClick = { if (multiSelectFolders) toggleFolderSelection(folder) else onFolderClick(folder) },
 
                                             onSetCover = onSetFolderCover?.let { callback -> { callback(folder) } },
 
@@ -843,6 +863,9 @@ fun AlbumsContent(
                                             onRemoveFromProfile = onRemoveFolderFromProfile?.let { callback -> { callback(folder) } },
                                              isLocked = folder.id in lockedFolderIds,
                                              onToggleLock = onToggleFolderLock?.let { callback -> { callback(folder) } },
+                                             onSelectMultiple = { startFolderSelection(folder) },
+                                             selectionMode = multiSelectFolders,
+                                             isSelected = folder.id in selectedFolderIds,
                                         )
                                     }
                                 }
@@ -1170,7 +1193,7 @@ fun AlbumsContent(
                                         grid = false,
                                         folderViewModel = folderViewModel,
                                         profileId = folderProfileId,
-                                        onClick = { onFolderClick(folder) },
+                                        onClick = { if (multiSelectFolders) toggleFolderSelection(folder) else onFolderClick(folder) },
 
                                         onSetCover = onSetFolderCover?.let { callback -> { callback(folder) } },
 
@@ -1179,6 +1202,9 @@ fun AlbumsContent(
                                         onRemoveFromProfile = onRemoveFolderFromProfile?.let { callback -> { callback(folder) } },
                                              isLocked = folder.id in lockedFolderIds,
                                              onToggleLock = onToggleFolderLock?.let { callback -> { callback(folder) } },
+                                             onSelectMultiple = { startFolderSelection(folder) },
+                                             selectionMode = multiSelectFolders,
+                                             isSelected = folder.id in selectedFolderIds,
                                     )
                                 }
                             }
@@ -1392,6 +1418,55 @@ fun AlbumsContent(
                 }
             }
         }
+        if (multiSelectFolders) {
+            Column(
+                modifier = Modifier
+                    .align(Alignment.BottomCenter)
+                    .fillMaxWidth()
+                    .padding(horizontal = 12.dp, vertical = 12.dp)
+                    .clip(RoundedCornerShape(20.dp))
+                    .background(MaterialTheme.colorScheme.surfaceContainerHigh)
+                    .padding(horizontal = 12.dp, vertical = 10.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                Text(
+                    text = "${selectedFolderIds.size} folders selected",
+                    modifier = Modifier.fillMaxWidth(),
+                    style = MaterialTheme.typography.labelLarge,
+                    textAlign = TextAlign.Center,
+                )
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    TextButton(
+                        modifier = Modifier.weight(1f),
+                        enabled = selectedFolderIds.isNotEmpty() && onDeleteFolders != null,
+                        onClick = { showDeleteFoldersConfirm = true }
+                    ) { Text("Delete selected") }
+                    TextButton(
+                        modifier = Modifier.weight(1f),
+                        onClick = clearFolderSelection
+                    ) { Text("Cancel") }
+                }
+            }
+        }
+        if (showDeleteFoldersConfirm) {
+            AlertDialog(
+                onDismissRequest = { showDeleteFoldersConfirm = false },
+                title = { Text("Delete selected folders?") },
+                text = { Text("The selected folders and their subfolders will be removed from this profile. Original photos, videos, and device albums will not be deleted.") },
+                confirmButton = {
+                    TextButton(
+                        onClick = {
+                            onDeleteFolders?.invoke(selectedFolderIds.toList())
+                            showDeleteFoldersConfirm = false
+                            clearFolderSelection()
+                        }
+                    ) { Text("Delete") }
+                },
+                dismissButton = {
+                    TextButton(onClick = { showDeleteFoldersConfirm = false }) { Text("Cancel") }
+                }
+            )
+        }
         AlbumsTopChrome(
             isScrolling = isScrolling,
             isGrid = viewType == AlbumViewType.GRID,
@@ -1400,7 +1475,7 @@ fun AlbumsContent(
             screenTopPadding = paddingValues.calculateTopPadding(),
             contentTopPadding = innerPaddingValues.calculateTopPadding(),
             pageColor = pageColor,
-            filterChips = if (arranging || multiSelectAlbums) null else filterChips,
+            filterChips = if (arranging || multiSelectAlbums || multiSelectFolders) null else filterChips,
         )
         }
     }
