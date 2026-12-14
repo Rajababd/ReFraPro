@@ -901,6 +901,7 @@ val linkedCollectionIds = remember(collectionReferences) {
         }
     }
 
+    // Only the resumed folder destination may consume Back; nested album/viewer routes own their own back action.
     val lifecycleOwner = LocalLifecycleOwner.current
     val lifecycleState by lifecycleOwner.lifecycle.currentStateAsState()
 
