@@ -45,6 +45,7 @@ import androidx.compose.material.icons.outlined.SdCard
 import androidx.compose.material.icons.outlined.SelectAll
 import androidx.compose.material.icons.outlined.CheckCircle
 import androidx.compose.material.icons.outlined.VisibilityOff
+import androidx.compose.material.icons.outlined.Visibility
 import androidx.compose.material.icons.outlined.Wallpaper
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -503,6 +504,7 @@ fun AlbumOptionSheet(
     onRemoveFromProfile: ((Album) -> Unit)? = null,
     onAddToFolder: ((Album) -> Unit)? = null,
     onShowOnlyInFolder: ((Album) -> Unit)? = null,
+    onShowInAlbums: ((Album) -> Unit)? = null,
     onToggleIgnoreClick: ((Album) -> Unit)? = null,
     onToggleLockClick: ((Album) -> Unit)? = null,
     onDeleteAlbumThumbnailClick: ((Album) -> Unit)? = null,
@@ -600,6 +602,7 @@ fun AlbumOptionSheet(
         onRemoveFromProfile,
         onAddToFolder,
         onShowOnlyInFolder,
+        onShowInAlbums,
         onToggleIgnoreClick,
         onToggleLockClick,
         onAddToGroup,
@@ -709,6 +712,20 @@ fun AlbumOptionSheet(
                             scope.launch {
                                 appBottomSheetState.hide()
                                 onShowOnlyInFolder(album)
+                            }
+                        }
+                    )
+                )
+            }
+            if (!isCloudAlbum && onShowInAlbums != null) {
+                add(
+                    OptionItem(
+                        icon = Icons.Outlined.Visibility,
+                        text = "Show in albums",
+                        onClick = {
+                            scope.launch {
+                                appBottomSheetState.hide()
+                                onShowInAlbums(album)
                             }
                         }
                     )
