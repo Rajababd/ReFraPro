@@ -363,7 +363,10 @@ fun FolderAlbumsViewContent(
                             grid = false,
                             folderViewModel = folderViewModel,
                             profileId = profileId,
-                            onClick = { onFolderClick(entry.folder) },
+                            onClick = {
+                                if (folderSelectionMode) onToggleFolderSelection?.invoke(entry.folder)
+                                else onFolderClick(entry.folder)
+                            },
                             isLocked = entry.folder.id in lockedFolderIds,
                             onToggleLock = onToggleFolderLock?.let { callback -> { callback(entry.folder) } },
                             onSelectMultiple = onSelectMultipleFolder?.let { callback -> { callback(entry.folder) } },
