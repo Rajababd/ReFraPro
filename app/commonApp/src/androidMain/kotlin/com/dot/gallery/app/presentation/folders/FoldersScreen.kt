@@ -2257,7 +2257,7 @@ private fun FolderMediaThumbnail(
 }
 
 @Composable
-// [run-refrapro-check] Verify folder single-tap media viewer navigation and compile folder album picker fixes.
+// [run-refrapro-check] Verify delayed folder media sources keep the single-tap viewer open.
 private fun FolderMediaItems(
     folderId: Long,
     media: List<UriMedia>,
