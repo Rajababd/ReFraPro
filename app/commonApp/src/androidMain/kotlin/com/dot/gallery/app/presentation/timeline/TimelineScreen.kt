@@ -26,6 +26,10 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.datastore.preferences.core.stringSetPreferencesKey
+import com.dot.gallery.core.activeDataStore
+import com.dot.gallery.domain.model.MediaItem
+import kotlinx.coroutines.flow.map
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.dot.gallery.core.work.WorkSignals
@@ -127,6 +131,36 @@ fun TimelineScreen(
     var pendingFolderMediaIds by remember { mutableStateOf(emptyList<Long>()) }
     val profileViewModel = injectViewModel<ProfileViewModel> { profileViewModel }
     val activeProfileId by profileViewModel.activeProfileId.collectAsStateWithLifecycle()
+    val folderOnlyMediaIds by remember(context, activeProfileId) {
+        context.activeDataStore.data.map { prefs ->
+            prefs[stringSetPreferencesKey("folder_only_media_ids_$activeProfileId")]
+                .orEmpty().mapNotNull(String::toLongOrNull).toSet()
+        }
+    }.collectAsStateWithLifecycle(emptySet())
+    val visibleTimelineMediaState = remember(mediaState.value, folderOnlyMediaIds) {
+        val source = mediaState.value
+        source.copy(
+            media = source.media.filterNot { it.id in folderOnlyMediaIds },
+            pagerMedia = source.pagerMedia.filterNot { it.id in folderOnlyMediaIds },
+            mediaGroups = source.mediaGroups.mapValues { (_, members) ->
+                members.filterNot { it.id in folderOnlyMediaIds }
+            }.filterValues { it.isNotEmpty() },
+            mappedMedia = source.mappedMedia.filterNot {
+                it is MediaItem.MediaViewItem && it.media.id in folderOnlyMediaIds
+            },
+            mappedMediaWithMonthly = source.mappedMediaWithMonthly.filterNot {
+                it is MediaItem.MediaViewItem && it.media.id in folderOnlyMediaIds
+            },
+            mappedMediaWithYearly = source.mappedMediaWithYearly.filterNot {
+                it is MediaItem.MediaViewItem && it.media.id in folderOnlyMediaIds
+            },
+            headers = source.headers.mapNotNull { header ->
+                val remaining = header.data - folderOnlyMediaIds
+                if (remaining.isEmpty()) null else header.copy(data = remaining)
+            },
+            cloudBackups = source.cloudBackups.filterKeys { it !in folderOnlyMediaIds }
+        )
+    }
     val mediaTagViewModel = injectViewModel<MediaTagViewModel> { mediaTagViewModel }
     val tagFlow = remember(activeProfileId) { mediaTagViewModel.tags(activeProfileId) }
     val availableTags by tagFlow.collectAsStateWithLifecycle(initialValue = emptyList())
@@ -147,7 +181,7 @@ fun TimelineScreen(
     TimelineContent(
         paddingValues = paddingValues,
         isScrolling = isScrolling,
-        mediaState = mediaState,
+        mediaState = rememberUpdatedState(visibleTimelineMediaState),
         metadataState = metadataState,
         albums = albumsState.value.albums,
         dateFormats = dateFormats,
