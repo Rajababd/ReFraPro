@@ -110,6 +110,7 @@ interface MediaHandler {
     suspend fun deleteAlbumThumbnail(albumId: Long)
     suspend fun updateAlbumThumbnail(albumId: Long, newThumbnail: Uri)
     fun hasAlbumThumbnail(albumId: Long): Flow<Boolean>
+    fun getAlbumThumbnailUri(albumId: Long): Flow<android.net.Uri?>
     suspend fun collectMetadataFor(media: Media)
     suspend fun <T : Media> addMedia(vault: Vault, media: T)
 
