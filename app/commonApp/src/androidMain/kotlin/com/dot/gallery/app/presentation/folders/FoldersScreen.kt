@@ -2485,6 +2485,7 @@ private fun FolderMediaThumbnail(
 // [run-refrapro-check] Compile folder viewer loading, profile-copy workflows, multi-select menus, and cover/navigation fixes.
 private fun FolderMediaItems(
     folderId: Long,
+    profileId: Long,
     media: List<UriMedia>,
     displayMode: String,
     metadataState: androidx.compose.runtime.State<MediaMetadataState>,
@@ -2494,13 +2495,14 @@ private fun FolderMediaItems(
     onLongPressAction: (Int, UriMedia) -> Unit,
 ) {
     val selector = LocalMediaSelector.current
+    val context = LocalContext.current
     val mediaState = remember(media) {
         MediaState(media = media, pagerMedia = media, isLoading = false)
     }
     val scope = rememberCoroutineScope()
     val actionSheetState = rememberAppBottomSheetState()
     var actionTarget by remember { mutableStateOf<Pair<Int, UriMedia>?>(null) }
-    val actionOptions = remember(actionLabel) {
+    val actionOptions = remember(actionLabel, profileId) {
         mutableListOf(
             OptionItem(
                 icon = Icons.Outlined.Folder,
@@ -2508,6 +2510,20 @@ private fun FolderMediaItems(
                 onClick = {
                     actionTarget?.let { (index, item) -> onLongPressAction(index, item) }
                     scope.launch { actionSheetState.hide() }
+                }
+            ),
+            OptionItem(
+                icon = Icons.Outlined.Folder,
+                text = "Show only in folder",
+                onClick = {
+                    val target = actionTarget?.second
+                    if (target != null) scope.launch {
+                        context.activeDataStore.edit { prefs ->
+                            val key = stringSetPreferencesKey("folder_only_media_ids_$profileId")
+                            prefs[key] = prefs[key].orEmpty() + target.id.toString()
+                        }
+                        actionSheetState.hide()
+                    }
                 }
             )
         ).toMutableStateList()
@@ -2596,6 +2612,7 @@ private fun FolderLiveAlbumMedia(
     if (media.isNotEmpty()) {
         FolderMediaItems(
             folderId = folderId,
+            profileId = profileId,
             media = media,
             displayMode = displayMode,
             metadataState = metadataState,
