@@ -1311,7 +1311,7 @@ fun NavigationComp(
                 val excluded by remember(folderId, profileId) {
                     folderViewModel.observeExcludedMedia(folderId, profileId)
                 }.collectAsStateWithLifecycle(initialValue = null)
-                val folderDataLoaded = folder != null && occurrences != null && excluded != null
+                val folderDataLoaded = occurrences != null && excluded != null
                 val mediaSort by rememberPreference(SettingsKeys.albumMediaSort)
                 val folderMedia = remember(occurrences, excluded, folder, mediaSort, folderId) {
                     val loadedOccurrences = occurrences.orEmpty()
@@ -1329,7 +1329,7 @@ fun NavigationComp(
                 // Keep one observable state object for the viewer session. Folder DAO flows
                 // can emit after navigation; replacing the State instance during that load
                 // allowed the viewer to retain its initial empty snapshot and dismiss itself.
-                val mediaState = remember(folderId) {
+                val mediaState = remember(folderId, mediaId) {
                     mutableStateOf(
                         MediaState<UriMedia>(
                             media = emptyList(),
