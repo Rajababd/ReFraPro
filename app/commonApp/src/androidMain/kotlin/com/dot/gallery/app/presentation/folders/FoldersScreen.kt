@@ -218,6 +218,7 @@ fun FoldersScreen(
     val visibleMediaIds by remember(profileId) { profileViewModel.mediaIdsInProfile(profileId) }
         .collectAsStateWithLifecycle(initialValue = emptySet())
     val visibleAlbumIds = remember(visibleAlbums) { visibleAlbums.map { it.id }.toSet() }
+    // [run-refrapro-check] Exercise the inverse album visibility action and persistence.
     val folderOnlyAlbumIds by remember(profileId) {
         context.activeDataStore.data.map { prefs ->
             prefs[stringSetPreferencesKey("folder_only_album_ids_$profileId")]
