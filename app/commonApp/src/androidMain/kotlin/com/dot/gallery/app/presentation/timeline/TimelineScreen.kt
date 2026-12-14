@@ -146,25 +146,22 @@ fun TimelineScreen(
             mediaGroups = source.mediaGroups.mapValues { (_, members) ->
                 members.filterNot { it.id in folderOnlyMediaIds }
             }.filterValues { it.isNotEmpty() },
-            mappedMedia = source.mappedMedia.mapNotNull { item ->
+            mappedMedia = source.mappedMedia.filterNot { item ->
                 when (item) {
-                    is MediaItem.Header -> item.copy(data = item.data - folderOnlyMediaIds)
-                        .takeIf { it.data.isNotEmpty() }
-                    is MediaItem.MediaViewItem -> item.takeIf { it.media.id !in folderOnlyMediaIds }
+                    is MediaItem.Header<*> -> (item.data - folderOnlyMediaIds).isEmpty()
+                    is MediaItem.MediaViewItem<*> -> item.media.id in folderOnlyMediaIds
                 }
             },
-            mappedMediaWithMonthly = source.mappedMediaWithMonthly.mapNotNull { item ->
+            mappedMediaWithMonthly = source.mappedMediaWithMonthly.filterNot { item ->
                 when (item) {
-                    is MediaItem.Header -> item.copy(data = item.data - folderOnlyMediaIds)
-                        .takeIf { it.data.isNotEmpty() }
-                    is MediaItem.MediaViewItem -> item.takeIf { it.media.id !in folderOnlyMediaIds }
+                    is MediaItem.Header<*> -> (item.data - folderOnlyMediaIds).isEmpty()
+                    is MediaItem.MediaViewItem<*> -> item.media.id in folderOnlyMediaIds
                 }
             },
-            mappedMediaWithYearly = source.mappedMediaWithYearly.mapNotNull { item ->
+            mappedMediaWithYearly = source.mappedMediaWithYearly.filterNot { item ->
                 when (item) {
-                    is MediaItem.Header -> item.copy(data = item.data - folderOnlyMediaIds)
-                        .takeIf { it.data.isNotEmpty() }
-                    is MediaItem.MediaViewItem -> item.takeIf { it.media.id !in folderOnlyMediaIds }
+                    is MediaItem.Header<*> -> (item.data - folderOnlyMediaIds).isEmpty()
+                    is MediaItem.MediaViewItem<*> -> item.media.id in folderOnlyMediaIds
                 }
             },
             headers = source.headers.mapNotNull { header ->
