@@ -55,6 +55,8 @@ fun <T : Media> T.toEncryptedMedia2(uuid: Uuid): EncryptedMedia2 {
         uuid = uuid,
         path = path,
         timestamp = timestamp,
+        expiryTimestamp = expiryTimestamp,
+        takenTimestamp = takenTimestamp,
         mimeType = mimeType,
         duration = duration,
         trashed = trashed,
