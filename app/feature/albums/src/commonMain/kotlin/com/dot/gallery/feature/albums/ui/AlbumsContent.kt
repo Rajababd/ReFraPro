@@ -52,6 +52,7 @@ import androidx.compose.material.icons.outlined.Delete
 import androidx.compose.material.icons.outlined.PushPin
 import androidx.compose.material.icons.outlined.Restore
 import androidx.compose.material.icons.outlined.Lock
+import androidx.compose.material.icons.outlined.CheckCircle
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.FilledTonalIconButton
@@ -1836,6 +1837,14 @@ internal fun FolderLibraryComponent(
                         .combinedClickable(onClick = onClick, onLongClick = openOptions),
                     contentAlignment = Alignment.Center,
                 ) { Icon(Icons.Outlined.Folder, null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(44.dp)) }
+                if (selectionMode) {
+                    Icon(
+                        imageVector = if (isSelected) Icons.Outlined.CheckCircle else Icons.Outlined.Add,
+                        contentDescription = if (isSelected) "Selected" else "Not selected",
+                        tint = if (isSelected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.align(Alignment.TopEnd).padding(8.dp).size(28.dp),
+                    )
+                }
             }
             Text(folder.name.orEmpty(), Modifier.fillMaxWidth().padding(horizontal = 4.dp, vertical = 6.dp),
                 style = MaterialTheme.typography.bodyMedium, maxLines = 2, overflow = TextOverflow.Ellipsis)
@@ -1855,6 +1864,14 @@ internal fun FolderLibraryComponent(
         Column(Modifier.weight(1f)) {
             Text(folder.name.orEmpty(), style = MaterialTheme.typography.bodyLarge, maxLines = 1, overflow = TextOverflow.Ellipsis)
             Text("${scopedMedia.size} items", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        }
+        if (selectionMode) {
+            Icon(
+                imageVector = if (isSelected) Icons.Outlined.CheckCircle else Icons.Outlined.Add,
+                contentDescription = if (isSelected) "Selected" else "Not selected",
+                tint = if (isSelected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.size(28.dp),
+            )
         }
     }
 }
