@@ -232,6 +232,7 @@ fun FoldersScreen(
     var folderCoverTarget by remember { mutableStateOf<FolderEntry?>(null) }
     var pendingFolderCoverId by rememberSaveable { mutableStateOf<Long?>(null) }
     var folderOnlyMediaTarget by remember { mutableStateOf<UriMedia?>(null) }
+    // Long-press on folder media uses this same scoped-only visibility action in grid and album views.
     val folderOnlyMediaSheetState = rememberAppBottomSheetState()
     val folderCoverPicker = rememberLauncherForActivityResult(
         contract = PickerActivityContract(mediaType = "image/*", allowMultiple = false)
