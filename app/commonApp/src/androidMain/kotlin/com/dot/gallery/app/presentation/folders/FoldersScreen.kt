@@ -1090,6 +1090,14 @@ val linkedCollectionIds = remember(collectionReferences) {
                                 albumProfileTargetAction = ProfileTargetAction.REMOVE
                                 showAlbumProfileTargetSheet = true
                             },
+                            onShowOnlyInFolder = { album ->
+                                scope.launch {
+                                    context.activeDataStore.edit { prefs ->
+                                        val key = stringSetPreferencesKey("folder_only_album_ids_$profileId")
+                                        prefs[key] = prefs[key].orEmpty() + album.id.toString()
+                                    }
+                                }
+                            },
                             supportsTrash = SdkCompat.supportsTrash,
                             sharedTransitionScope = sharedTransitionScope,
                             animatedContentScope = animatedContentScope,
@@ -1182,6 +1190,15 @@ val linkedCollectionIds = remember(collectionReferences) {
                             showAddToFolderSheet = true
                         },
                     )
+                    TextButton(onClick = {
+                        scope.launch {
+                            context.activeDataStore.edit { prefs ->
+                                val key = stringSetPreferencesKey("folder_only_media_ids_$profileId")
+                                prefs[key] = prefs[key].orEmpty() + selectedFolderMedia.map { it.id.toString() }
+                            }
+                        }
+                        mediaSelector.clearSelection()
+                    }) { Text("Show only in folder") }
                     TextButton(onClick = {
                         val folderId = parentFolderId
                         if (folderId != null) {
