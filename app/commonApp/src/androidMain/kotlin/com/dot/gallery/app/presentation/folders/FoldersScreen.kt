@@ -178,6 +178,24 @@ fun FoldersScreen(
     var albumProfileTargetAction by rememberSaveable { mutableStateOf(ProfileTargetAction.ADD) }
     var pendingProfileAlbumIds by rememberSaveable { mutableStateOf(emptyList<Long>()) }
     var initiallySelectedAlbumProfileIds by remember { mutableStateOf(emptySet<Long>()) }
+    var folderProfileTarget by remember { mutableStateOf<FolderEntry?>(null) }
+    var showFolderProfileTargetSheet by rememberSaveable { mutableStateOf(false) }
+    var folderProfileTargetAction by rememberSaveable { mutableStateOf(ProfileTargetAction.ADD) }
+    var initiallySelectedFolderProfileIds by remember { mutableStateOf(emptySet<Long>()) }
+    var folderSelectionMode by rememberSaveable { mutableStateOf(false) }
+    var selectedFolderIds by remember { mutableStateOf(emptySet<Long>()) }
+
+    LaunchedEffect(showFolderProfileTargetSheet, folderProfileTarget, folderProfileTargetAction) {
+        val target = folderProfileTarget
+        initiallySelectedFolderProfileIds = if (showFolderProfileTargetSheet && target != null) {
+            val key = stringSetPreferencesKey("folder_profile_copies_$profileId_${target.id}")
+            val copies = context.activeDataStore.data.first()[key].orEmpty()
+            val profileIds = copies.mapNotNull { it.substringBefore(':').toLongOrNull() }.toSet()
+            if (folderProfileTargetAction == ProfileTargetAction.ADD &&
+                profileId == com.dot.gallery.domain.model.Profile.ALL_PHOTOS_ID
+            ) profileIds + profileId else profileIds
+        } else emptySet()
+    }
 
     LaunchedEffect(showAlbumProfileTargetSheet, pendingProfileAlbumIds, profiles, albumProfileTargetAction) {
         initiallySelectedAlbumProfileIds = if (showAlbumProfileTargetSheet) {
