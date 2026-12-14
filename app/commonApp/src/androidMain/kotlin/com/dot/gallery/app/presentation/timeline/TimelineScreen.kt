@@ -150,10 +150,10 @@ fun TimelineScreen(
                 it is MediaItem.MediaViewItem<*> && it.media.id in folderOnlyMediaIds
             },
             mappedMediaWithMonthly = source.mappedMediaWithMonthly.filterNot {
-                it is MediaItem.MediaViewItem && it.media.id in folderOnlyMediaIds
+                it is MediaItem.MediaViewItem<*> && it.media.id in folderOnlyMediaIds
             },
             mappedMediaWithYearly = source.mappedMediaWithYearly.filterNot {
-                it is MediaItem.MediaViewItem && it.media.id in folderOnlyMediaIds
+                it is MediaItem.MediaViewItem<*> && it.media.id in folderOnlyMediaIds
             },
             headers = source.headers.mapNotNull { header ->
                 val remaining = header.data - folderOnlyMediaIds
