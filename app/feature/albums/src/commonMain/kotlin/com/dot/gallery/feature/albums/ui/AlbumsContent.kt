@@ -277,6 +277,8 @@ fun AlbumsContent(
     onSetFolderCover: ((FolderEntry) -> Unit)? = null,
     onAddFolderToProfile: ((FolderEntry) -> Unit)? = null,
     onRemoveFolderFromProfile: ((FolderEntry) -> Unit)? = null,
+    lockedFolderIds: Set<Long> = emptySet(),
+    onToggleFolderLock: ((FolderEntry) -> Unit)? = null,
     onMoveToSection: ((Album) -> Unit)? = null,
     onToggleSectionExpanded: (AlbumSectionWithAlbums, Boolean) -> Unit = { _, _ -> },
     startupGate: AlbumsStartupGate? = null,
@@ -839,6 +841,8 @@ fun AlbumsContent(
                                             onAddToProfile = onAddFolderToProfile?.let { callback -> { callback(folder) } },
 
                                             onRemoveFromProfile = onRemoveFolderFromProfile?.let { callback -> { callback(folder) } },
+                                             isLocked = folder.id in lockedFolderIds,
+                                             onToggleLock = onToggleFolderLock?.let { callback -> { callback(folder) } },
                                         )
                                     }
                                 }
@@ -1173,6 +1177,8 @@ fun AlbumsContent(
                                         onAddToProfile = onAddFolderToProfile?.let { callback -> { callback(folder) } },
 
                                         onRemoveFromProfile = onRemoveFolderFromProfile?.let { callback -> { callback(folder) } },
+                                             isLocked = folder.id in lockedFolderIds,
+                                             onToggleLock = onToggleFolderLock?.let { callback -> { callback(folder) } },
                                     )
                                 }
                             }
