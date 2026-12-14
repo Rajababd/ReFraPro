@@ -1232,9 +1232,7 @@ val linkedCollectionIds = remember(collectionReferences) {
                             profileId = profileId,
                             sortMode = folderSortMode,
                             ascending = folderSortAscending,
-                            onFolderClick = { child ->
-                                if (folderSelectionMode) toggleFolderSelection(child) else openFolder(child)
-                            },
+                            onFolderClick = { child -> openFolder(child) },
                             lockedFolderIds = lockedFolderIds,
                             onToggleFolderLock = toggleFolderLock,
                             onSelectMultipleFolder = startFolderMultiSelect,
