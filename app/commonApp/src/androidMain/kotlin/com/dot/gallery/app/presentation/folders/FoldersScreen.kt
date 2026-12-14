@@ -219,6 +219,7 @@ fun FoldersScreen(
         .collectAsStateWithLifecycle(initialValue = emptySet())
     val visibleAlbumIds = remember(visibleAlbums) { visibleAlbums.map { it.id }.toSet() }
     // [run-refrapro-check] Exercise the inverse album visibility action and persistence.
+    // Carry decrypted capture timestamps through UriMedia before Timeline indexing.
     val folderOnlyAlbumIds by remember(profileId) {
         context.activeDataStore.data.map { prefs ->
             prefs[stringSetPreferencesKey("folder_only_album_ids_$profileId")]
