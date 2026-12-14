@@ -265,6 +265,9 @@ fun FolderAlbumsViewContent(
     onSelectMultipleFolder: ((FolderEntry) -> Unit)? = null,
     onAddFolderToProfile: ((FolderEntry) -> Unit)? = null,
     onRemoveFolderFromProfile: ((FolderEntry) -> Unit)? = null,
+    folderSelectionMode: Boolean = false,
+    selectedFolderIds: Set<Long> = emptySet(),
+    onToggleFolderSelection: ((FolderEntry) -> Unit)? = null,
     modifier: Modifier = Modifier,
     showDetailTopBar: Boolean = true,
 ) {
@@ -366,6 +369,8 @@ fun FolderAlbumsViewContent(
                             onSelectMultiple = onSelectMultipleFolder?.let { callback -> { callback(entry.folder) } },
                             onAddToProfile = onAddFolderToProfile?.let { callback -> { callback(entry.folder) } },
                             onRemoveFromProfile = onRemoveFolderFromProfile?.let { callback -> { callback(entry.folder) } },
+                            selectionMode = folderSelectionMode,
+                            isSelected = entry.folder.id in selectedFolderIds,
                         )
                     }
                 }
