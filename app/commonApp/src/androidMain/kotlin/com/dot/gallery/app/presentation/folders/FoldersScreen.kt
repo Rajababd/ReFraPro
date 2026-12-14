@@ -1940,8 +1940,28 @@ val linkedCollectionIds = remember(collectionReferences) {
             confirmButton = {
                 TextButton(
                     onClick = {
-                        folderViewModel.deleteFolderTree(folder.id, profileId)
-                        showDeleteDialog = null
+                        scope.launch {
+                            val key = stringSetPreferencesKey("folder_profile_copies_${profileId}_${folder.id}")
+                            val copies = context.activeDataStore.data.first()[key].orEmpty()
+                            val copiedIds = mutableSetOf<Long>()
+                            copies.forEach { value ->
+                                val parts = value.split(':', limit = 2)
+                                val targetId = parts.getOrNull(0)?.toLongOrNull()
+                                val copiedId = parts.getOrNull(1)?.toLongOrNull()
+                                if (targetId != null && copiedId != null) {
+                                    copiedIds += copiedId
+                                    folderViewModel.deleteFolderTree(copiedId, targetId)
+                                }
+                            }
+                            folderViewModel.deleteFolderTree(folder.id, profileId)
+                            context.activeDataStore.edit { prefs ->
+                                prefs[key] = emptySet()
+                                prefs[stringSetPreferencesKey("locked_folder_ids")] =
+                                    prefs[stringSetPreferencesKey("locked_folder_ids")].orEmpty() -
+                                        (copiedIds + folder.id).map(Long::toString).toSet()
+                            }
+                            showDeleteDialog = null
+                        }
                     }
                 ) { Text("Delete") }
             },
