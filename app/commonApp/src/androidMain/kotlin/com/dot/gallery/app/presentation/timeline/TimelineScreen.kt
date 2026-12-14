@@ -147,7 +147,7 @@ fun TimelineScreen(
                 members.filterNot { it.id in folderOnlyMediaIds }
             }.filterValues { it.isNotEmpty() },
             mappedMedia = source.mappedMedia.filterNot {
-                it is MediaItem.MediaViewItem && it.media.id in folderOnlyMediaIds
+                it is MediaItem.MediaViewItem<*> && it.media.id in folderOnlyMediaIds
             },
             mappedMediaWithMonthly = source.mappedMediaWithMonthly.filterNot {
                 it is MediaItem.MediaViewItem && it.media.id in folderOnlyMediaIds
