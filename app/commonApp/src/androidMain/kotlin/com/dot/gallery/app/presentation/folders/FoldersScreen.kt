@@ -188,7 +188,7 @@ fun FoldersScreen(
     LaunchedEffect(showFolderProfileTargetSheet, folderProfileTarget, folderProfileTargetAction) {
         val target = folderProfileTarget
         initiallySelectedFolderProfileIds = if (showFolderProfileTargetSheet && target != null) {
-            val key = stringSetPreferencesKey("folder_profile_copies_$profileId_${target.id}")
+            val key = stringSetPreferencesKey("folder_profile_copies_${profileId}_${target.id}")
             val copies = context.activeDataStore.data.first()[key].orEmpty()
             val profileIds = copies.mapNotNull { it.substringBefore(':').toLongOrNull() }.toSet()
             if (folderProfileTargetAction == ProfileTargetAction.ADD &&
