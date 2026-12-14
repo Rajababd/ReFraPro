@@ -60,6 +60,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.datastore.preferences.core.stringSetPreferencesKey
 import com.dot.gallery.core.activeDataStore
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.first
 import androidx.compose.ui.unit.Dp
 import androidx.core.net.toUri
 import com.dot.gallery.cloud.ui.descriptor.ProviderBrandIcon
@@ -164,6 +165,10 @@ fun AlbumsScreen(
     var showAddToFolderSheet by rememberSaveable { mutableStateOf(false) }
     var pendingFolderAlbumIds by rememberSaveable { mutableStateOf(emptyList<Long>()) }
     var folderActionTarget by remember { mutableStateOf<FolderEntry?>(null) }
+    var folderProfileTarget by remember { mutableStateOf<FolderEntry?>(null) }
+    var showFolderProfileTargetSheet by rememberSaveable { mutableStateOf(false) }
+    var folderProfileTargetAction by rememberSaveable { mutableStateOf(ProfileTargetAction.ADD) }
+    var initiallySelectedFolderProfileIds by remember { mutableStateOf(emptySet<Long>()) }
     var pendingFolderCoverId by rememberSaveable { mutableStateOf<Long?>(null) }
     val folderCoverPicker = rememberLauncherForActivityResult(
         contract = PickerActivityContract(mediaType = "image/*", allowMultiple = false)
@@ -192,6 +197,81 @@ fun AlbumsScreen(
                 profileViewModel.profilesContainingAlbums(pendingAlbumIds)
             }
         } else emptySet()
+    }
+
+    LaunchedEffect(showFolderProfileTargetSheet, folderProfileTarget, folderProfileTargetAction) {
+        val target = folderProfileTarget
+        initiallySelectedFolderProfileIds = if (showFolderProfileTargetSheet && target != null) {
+            val key = stringSetPreferencesKey("folder_profile_copies_${activeProfileId}_${target.id}")
+            val copies = context.activeDataStore.data.first()[key].orEmpty()
+            val profileIds = copies.mapNotNull { it.substringBefore(':').toLongOrNull() }.toSet()
+            if (folderProfileTargetAction == ProfileTargetAction.ADD &&
+                activeProfileId == com.dot.gallery.domain.model.Profile.ALL_PHOTOS_ID
+            ) profileIds + activeProfileId else profileIds
+        } else emptySet()
+    }
+
+    val requestFolderProfileAction: (FolderEntry, ProfileTargetAction) -> Unit = { folder, action ->
+        folderProfileTarget = folder
+        folderProfileTargetAction = action
+        showFolderProfileTargetSheet = true
+    }
+    val confirmFolderProfileAction: (List<Long>) -> Unit = { targetProfileIds ->
+        val sourceFolder = folderProfileTarget
+        if (sourceFolder != null) scope.launch {
+            val key = stringSetPreferencesKey("folder_profile_copies_${activeProfileId}_${sourceFolder.id}")
+            val rawCopies = context.activeDataStore.data.first()[key].orEmpty()
+            val copies = rawCopies.mapNotNull { value ->
+                val parts = value.split(':', limit = 2)
+                val targetId = parts.getOrNull(0)?.toLongOrNull()
+                val copyId = parts.getOrNull(1)?.toLongOrNull()
+                if (targetId != null && copyId != null) targetId to copyId else null
+            }.toMap().toMutableMap()
+
+            if (folderProfileTargetAction == ProfileTargetAction.ADD) {
+                val allSourceFolders = folderViewModel.getAllFolders(activeProfileId)
+                val sourceFolderIds = mutableSetOf(sourceFolder.id)
+                var frontier = setOf(sourceFolder.id)
+                while (frontier.isNotEmpty()) {
+                    val next = allSourceFolders
+                        .filter { it.parentFolderId != null && it.parentFolderId in frontier }
+                        .map { it.id }.toSet() - sourceFolderIds
+                    sourceFolderIds.addAll(next)
+                    frontier = next
+                }
+                val mediaIds = folderViewModel.observeRecursiveMedia(sourceFolder.id, activeProfileId)
+                    .first().map { it.media.id }.distinct()
+                val albumIds = sourceFolderIds.flatMap { id ->
+                    folderViewModel.observeAlbumReferences(id, activeProfileId).first().mapNotNull { it.albumId }
+                }.distinct()
+                targetProfileIds.filterNot { it == activeProfileId }.forEach { targetId ->
+                    if (targetId !in copies) {
+                        profileViewModel.addMediaListToProfileNow(targetId, mediaIds)
+                        profileViewModel.addAlbumsToProfileNow(targetId, albumIds)
+                        folderViewModel.copyFolderTreeToProfile(sourceFolder.id, activeProfileId, targetId)
+                            ?.let { copies[targetId] = it }
+                    }
+                }
+            } else {
+                val removedCopyIds = mutableSetOf<Long>()
+                targetProfileIds.forEach { targetId ->
+                    copies.remove(targetId)?.let { copiedFolderId ->
+                        removedCopyIds += copiedFolderId
+                        folderViewModel.deleteFolderTree(copiedFolderId, targetId)
+                    }
+                }
+                context.activeDataStore.edit { prefs ->
+                    prefs[stringSetPreferencesKey("locked_folder_ids")] =
+                        prefs[stringSetPreferencesKey("locked_folder_ids")].orEmpty() -
+                            removedCopyIds.map(Long::toString).toSet()
+                }
+            }
+            context.activeDataStore.edit { prefs ->
+                prefs[key] = copies.map { (targetId, copyId) -> "$targetId:$copyId" }.toSet()
+            }
+            showFolderProfileTargetSheet = false
+            folderProfileTarget = null
+        }
     }
 
     Box(Modifier.fillMaxSize()) {
@@ -302,6 +382,12 @@ fun AlbumsScreen(
         onFolderClick = { folder ->
             eventHandler.navigate(Screen.FoldersScreen.folderId(folder.id))
         },
+        onSetFolderCover = { folder ->
+            pendingFolderCoverId = folder.id
+            folderCoverPicker.launch(null)
+        },
+        onAddFolderToProfile = { folder -> requestFolderProfileAction(folder, ProfileTargetAction.ADD) },
+        onRemoveFolderFromProfile = { folder -> requestFolderProfileAction(folder, ProfileTargetAction.REMOVE) },
         onAddAlbumsToCollection = { ids ->
             pendingAlbumIds = ids
             showAddToCollectionSheet = true
@@ -321,6 +407,18 @@ fun AlbumsScreen(
             }
             showProfileTargetSheet = false
         }
+    )
+
+    ProfileTargetSheet(
+        visible = showFolderProfileTargetSheet,
+        profiles = profiles.filterNot { it.id == activeProfileId },
+        action = folderProfileTargetAction,
+        initiallySelectedProfileIds = initiallySelectedFolderProfileIds,
+        onDismiss = {
+            showFolderProfileTargetSheet = false
+            folderProfileTarget = null
+        },
+        onConfirm = confirmFolderProfileAction,
     )
     AddToCollectionSheet(
         visible = showAddToCollectionSheet,
