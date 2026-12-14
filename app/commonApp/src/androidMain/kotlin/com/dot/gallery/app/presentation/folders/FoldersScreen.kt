@@ -1148,6 +1148,7 @@ val linkedCollectionIds = remember(collectionReferences) {
                             gridSizeIndex = rememberGridSize(),
                             mosaicGridSizeIndex = rememberMosaicGridSize(),
                             // [run-refrapro-check] Final validation: folder cover scope, media ordering, viewer navigation, and album selection.
+                            // Route taps with the current folder id; NavigationComp retains a stable viewer state while folder flows emit.
                             onMediaClick = { media ->
                                 val folderId = currentFolder?.id ?: parentFolderId
                                 if (folderId != null && folderId > 0L) {
