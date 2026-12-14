@@ -500,6 +500,7 @@ fun AlbumOptionSheet(
     onAddToProfile: ((Album) -> Unit)? = null,
     onRemoveFromProfile: ((Album) -> Unit)? = null,
     onAddToFolder: ((Album) -> Unit)? = null,
+    onShowOnlyInFolder: ((Album) -> Unit)? = null,
     onToggleIgnoreClick: ((Album) -> Unit)? = null,
     onToggleLockClick: ((Album) -> Unit)? = null,
     onDeleteAlbumThumbnailClick: ((Album) -> Unit)? = null,
@@ -596,6 +597,7 @@ fun AlbumOptionSheet(
         onAddToProfile,
         onRemoveFromProfile,
         onAddToFolder,
+        onShowOnlyInFolder,
         onToggleIgnoreClick,
         onToggleLockClick,
         onAddToGroup,
@@ -691,6 +693,20 @@ fun AlbumOptionSheet(
                             scope.launch {
                                 appBottomSheetState.hide()
                                 onAddToFolder(album)
+                            }
+                        }
+                    )
+                )
+            }
+            if (!isCloudAlbum && onShowOnlyInFolder != null) {
+                add(
+                    OptionItem(
+                        icon = Icons.Outlined.Folder,
+                        text = "Show only in folder",
+                        onClick = {
+                            scope.launch {
+                                appBottomSheetState.hide()
+                                onShowOnlyInFolder(album)
                             }
                         }
                     )
