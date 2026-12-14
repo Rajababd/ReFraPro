@@ -1299,20 +1299,26 @@ fun NavigationComp(
                 val folderViewModel = injectViewModel<FolderViewModel> { folderViewModel }
                 val profileViewModel = injectViewModel<ProfileViewModel> { profileViewModel }
                 val profileId by profileViewModel.activeProfileId.collectAsStateWithLifecycle()
+                // The viewer must not treat the initial empty flow values as a missing target.
+                // Folder contents arrive asynchronously; dismissing before all three sources emit
+                // causes a single tap from the folder grid to open and immediately close the viewer.
                 val folder by remember(folderId, profileId) {
                     folderViewModel.observeFolder(folderId, profileId)
                 }.collectAsStateWithLifecycle(initialValue = null)
                 val occurrences by remember(folderId, profileId) {
                     folderViewModel.observeRecursiveMedia(folderId, profileId)
-                }.collectAsStateWithLifecycle(initialValue = emptyList())
+                }.collectAsStateWithLifecycle(initialValue = null)
                 val excluded by remember(folderId, profileId) {
                     folderViewModel.observeExcludedMedia(folderId, profileId)
-                }.collectAsStateWithLifecycle(initialValue = emptyList())
+                }.collectAsStateWithLifecycle(initialValue = null)
+                val folderDataLoaded = folder != null && occurrences != null && excluded != null
                 val mediaSort by rememberPreference(SettingsKeys.albumMediaSort)
                 val folderMedia = remember(occurrences, excluded, folder, mediaSort, folderId) {
-                    val scoped = if (folder?.includeDescendantMedia == true) occurrences
-                    else occurrences.filter { it.folderId == folderId }
-                    val combined = (scoped.map { it.media } + excluded).distinctBy { it.id }
+                    val loadedOccurrences = occurrences.orEmpty()
+                    val loadedExcluded = excluded.orEmpty()
+                    val scoped = if (folder?.includeDescendantMedia == true) loadedOccurrences
+                    else loadedOccurrences.filter { it.folderId == folderId }
+                    val combined = (scoped.map { it.media } + loadedExcluded).distinctBy { it.id }
                     val sorted = when (mediaSort.kind) {
                         FilterKind.DATE, FilterKind.DATE_MODIFIED -> combined.sortedBy { it.timestamp }
                         FilterKind.NAME -> combined.sortedBy { it.label.lowercase() }
@@ -1320,8 +1326,14 @@ fun NavigationComp(
                     }
                     if (mediaSort.orderType == OrderType.Descending) sorted.reversed() else sorted
                 }
-                val mediaState = remember(folderMedia) {
-                    mutableStateOf(MediaState(media = folderMedia, pagerMedia = folderMedia, isLoading = false))
+                val mediaState = remember(folderMedia, folderDataLoaded) {
+                    mutableStateOf(
+                        MediaState(
+                            media = folderMedia,
+                            pagerMedia = folderMedia,
+                            isLoading = !folderDataLoaded,
+                        )
+                    )
                 }
                 MediaViewScreenRoute(
                     toggleRotate = toggleRotate,
