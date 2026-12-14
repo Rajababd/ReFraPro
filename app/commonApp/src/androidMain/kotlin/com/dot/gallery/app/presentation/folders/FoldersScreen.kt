@@ -2481,7 +2481,7 @@ private fun FolderMediaThumbnail(
 }
 
 @Composable
-// [run-refrapro-check] Verify delayed folder media sources keep the single-tap viewer open.
+// [run-refrapro-check] Validate folder viewer loading, profile copies, multi-selection, and unified folder actions.
 private fun FolderMediaItems(
     folderId: Long,
     media: List<UriMedia>,
