@@ -13,6 +13,7 @@ import com.dot.gallery.domain.model.UriMedia
 import com.dot.gallery.domain.util.IODispatcher
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import me.tatarka.inject.annotations.Inject
 
@@ -37,6 +38,82 @@ class FolderViewModel @Inject constructor(
 
     suspend fun getAllFolders(profileId: Long): List<FolderEntry> =
         repository.getAllFoldersForProfile(profileId)
+
+    /**
+     * Copies a complete folder tree into another profile. The returned id is the new root;
+     * callers persist that id so the logical folder can later be removed from that profile.
+     */
+    suspend fun copyFolderTreeToProfile(
+        folderId: Long,
+        sourceProfileId: Long,
+        targetProfileId: Long,
+    ): Long? {
+        val source = repository.getFolder(folderId, sourceProfileId).first() ?: return null
+        var createdRootId: Long? = null
+
+        suspend fun copyFolder(sourceFolder: FolderEntry, targetParentId: Long?): Long {
+            val targetFolderId = repository.createFolder(
+                name = sourceFolder.name.orEmpty(),
+                profileId = targetProfileId,
+                parentFolderId = targetParentId,
+            )
+            if (createdRootId == null) createdRootId = targetFolderId
+
+            repository.setFolderRecursiveMedia(
+                targetFolderId, targetProfileId, sourceFolder.includeDescendantMedia
+            )
+            repository.setFolderPinned(targetFolderId, targetProfileId, sourceFolder.isPinned)
+
+            repository.getFolderMediaPlacements(sourceFolder.id, sourceProfileId).first()
+                .mapNotNull { it.mediaId }
+                .forEach { mediaId ->
+                    check(repository.addMediaPlacementToFolder(targetFolderId, targetProfileId, mediaId) != null) {
+                        "Could not copy folder media placement $mediaId"
+                    }
+                }
+            repository.getFolderAlbumReferences(sourceFolder.id, sourceProfileId).first()
+                .mapNotNull { it.albumId }
+                .forEach { albumId ->
+                    check(repository.addAlbumToFolder(targetFolderId, targetProfileId, albumId)) {
+                        "Could not copy linked album $albumId"
+                    }
+                }
+            repository.getFolderCollectionReferences(sourceFolder.id, sourceProfileId).first()
+                .mapNotNull { it.mediaId }
+                .forEach { collectionId ->
+                    check(repository.addCollectionToFolder(targetFolderId, targetProfileId, collectionId)) {
+                        "Could not copy linked collection $collectionId"
+                    }
+                }
+            repository.getFolderGroupReferences(sourceFolder.id, sourceProfileId).first()
+                .mapNotNull { it.albumId }
+                .forEach { groupId ->
+                    check(repository.addGroupToFolder(targetFolderId, targetProfileId, groupId)) {
+                        "Could not copy linked group $groupId"
+                    }
+                }
+            repository.getFolderExcludedMedia(sourceFolder.id, sourceProfileId).first()
+                .mapNotNull { it.mediaId }
+                .forEach { mediaId ->
+                    repository.setFolderMediaExcluded(targetFolderId, targetProfileId, mediaId, true)
+                }
+
+            repository.getFolders(sourceProfileId, sourceFolder.id).first().forEach { child ->
+                copyFolder(child, targetFolderId)
+            }
+            sourceFolder.coverMediaId?.let { coverId ->
+                repository.setFolderCoverMedia(targetFolderId, targetProfileId, coverId)
+            }
+            return targetFolderId
+        }
+
+        return try {
+            copyFolder(source, null)
+        } catch (failure: Throwable) {
+            createdRootId?.let { repository.deleteFolderTree(it, targetProfileId) }
+            throw failure
+        }
+    }
 
     fun observeMediaPlacements(folderId: Long, profileId: Long): Flow<List<FolderEntry>> =
         repository.getFolderMediaPlacements(folderId, profileId)
