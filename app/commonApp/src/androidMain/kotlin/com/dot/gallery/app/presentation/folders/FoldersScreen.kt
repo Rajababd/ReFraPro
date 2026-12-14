@@ -2005,6 +2005,9 @@ private fun FolderEntriesGridOrList(
     onMove: (FolderEntry) -> Unit,
     onSetCover: (FolderEntry) -> Unit,
     onToggleLock: (FolderEntry) -> Unit,
+    onSelectMultiple: (FolderEntry) -> Unit,
+    onAddToProfile: (FolderEntry) -> Unit,
+    onRemoveFromProfile: (FolderEntry) -> Unit,
     lockedFolderIds: Set<Long>,
     profileId: Long,
     folderViewModel: FolderViewModel,
@@ -2033,6 +2036,9 @@ private fun FolderEntriesGridOrList(
                     onSetCover = { onSetCover(folder) },
                     onToggleLock = { onToggleLock(folder) },
                     isLocked = folder.id in lockedFolderIds,
+                    onSelectMultiple = { onSelectMultiple(folder) },
+                    onAddToProfile = { onAddToProfile(folder) },
+                    onRemoveFromProfile = { onRemoveFromProfile(folder) },
                     grid = true
                 )
             }
@@ -2057,6 +2063,9 @@ private fun FolderEntriesGridOrList(
                     onSetCover = { onSetCover(folder) },
                     onToggleLock = { onToggleLock(folder) },
                     isLocked = folder.id in lockedFolderIds,
+                    onSelectMultiple = { onSelectMultiple(folder) },
+                    onAddToProfile = { onAddToProfile(folder) },
+                    onRemoveFromProfile = { onRemoveFromProfile(folder) },
                     grid = false
                 )
             }
@@ -2399,6 +2408,9 @@ private fun FolderRow(
     onSetCover: () -> Unit,
     onToggleLock: () -> Unit,
     isLocked: Boolean,
+    onSelectMultiple: () -> Unit,
+    onAddToProfile: () -> Unit,
+    onRemoveFromProfile: () -> Unit,
     grid: Boolean = false,
 ) {
     val scope = rememberCoroutineScope()
@@ -2425,7 +2437,8 @@ private fun FolderRow(
     val errorContainer = MaterialTheme.colorScheme.errorContainer
     val onErrorContainer = MaterialTheme.colorScheme.onErrorContainer
     val optionList = remember(
-        folder.id, folder.isPinned, isLocked, onToggleLock, onOpen, onSetCover, onRename, onMove, onDelete, errorContainer, onErrorContainer
+        folder.id, folder.isPinned, isLocked, onToggleLock, onOpen, onSetCover, onRename, onMove, onDelete,
+        onSelectMultiple, onAddToProfile, onRemoveFromProfile, errorContainer, onErrorContainer
     ) {
         mutableListOf(
             OptionItem(
@@ -2483,6 +2496,21 @@ private fun FolderRow(
                         folderViewModel.setFolderCoverMedia(folder.id, profileId, null)
                     }
                 }
+            ),
+            OptionItem(
+                icon = Icons.Outlined.Add,
+                text = "Select multiple",
+                onClick = { scope.launch { sheetState.hide(); onSelectMultiple() } }
+            ),
+            OptionItem(
+                icon = Icons.Outlined.Folder,
+                text = "Add to profile",
+                onClick = { scope.launch { sheetState.hide(); onAddToProfile() } }
+            ),
+            OptionItem(
+                icon = Icons.Outlined.Folder,
+                text = "Remove from profile",
+                onClick = { scope.launch { sheetState.hide(); onRemoveFromProfile() } }
             ),
             OptionItem(
                 icon = Icons.Outlined.Delete,
