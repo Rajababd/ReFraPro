@@ -1236,61 +1236,58 @@ class MediaRepositoryImpl(
                 checkVaultFolder(vault)
                 return@withContext try {
                     val encFile = vault.mediaFile(media.id)
-                    val restored: Boolean
-                    if (isPortableFile(encFile)) {
-                        // Portable format: stream-decrypt directly to MediaStore
-                        restored = if (media.isRawFile) {
-                            contentResolver.saveRawStream(
-                                writeBlock = { out -> decryptPortableStream(vault, encFile, out) },
-                                displayName = media.label,
-                                mimeType = media.mimeType,
-                                relativePath = Environment.DIRECTORY_PICTURES + "/Restored"
-                            ) != null
-                        } else if (media.isImage) {
-                            // Images need bitmap decode/re-encode for format compatibility
-                            contentResolver.saveRawStream(
-                                writeBlock = { out -> decryptPortableStream(vault, encFile, out) },
-                                displayName = media.label,
-                                mimeType = media.mimeType,
-                                relativePath = Environment.DIRECTORY_PICTURES + "/Restored"
-                            ) != null
-                        } else {
+                    val fallbackRelativePath = if (media.isVideo) {
+                        Environment.DIRECTORY_MOVIES + "/Restored"
+                    } else {
+                        Environment.DIRECTORY_PICTURES + "/Restored"
+                    }
+                    val originalRelativePath = media.relativePath.ifBlank { fallbackRelativePath }
+                    val restoredUri = if (isPortableFile(encFile)) {
+                        // Decrypt the original bytes directly. Do not decode/re-encode images:
+                        // that would strip EXIF and other embedded capture metadata.
+                        if (media.isVideo) {
                             contentResolver.saveVideoStream(
                                 writeBlock = { out -> decryptPortableStream(vault, encFile, out) },
                                 displayName = media.label,
-                                mimeType = media.compatibleMimeType(),
-                                relativePath = Environment.DIRECTORY_MOVIES + "/Restored"
-                            ) != null
+                                mimeType = media.mimeType,
+                                relativePath = originalRelativePath
+                            )
+                        } else {
+                            contentResolver.saveRawStream(
+                                writeBlock = { out -> decryptPortableStream(vault, encFile, out) },
+                                displayName = media.label,
+                                mimeType = media.mimeType,
+                                relativePath = originalRelativePath
+                            )
                         }
                     } else {
-                        // Legacy format: in-memory decryption (only for old small files)
+                        // Legacy encrypted files are restored byte-for-byte as well.
                         val encryptedMedia = encFile.decryptKotlin<EncryptedMedia>()
-                        restored = if (media.isRawFile) {
+                        if (media.isVideo) {
+                            contentResolver.saveVideo(
+                                data = encryptedMedia.bytes,
+                                displayName = media.label,
+                                mimeType = media.mimeType,
+                                relativePath = originalRelativePath
+                            )
+                        } else {
                             contentResolver.saveRawImage(
                                 data = encryptedMedia.bytes,
                                 displayName = media.label,
                                 mimeType = media.mimeType,
-                                relativePath = Environment.DIRECTORY_PICTURES + "/Restored"
-                            ) != null
-                        } else if (media.isImage) {
-                            contentResolver.saveImage(
-                                bitmap = BitmapFactory.decodeByteArray(
-                                    encryptedMedia.bytes,
-                                    0,
-                                    encryptedMedia.bytes.size
-                                ),
-                                displayName = media.label,
-                                mimeType = media.compatibleMimeType(),
-                                format = media.compatibleBitmapFormat(),
-                                relativePath = Environment.DIRECTORY_PICTURES + "/Restored"
-                            ) != null
-                        } else {
-                            contentResolver.saveVideo(
-                                data = encryptedMedia.bytes,
-                                displayName = media.label,
-                                mimeType = media.compatibleMimeType(),
-                                relativePath = Environment.DIRECTORY_MOVIES + "/Restored"
-                            ) != null
+                                relativePath = originalRelativePath
+                            )
+                        }
+                    }
+                    val restored = restoredUri != null
+                    // MediaStore derives capture time from the original embedded metadata.
+                    // Restore filesystem modification time separately so DATE_MODIFIED and the
+                    // original Timeline position do not jump to the decryption date.
+                    if (restoredUri != null && media.timestamp > 0L) {
+                        runCatching {
+                            context.restoreMediaTimestamp(restoredUri, media.mimeType, media.timestamp)
+                        }.onFailure { error ->
+                            printWarning(TAG, "Could not restore modified timestamp for ${media.label}: ${error.message}")
                         }
                     }
                     val deleted = if (restored) encFile.delete() else false
