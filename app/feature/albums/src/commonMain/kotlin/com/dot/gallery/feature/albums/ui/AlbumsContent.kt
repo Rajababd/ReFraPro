@@ -353,6 +353,8 @@ fun AlbumsContent(
         if (selectedAlbumIds.isEmpty()) multiSelectAlbums = false
     }
     val startAlbumSelection: (Album) -> Unit = { album ->
+        selectedFolderIds = emptySet()
+        multiSelectFolders = false
         selectedAlbumIds = setOf(album.id)
         multiSelectAlbums = true
     }
@@ -377,6 +379,8 @@ fun AlbumsContent(
         if (selectedFolderIds.isEmpty()) multiSelectFolders = false
     }
     val startFolderSelection: (FolderEntry) -> Unit = { folder ->
+        selectedAlbumIds = emptySet()
+        multiSelectAlbums = false
         selectedFolderIds = setOf(folder.id)
         multiSelectFolders = true
     }
