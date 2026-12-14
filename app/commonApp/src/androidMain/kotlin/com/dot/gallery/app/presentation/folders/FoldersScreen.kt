@@ -153,6 +153,7 @@ import com.dot.gallery.feature.albums.ui.components.AlbumOptionThumbnail
 
 /** Folder media, active covers, and linked albums use the gallery's native detail presentation. */
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalFoundationApi::class, ExperimentalSharedTransitionApi::class)
+// [run-refrapro-check] Compile folder-only visibility, profile actions, and media viewer fixes.
 @Composable
 fun FoldersScreen(
     initialFolderId: Long? = null,
