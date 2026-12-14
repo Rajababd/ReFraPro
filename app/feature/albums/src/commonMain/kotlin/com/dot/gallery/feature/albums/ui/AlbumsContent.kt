@@ -1638,6 +1638,9 @@ internal fun FolderLibraryComponent(
     onClick: () -> Unit,
     isLocked: Boolean = false,
     onToggleLock: (() -> Unit)? = null,
+    onSelectMultiple: (() -> Unit)? = null,
+    onAddToProfile: (() -> Unit)? = null,
+    onRemoveFromProfile: (() -> Unit)? = null,
 ) {
     val scope = rememberCoroutineScope()
     val sheetState = rememberAppBottomSheetState()
@@ -1672,7 +1675,7 @@ internal fun FolderLibraryComponent(
                 timestamp = media.timestamp, count = scopedMedia.size.toLong())
         }
     }
-    val optionList = remember(folder.id, folder.isPinned, folder.coverMediaId, isLocked, onToggleLock, errorContainer, onErrorContainer) {
+    val optionList = remember(folder.id, folder.isPinned, folder.coverMediaId, isLocked, onToggleLock, onSelectMultiple, onAddToProfile, onRemoveFromProfile, errorContainer, onErrorContainer) {
         mutableStateListOf(
             OptionItem(icon = Icons.Outlined.CreateNewFolder, text = "Open folder",
                 onClick = { scope.launch { sheetState.hide(); onClick() } }),
@@ -1711,6 +1714,27 @@ internal fun FolderLibraryComponent(
                     icon = Icons.Outlined.Lock,
                     text = if (isLocked) "Unlock folder" else "Lock folder",
                     onClick = { scope.launch { sheetState.hide(); onToggleLock() } }
+                )
+            )
+            if (onSelectMultiple != null) add(
+                OptionItem(
+                    icon = Icons.Outlined.Add,
+                    text = "Select multiple",
+                    onClick = { scope.launch { sheetState.hide(); onSelectMultiple() } }
+                )
+            )
+            if (onAddToProfile != null) add(
+                OptionItem(
+                    icon = Icons.Outlined.Folder,
+                    text = "Add to profile",
+                    onClick = { scope.launch { sheetState.hide(); onAddToProfile() } }
+                )
+            )
+            if (onRemoveFromProfile != null) add(
+                OptionItem(
+                    icon = Icons.Outlined.Folder,
+                    text = "Remove from profile",
+                    onClick = { scope.launch { sheetState.hide(); onRemoveFromProfile() } }
                 )
             )
         }
