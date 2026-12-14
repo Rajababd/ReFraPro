@@ -2828,7 +2828,7 @@ private fun FolderRow(
                         metadataState = metadataState,
                         aspectRatio = 1f,
                         canClick = { true },
-                        onMediaClick = { onOpen() },
+                        onMediaClick = { if (selectionMode) onToggleSelection() else onOpen() },
                         onItemSelect = {},
                         onMediaLongClick = { scope.launch { sheetState.show() } }
                     )
