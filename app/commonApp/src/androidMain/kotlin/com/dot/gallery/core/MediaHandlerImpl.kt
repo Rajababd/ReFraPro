@@ -36,6 +36,7 @@ import com.dot.gallery.data.repository.MediaRepository
 import com.dot.gallery.core.logging.withLogScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.withContext
 import javax.inject.Inject
 import com.dot.gallery.domain.model.ClassifiedMedia
