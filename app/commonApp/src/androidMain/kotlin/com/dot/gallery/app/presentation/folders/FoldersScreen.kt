@@ -2127,6 +2127,7 @@ private fun FolderMediaThumbnail(
     media: UriMedia,
     metadataState: androidx.compose.runtime.State<MediaMetadataState>,
     eventHandler: com.dot.gallery.domain.util.EventHandler,
+    folderId: Long,
     onItemSelect: (() -> Unit)? = null,
     onMediaLongClick: (() -> Unit)? = null,
 ) {
@@ -2136,7 +2137,7 @@ private fun FolderMediaThumbnail(
         metadataState = metadataState,
         aspectRatio = 1f,
         canClick = { true },
-        onMediaClick = { eventHandler.navigate(Screen.MediaViewScreen.idAndAlbum(it.id, -1L)) },
+        onMediaClick = { eventHandler.navigate(Screen.MediaViewScreen.idAndFolder(it.id, folderId)) },
         onItemSelect = { onItemSelect?.invoke() },
         onMediaLongClick = onMediaLongClick
     )
@@ -2144,6 +2145,7 @@ private fun FolderMediaThumbnail(
 
 @Composable
 private fun FolderMediaItems(
+    folderId: Long,
     media: List<UriMedia>,
     displayMode: String,
     metadataState: androidx.compose.runtime.State<MediaMetadataState>,
@@ -2156,6 +2158,21 @@ private fun FolderMediaItems(
     val mediaState = remember(media) {
         MediaState(media = media, pagerMedia = media, isLoading = false)
     }
+    val scope = rememberCoroutineScope()
+    val actionSheetState = rememberAppBottomSheetState()
+    var actionTarget by remember { mutableStateOf<Pair<Int, UriMedia>?>(null) }
+    val actionOptions = remember(actionLabel) {
+        mutableListOf(
+            OptionItem(
+                icon = Icons.Outlined.Folder,
+                text = actionLabel,
+                onClick = {
+                    actionTarget?.let { (index, item) -> onLongPressAction(index, item) }
+                    scope.launch { actionSheetState.hide() }
+                }
+            )
+        ).toMutableStateList()
+    }
     if (displayMode == "GRID") {
         LazyVerticalGrid(
             columns = GridCells.Adaptive(104.dp),
@@ -2166,9 +2183,12 @@ private fun FolderMediaItems(
             itemsIndexed(media, key = { index, item -> "${index}-${item.id}" }) { index, item ->
                 Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
                     FolderMediaThumbnail(
-                        item, metadataState, eventHandler,
+                        item, metadataState, eventHandler, folderId,
                         onItemSelect = { selector.toggleSelectionById(mediaState, item.id) },
-                        onMediaLongClick = { selector.toggleSelectionById(mediaState, item.id) },
+                        onMediaLongClick = {
+                            actionTarget = index to item
+                            scope.launch { actionSheetState.show() }
+                        },
                     )
                     Text(item.label, style = MaterialTheme.typography.bodySmall, maxLines = 1)
                     detailLabel?.invoke(index, item)?.takeIf { it.isNotBlank() }?.let {
@@ -2189,9 +2209,12 @@ private fun FolderMediaItems(
                     horizontalArrangement = Arrangement.spacedBy(10.dp),
                 ) {
                     FolderMediaThumbnail(
-                        item, metadataState, eventHandler,
+                        item, metadataState, eventHandler, folderId,
                         onItemSelect = { selector.toggleSelectionById(mediaState, item.id) },
-                        onMediaLongClick = { selector.toggleSelectionById(mediaState, item.id) },
+                        onMediaLongClick = {
+                            actionTarget = index to item
+                            scope.launch { actionSheetState.show() }
+                        },
                     )
                     Column(modifier = Modifier.weight(1f)) {
                         Text(item.label, style = MaterialTheme.typography.bodyMedium, maxLines = 1)
@@ -2203,6 +2226,16 @@ private fun FolderMediaItems(
             }
         }
     }
+    OptionSheet(
+        state = actionSheetState,
+        optionList = arrayOf(actionOptions),
+        style = OptionLayoutStyle.Grid,
+        headerContent = {
+            actionTarget?.second?.let { item ->
+                Text(item.label, modifier = Modifier.padding(16.dp), style = MaterialTheme.typography.titleMedium)
+            }
+        }
+    )
 }
 
 @Composable
@@ -2223,6 +2256,7 @@ private fun FolderLiveAlbumMedia(
     Text("Live contents: ${media.size} items", style = MaterialTheme.typography.bodySmall)
     if (media.isNotEmpty()) {
         FolderMediaItems(
+            folderId = folderId,
             media = media,
             displayMode = displayMode,
             metadataState = metadataState,
