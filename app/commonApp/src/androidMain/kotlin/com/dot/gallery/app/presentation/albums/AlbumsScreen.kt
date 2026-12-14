@@ -58,6 +58,7 @@ import androidx.compose.runtime.snapshots.SnapshotStateList
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.datastore.preferences.core.stringSetPreferencesKey
+import androidx.datastore.preferences.core.edit
 import com.dot.gallery.core.activeDataStore
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.first
@@ -191,8 +192,10 @@ fun AlbumsScreen(
         val mediaId = selectedUris.firstOrNull()?.let { uri ->
             runCatching { android.net.Uri.parse(uri).lastPathSegment?.toLongOrNull() }.getOrNull()
         }
-        pendingFolderCoverId?.let { folderId ->
-            folderViewModel.setFolderCoverMedia(folderId, activeProfileId, mediaId)
+        if (mediaId != null) {
+            pendingFolderCoverId?.let { folderId ->
+                folderViewModel.setFolderCoverMedia(folderId, activeProfileId, mediaId)
+            }
         }
         pendingFolderCoverId = null
     }
