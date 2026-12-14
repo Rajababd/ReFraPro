@@ -203,6 +203,7 @@ fun AlbumComponent(
             AlbumImage(
                 modifier = thumbnailModifier,
                 album = album,
+                thumbnailActions = thumbnailActions,
                 isEnabled = isEnabled,
                 onItemClick = onItemClick,
                 onItemLongClick = if (onTogglePinClick != null) {
@@ -414,6 +415,7 @@ fun AlbumRowComponent(
             AlbumImage(
                 modifier = thumbnailModifier,
                 album = album,
+                thumbnailActions = thumbnailActions,
                 isEnabled = isEnabled,
                 onItemClick = onItemClick,
                 onItemLongClick = if (onTogglePinClick != null) {
@@ -985,7 +987,8 @@ fun AlbumImage(
     album: Album,
     isEnabled: Boolean,
     onItemClick: (Album) -> Unit,
-    onItemLongClick: ((Album) -> Unit)?
+    onItemLongClick: ((Album) -> Unit)?,
+    thumbnailActions: AlbumThumbnailActions? = null,
 ) {
     val interactionSource = remember { MutableInteractionSource() }
     val isPressed = interactionSource.collectIsPressedAsState()
@@ -994,6 +997,8 @@ fun AlbumImage(
         label = "cornerRadius"
     )
     val feedbackManager = rememberFeedbackManager()
+    val customThumbnailUri by (thumbnailActions?.getThumbnailUri?.invoke(album.id) ?: flowOf(null))
+        .collectAsState(initial = null)
     if (albumThumbnailPresentation(album.isLocked) == AlbumThumbnailPresentation.LOCKED_PLACEHOLDER) {
         LockedAlbumThumbnail(
             modifier = modifier.fillMaxSize(),
@@ -1066,10 +1071,10 @@ fun AlbumImage(
                         }
                     }
                 ),
-            model = album.uri,
+            model = customThumbnailUri ?: album.uri,
             contentDescription = album.label,
             contentScale = ContentScale.Crop,
-            signature = album
+            signature = customThumbnailUri ?: album
         )
     }
 }
