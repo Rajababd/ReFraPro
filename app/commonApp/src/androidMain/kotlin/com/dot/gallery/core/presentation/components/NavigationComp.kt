@@ -1326,13 +1326,23 @@ fun NavigationComp(
                     }
                     if (mediaSort.orderType == OrderType.Descending) sorted.reversed() else sorted
                 }
-                val mediaState = remember(folderMedia, folderDataLoaded) {
+                // Keep one observable state object for the viewer session. Folder DAO flows
+                // can emit after navigation; replacing the State instance during that load
+                // allowed the viewer to retain its initial empty snapshot and dismiss itself.
+                val mediaState = remember(folderId) {
                     mutableStateOf(
-                        MediaState(
-                            media = folderMedia,
-                            pagerMedia = folderMedia,
-                            isLoading = !folderDataLoaded,
+                        MediaState<UriMedia>(
+                            media = emptyList(),
+                            pagerMedia = emptyList(),
+                            isLoading = true,
                         )
+                    )
+                }
+                LaunchedEffect(folderMedia, folderDataLoaded) {
+                    mediaState.value = MediaState(
+                        media = folderMedia,
+                        pagerMedia = folderMedia,
+                        isLoading = !folderDataLoaded,
                     )
                 }
                 MediaViewScreenRoute(
