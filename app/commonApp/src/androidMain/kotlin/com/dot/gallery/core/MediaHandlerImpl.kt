@@ -322,6 +322,9 @@ class MediaHandlerImpl @Inject constructor(
     override fun hasAlbumThumbnail(albumId: Long): Flow<Boolean> =
         repository.hasAlbumThumbnail(albumId)
 
+    override fun getAlbumThumbnailUri(albumId: Long): Flow<Uri?> =
+        repository.getAlbumThumbnail(albumId).map { it?.thumbnailUri }
+
     override suspend fun collectMetadataFor(media: Media) = repository.collectMetadataFor(media)
 
     override suspend fun <T : Media> downloadCloudMedia(mediaList: List<T>): Result<Int> =
