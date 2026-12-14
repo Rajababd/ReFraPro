@@ -146,14 +146,26 @@ fun TimelineScreen(
             mediaGroups = source.mediaGroups.mapValues { (_, members) ->
                 members.filterNot { it.id in folderOnlyMediaIds }
             }.filterValues { it.isNotEmpty() },
-            mappedMedia = source.mappedMedia.filterNot {
-                it is MediaItem.MediaViewItem<*> && it.media.id in folderOnlyMediaIds
+            mappedMedia = source.mappedMedia.mapNotNull { item ->
+                when (item) {
+                    is MediaItem.Header -> item.copy(data = item.data - folderOnlyMediaIds)
+                        .takeIf { it.data.isNotEmpty() }
+                    is MediaItem.MediaViewItem -> item.takeIf { it.media.id !in folderOnlyMediaIds }
+                }
             },
-            mappedMediaWithMonthly = source.mappedMediaWithMonthly.filterNot {
-                it is MediaItem.MediaViewItem<*> && it.media.id in folderOnlyMediaIds
+            mappedMediaWithMonthly = source.mappedMediaWithMonthly.mapNotNull { item ->
+                when (item) {
+                    is MediaItem.Header -> item.copy(data = item.data - folderOnlyMediaIds)
+                        .takeIf { it.data.isNotEmpty() }
+                    is MediaItem.MediaViewItem -> item.takeIf { it.media.id !in folderOnlyMediaIds }
+                }
             },
-            mappedMediaWithYearly = source.mappedMediaWithYearly.filterNot {
-                it is MediaItem.MediaViewItem<*> && it.media.id in folderOnlyMediaIds
+            mappedMediaWithYearly = source.mappedMediaWithYearly.mapNotNull { item ->
+                when (item) {
+                    is MediaItem.Header -> item.copy(data = item.data - folderOnlyMediaIds)
+                        .takeIf { it.data.isNotEmpty() }
+                    is MediaItem.MediaViewItem -> item.takeIf { it.media.id !in folderOnlyMediaIds }
+                }
             },
             headers = source.headers.mapNotNull { header ->
                 val remaining = header.data - folderOnlyMediaIds
