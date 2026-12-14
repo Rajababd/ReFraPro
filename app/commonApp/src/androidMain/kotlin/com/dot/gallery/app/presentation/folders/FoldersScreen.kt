@@ -261,6 +261,76 @@ fun FoldersScreen(
     val deleteGroupSheetState = rememberAppBottomSheetState()
     val scope = rememberCoroutineScope()
     val albumTrashResult = rememberActivityResult()
+    val startFolderMultiSelect: (FolderEntry) -> Unit = { folder ->
+        folderSelectionMode = true
+        selectedFolderIds = setOf(folder.id)
+    }
+    val toggleFolderSelection: (FolderEntry) -> Unit = { folder ->
+        selectedFolderIds = if (folder.id in selectedFolderIds) {
+            selectedFolderIds - folder.id
+        } else {
+            selectedFolderIds + folder.id
+        }
+        if (selectedFolderIds.isEmpty()) folderSelectionMode = false
+    }
+    val requestFolderProfileAction: (FolderEntry, ProfileTargetAction) -> Unit = { folder, action ->
+        folderProfileTarget = folder
+        folderProfileTargetAction = action
+        showFolderProfileTargetSheet = true
+    }
+    val confirmFolderProfileAction: (List<Long>) -> Unit = { targetProfileIds ->
+        val sourceFolder = folderProfileTarget
+        if (sourceFolder != null) scope.launch {
+            val key = stringSetPreferencesKey("folder_profile_copies_${profileId}_${sourceFolder.id}")
+            val rawCopies = context.activeDataStore.data.first()[key].orEmpty()
+            val copies = rawCopies.mapNotNull { value ->
+                val parts = value.split(':', limit = 2)
+                val targetId = parts.getOrNull(0)?.toLongOrNull()
+                val copyId = parts.getOrNull(1)?.toLongOrNull()
+                if (targetId != null && copyId != null) targetId to copyId else null
+            }.toMap().toMutableMap()
+
+            if (folderProfileTargetAction == ProfileTargetAction.ADD) {
+                val allSourceFolders = folderViewModel.getAllFolders(profileId)
+                val sourceFolderIds = mutableSetOf(sourceFolder.id)
+                var frontier = setOf(sourceFolder.id)
+                while (frontier.isNotEmpty()) {
+                    val next = allSourceFolders
+                        .filter { it.parentFolderId in frontier }
+                        .map { it.id }
+                        .toSet() - sourceFolderIds
+                    sourceFolderIds.addAll(next)
+                    frontier = next
+                }
+                val mediaIds = folderViewModel.observeRecursiveMedia(sourceFolder.id, profileId)
+                    .first().map { it.media.id }.distinct()
+                val albumIds = sourceFolderIds.flatMap { id ->
+                    folderViewModel.observeAlbumReferences(id, profileId).first().mapNotNull { it.albumId }
+                }.distinct()
+
+                targetProfileIds.filterNot { it == profileId }.forEach { targetId ->
+                    if (targetId !in copies) {
+                        profileViewModel.addMediaListToProfileNow(targetId, mediaIds)
+                        profileViewModel.addAlbumsToProfileNow(targetId, albumIds)
+                        folderViewModel.copyFolderTreeToProfile(sourceFolder.id, profileId, targetId)
+                            ?.let { copies[targetId] = it }
+                    }
+                }
+            } else {
+                targetProfileIds.forEach { targetId ->
+                    copies.remove(targetId)?.let { copiedFolderId ->
+                        folderViewModel.deleteFolderTree(copiedFolderId, targetId)
+                    }
+                }
+            }
+
+            context.activeDataStore.edit { prefs ->
+                prefs[key] = copies.map { (targetId, copyId) -> "$targetId:$copyId" }.toSet()
+            }
+            showFolderProfileTargetSheet = false
+            folderProfileTarget = null
+        }
+    }
     val slideshowSheetState = rememberAppBottomSheetState()
     var slideshowStartId by remember { mutableStateOf<Long?>(null) }
     val mediaPicker = rememberLauncherForActivityResult(
