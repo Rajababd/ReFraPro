@@ -274,6 +274,9 @@ fun AlbumsContent(
     folderProfileId: Long = 0L,
     onFolderClick: (FolderEntry) -> Unit = {},
     onFolderLongClick: (FolderEntry) -> Unit = {},
+    onSetFolderCover: ((FolderEntry) -> Unit)? = null,
+    onAddFolderToProfile: ((FolderEntry) -> Unit)? = null,
+    onRemoveFolderFromProfile: ((FolderEntry) -> Unit)? = null,
     onMoveToSection: ((Album) -> Unit)? = null,
     onToggleSectionExpanded: (AlbumSectionWithAlbums, Boolean) -> Unit = { _, _ -> },
     startupGate: AlbumsStartupGate? = null,
@@ -830,6 +833,12 @@ fun AlbumsContent(
                                             folderViewModel = folderViewModel,
                                             profileId = folderProfileId,
                                             onClick = { onFolderClick(folder) },
+
+                                            onSetCover = { onSetFolderCover?.invoke(folder) },
+
+                                            onAddToProfile = { onAddFolderToProfile?.invoke(folder) },
+
+                                            onRemoveFromProfile = { onRemoveFolderFromProfile?.invoke(folder) },
                                         )
                                     }
                                 }
@@ -1158,6 +1167,12 @@ fun AlbumsContent(
                                         folderViewModel = folderViewModel,
                                         profileId = folderProfileId,
                                         onClick = { onFolderClick(folder) },
+
+                                        onSetCover = { onSetFolderCover?.invoke(folder) },
+
+                                        onAddToProfile = { onAddFolderToProfile?.invoke(folder) },
+
+                                        onRemoveFromProfile = { onRemoveFolderFromProfile?.invoke(folder) },
                                     )
                                 }
                             }
@@ -1637,6 +1652,7 @@ internal fun FolderLibraryComponent(
     folderViewModel: FolderViewModel?,
     profileId: Long,
     onClick: () -> Unit,
+    onSetCover: (() -> Unit)? = null,
     isLocked: Boolean = false,
     onToggleLock: (() -> Unit)? = null,
     onSelectMultiple: (() -> Unit)? = null,
@@ -1678,39 +1694,22 @@ internal fun FolderLibraryComponent(
                 timestamp = media.timestamp, count = scopedMedia.size.toLong())
         }
     }
-    val optionList = remember(folder.id, folder.isPinned, folder.coverMediaId, isLocked, onToggleLock, onSelectMultiple, onAddToProfile, onRemoveFromProfile, errorContainer, onErrorContainer) {
+    val optionList = remember(folder.id, folder.isPinned, folder.coverMediaId, isLocked, onToggleLock, onSelectMultiple, onAddToProfile, onRemoveFromProfile, onSetCover) {
         mutableStateListOf(
-            OptionItem(icon = Icons.Outlined.CreateNewFolder, text = "Open folder",
-                onClick = { scope.launch { sheetState.hide(); onClick() } }),
             OptionItem(icon = Icons.Outlined.Wallpaper, text = "Change cover image",
-                onClick = { scope.launch { sheetState.hide(); coverDialog = true } }),
-            OptionItem(icon = Icons.Outlined.Edit, text = "Rename",
-                onClick = { scope.launch { sheetState.hide(); renameDialog = true } }),
-            OptionItem(icon = Icons.Outlined.Folder, text = "Move",
                 onClick = {
                     scope.launch {
                         sheetState.hide()
-                        val all = folderViewModel?.getAllFolders(profileId).orEmpty()
-                        val descendants = mutableSetOf<Long>()
-                        var frontier = setOf(folder.id)
-                        while (frontier.isNotEmpty()) {
-                            val next = all.filter { it.parentFolderId != null && it.parentFolderId in frontier }.map { it.id }.toSet() - descendants
-                            descendants.addAll(next)
-                            frontier = next
-                        }
-                        moveDestinations = all.filter { it.id != folder.id && it.id !in descendants }
-                        moveDialog = true
+                        if (onSetCover != null) onSetCover() else coverDialog = true
                     }
                 }),
-            OptionItem(icon = Icons.Outlined.PushPin, text = if (folder.isPinned) "Unpin" else "Pin",
+            OptionItem(icon = Icons.Outlined.Edit, text = "Rename",
+                onClick = { scope.launch { sheetState.hide(); renameDialog = true } }),
+            OptionItem(icon = Icons.Outlined.PushPin, text = if (folder.isPinned) "Unpin from top" else "Pin to top",
                 onClick = { scope.launch { sheetState.hide(); folderViewModel?.setFolderPinned(folder.id, profileId, !folder.isPinned) } }),
             OptionItem(icon = Icons.Outlined.Restore, text = "Use automatic cover",
                 enabled = folder.coverMediaId != null,
                 onClick = { scope.launch { sheetState.hide(); folderViewModel?.setFolderCoverMedia(folder.id, profileId, null) } }),
-            OptionItem(icon = Icons.Outlined.Delete, text = "Delete",
-                containerColor = errorContainer,
-                contentColor = onErrorContainer,
-                onClick = { scope.launch { sheetState.hide(); deleteDialog = true } }),
         ).apply {
             if (onToggleLock != null) add(
                 OptionItem(
