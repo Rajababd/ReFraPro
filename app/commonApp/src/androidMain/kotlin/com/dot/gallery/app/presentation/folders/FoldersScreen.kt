@@ -1001,8 +1001,11 @@ val linkedCollectionIds = remember(collectionReferences) {
                             mosaicGridSizeIndex = rememberMosaicGridSize(),
                             // [run-refrapro-check] Final validation: folder cover scope, media ordering, viewer navigation, and album selection.
                             onMediaClick = { media ->
-                                parentFolderId?.let { folderId ->
-                                    eventHandler.navigate(Screen.MediaViewScreen.idAndFolder(media.id, folderId))
+                                val folderId = currentFolder?.id ?: parentFolderId
+                                if (folderId != null && folderId > 0L) {
+                                    eventHandler.navigate(
+                                        Screen.MediaViewScreen.idAndFolder(media.id, folderId)
+                                    )
                                 }
                             },
                             onSlideshow = { startId ->
@@ -1254,8 +1257,10 @@ val linkedCollectionIds = remember(collectionReferences) {
                             items(albumFolderDestinations, key = { it.id }) { destination ->
                                 TextButton(
                                     onClick = {
-                                        albumToAddToFolder?.let { album ->
-                                            folderViewModel.addAlbumNow(destination.id, profileId, album.id)
+                                        scope.launch {
+                                            albumToAddToFolder?.let { album ->
+                                                folderViewModel.addAlbumNow(destination.id, profileId, album.id)
+                                            }
                                         }
                                         showAlbumFolderDestinationDialog = false
                                         albumToAddToFolder = null
@@ -1950,7 +1955,9 @@ val linkedCollectionIds = remember(collectionReferences) {
                                     modifier = Modifier.fillMaxWidth().padding(vertical = 6.dp),
                                     verticalAlignment = androidx.compose.ui.Alignment.CenterVertically
                                 ) {
-                                    FolderMediaThumbnail(media, emptyMetadataState, eventHandler)
+                                    FolderMediaThumbnail(
+                                        media, emptyMetadataState, eventHandler, parentFolderId ?: 0L
+                                    )
                                     Text(
                                         media.label,
                                         modifier = Modifier.weight(1f).padding(horizontal = 10.dp),
