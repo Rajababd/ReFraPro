@@ -48,6 +48,7 @@ fun <T : Media> T.toEncryptedMedia(bytes: ByteArray): EncryptedMedia {
     )
 }
 
+// [run-refrapro-check] Vault metadata keeps the source capture timestamps for exact restore.
 fun <T : Media> T.toEncryptedMedia2(uuid: Uuid): EncryptedMedia2 {
     return EncryptedMedia2(
         id = id,
