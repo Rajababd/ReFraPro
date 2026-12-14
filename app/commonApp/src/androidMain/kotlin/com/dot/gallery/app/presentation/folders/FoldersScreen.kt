@@ -1209,7 +1209,9 @@ val linkedCollectionIds = remember(collectionReferences) {
                             profileId = profileId,
                             sortMode = folderSortMode,
                             ascending = folderSortAscending,
-                            onFolderClick = { child -> openFolder(child) },
+                            onFolderClick = { child ->
+                                if (folderSelectionMode) toggleFolderSelection(child) else openFolder(child)
+                            },
                             lockedFolderIds = lockedFolderIds,
                             onToggleFolderLock = toggleFolderLock,
                             onSelectMultipleFolder = startFolderMultiSelect,
@@ -1219,6 +1221,9 @@ val linkedCollectionIds = remember(collectionReferences) {
                             onRemoveFolderFromProfile = { child ->
                                 requestFolderProfileAction(child, ProfileTargetAction.REMOVE)
                             },
+                            folderSelectionMode = folderSelectionMode,
+                            selectedFolderIds = selectedFolderIds,
+                            onToggleFolderSelection = toggleFolderSelection,
                             onFolderLongClick = { child ->
                                 folderCoverTarget = child
                             },
@@ -1272,6 +1277,9 @@ val linkedCollectionIds = remember(collectionReferences) {
                         onRemoveFromProfile = { folder ->
                             requestFolderProfileAction(folder, ProfileTargetAction.REMOVE)
                         },
+                        selectionMode = folderSelectionMode,
+                        selectedFolderIds = selectedFolderIds,
+                        onToggleSelection = toggleFolderSelection,
                         lockedFolderIds = lockedFolderIds,
                         profileId = profileId,
                         folderViewModel = folderViewModel,
