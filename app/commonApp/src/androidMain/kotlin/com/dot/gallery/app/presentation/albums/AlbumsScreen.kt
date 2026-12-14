@@ -499,7 +499,7 @@ fun AlbumsScreen(
 
     ProfileTargetSheet(
         visible = showFolderProfileTargetSheet,
-        profiles = profiles.filterNot { it.id == activeProfileId },
+        profiles = profiles,
         action = folderProfileTargetAction,
         initiallySelectedProfileIds = initiallySelectedFolderProfileIds,
         onDismiss = {
