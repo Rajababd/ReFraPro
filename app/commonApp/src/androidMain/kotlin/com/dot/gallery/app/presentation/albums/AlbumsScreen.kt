@@ -84,6 +84,10 @@ import com.dot.gallery.feature.albums.ui.collections.CollectionThumbnailModel
 import com.dot.gallery.feature.albums.ui.collections.AddToCollectionSheet
 import com.dot.gallery.feature.albums.ui.collections.CollectionViewModel
 import com.dot.gallery.feature.albums.ui.folders.FolderViewModel
+import com.dot.gallery.feature.vault.utils.VaultPasswordManager
+import com.dot.gallery.feature.vault.domain.model.VaultAuthType
+import com.dot.gallery.feature.vault.domain.model.VerifyResult
+import kotlin.uuid.Uuid
 import com.dot.gallery.app.presentation.folders.AddToFolderSheet
 import com.dot.gallery.app.presentation.profiles.ProfileViewModel
 import com.dot.gallery.app.presentation.profiles.ProfileTargetSheet
@@ -151,6 +155,7 @@ fun AlbumsScreen(
     val profiles by profileViewModel.profiles.collectAsStateWithLifecycle()
     val activeProfileId by profileViewModel.activeProfileId.collectAsStateWithLifecycle()
     val context = LocalContext.current
+    val scope = rememberCoroutineScope()
     val folderOnlyAlbumIds by remember(context, activeProfileId) {
         context.activeDataStore.data.map { prefs ->
             prefs[stringSetPreferencesKey("folder_only_album_ids_$activeProfileId")]
@@ -160,6 +165,11 @@ fun AlbumsScreen(
     val folderViewModel = injectViewModel<FolderViewModel> { folderViewModel }
     val folders by remember(activeProfileId) { folderViewModel.observeFolders(activeProfileId, null) }
         .collectAsStateWithLifecycle(initialValue = emptyList())
+    val lockedFolderIds by remember(context) {
+        context.activeDataStore.data.map { prefs ->
+            prefs[stringSetPreferencesKey("locked_folder_ids")].orEmpty().mapNotNull(String::toLongOrNull).toSet()
+        }
+    }.collectAsStateWithLifecycle(emptySet())
     var showCreateFolderDialog by rememberSaveable { mutableStateOf(false) }
     var newFolderName by rememberSaveable { mutableStateOf("") }
     var showAddToFolderSheet by rememberSaveable { mutableStateOf(false) }
@@ -169,6 +179,11 @@ fun AlbumsScreen(
     var showFolderProfileTargetSheet by rememberSaveable { mutableStateOf(false) }
     var folderProfileTargetAction by rememberSaveable { mutableStateOf(ProfileTargetAction.ADD) }
     var initiallySelectedFolderProfileIds by remember { mutableStateOf(emptySet<Long>()) }
+    var folderLockTarget by remember { mutableStateOf<FolderEntry?>(null) }
+    var folderLockMode by rememberSaveable { mutableStateOf("SET") }
+    var folderLockPassword by rememberSaveable { mutableStateOf("") }
+    var folderLockConfirm by rememberSaveable { mutableStateOf("") }
+    var folderLockError by rememberSaveable { mutableStateOf("") }
     var pendingFolderCoverId by rememberSaveable { mutableStateOf<Long?>(null) }
     val folderCoverPicker = rememberLauncherForActivityResult(
         contract = PickerActivityContract(mediaType = "image/*", allowMultiple = false)
@@ -215,6 +230,52 @@ fun AlbumsScreen(
         folderProfileTarget = folder
         folderProfileTargetAction = action
         showFolderProfileTargetSheet = true
+    }
+
+    val requestFolderLock: (FolderEntry) -> Unit = { folder ->
+        scope.launch {
+            val credentialId = libraryFolderCredentialUuid(folder.id)
+            folderLockMode = if (folder.id in lockedFolderIds &&
+                VaultPasswordManager.hasCustomPassword(context, credentialId)
+            ) "UNLOCK" else "SET"
+            folderLockTarget = folder
+            folderLockPassword = ""
+            folderLockConfirm = ""
+            folderLockError = ""
+        }
+    }
+    val confirmFolderLock: () -> Unit = {
+        val folder = folderLockTarget
+        if (folder != null) scope.launch {
+            val credentialId = libraryFolderCredentialUuid(folder.id)
+            if (folderLockMode == "SET") {
+                when {
+                    folderLockPassword.length < 4 -> folderLockError = "Use at least 4 characters."
+                    folderLockPassword != folderLockConfirm -> folderLockError = "Passwords do not match."
+                    else -> {
+                        VaultPasswordManager.setPassword(context, credentialId, folderLockPassword, VaultAuthType.PASSWORD)
+                        context.activeDataStore.edit { prefs ->
+                            prefs[stringSetPreferencesKey("locked_folder_ids")] =
+                                prefs[stringSetPreferencesKey("locked_folder_ids")].orEmpty() + folder.id.toString()
+                        }
+                        folderLockTarget = null
+                    }
+                }
+            } else {
+                when (val result = VaultPasswordManager.verifyPassword(context, credentialId, folderLockPassword)) {
+                    VerifyResult.Success -> {
+                        context.activeDataStore.edit { prefs ->
+                            prefs[stringSetPreferencesKey("locked_folder_ids")] =
+                                prefs[stringSetPreferencesKey("locked_folder_ids")].orEmpty() - folder.id.toString()
+                        }
+                        VaultPasswordManager.clearVaultSecrets(context, credentialId)
+                        folderLockTarget = null
+                    }
+                    is VerifyResult.Failed -> folderLockError = "Incorrect password. ${result.attemptsLeft} attempts remaining."
+                    is VerifyResult.LockedOut -> folderLockError = "Try again in ${(result.remainingMs / 1000L).coerceAtLeast(1L)} seconds."
+                }
+            }
+        }
     }
     val confirmFolderProfileAction: (List<Long>) -> Unit = { targetProfileIds ->
         val sourceFolder = folderProfileTarget
@@ -388,6 +449,8 @@ fun AlbumsScreen(
         },
         onAddFolderToProfile = { folder -> requestFolderProfileAction(folder, ProfileTargetAction.ADD) },
         onRemoveFolderFromProfile = { folder -> requestFolderProfileAction(folder, ProfileTargetAction.REMOVE) },
+        lockedFolderIds = lockedFolderIds,
+        onToggleFolderLock = requestFolderLock,
         onAddAlbumsToCollection = { ids ->
             pendingAlbumIds = ids
             showAddToCollectionSheet = true
@@ -467,6 +530,52 @@ fun AlbumsScreen(
                 TextButton(onClick = {
                     showCreateFolderDialog = false
                     newFolderName = ""
+                }) { Text("Cancel") }
+            }
+        )
+    }
+    folderLockTarget?.let { folder ->
+        AlertDialog(
+            onDismissRequest = {
+                folderLockTarget = null
+                folderLockPassword = ""
+                folderLockConfirm = ""
+                folderLockError = ""
+            },
+            title = { Text(if (folderLockMode == "SET") "Set folder password" else "Unlock folder") },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text(folder.name.orEmpty(), style = MaterialTheme.typography.titleSmall)
+                    OutlinedTextField(
+                        value = folderLockPassword,
+                        onValueChange = { folderLockPassword = it; folderLockError = "" },
+                        label = { Text("Password") },
+                        singleLine = true,
+                    )
+                    if (folderLockMode == "SET") {
+                        OutlinedTextField(
+                            value = folderLockConfirm,
+                            onValueChange = { folderLockConfirm = it; folderLockError = "" },
+                            label = { Text("Confirm password") },
+                            singleLine = true,
+                        )
+                    }
+                    if (folderLockError.isNotBlank()) Text(folderLockError, color = MaterialTheme.colorScheme.error)
+                }
+            },
+            confirmButton = {
+                TextButton(
+                    enabled = folderLockPassword.isNotEmpty() &&
+                        (folderLockMode != "SET" || folderLockConfirm.isNotEmpty()),
+                    onClick = confirmFolderLock
+                ) { Text(if (folderLockMode == "SET") "Lock folder" else "Unlock") }
+            },
+            dismissButton = {
+                TextButton(onClick = {
+                    folderLockTarget = null
+                    folderLockPassword = ""
+                    folderLockConfirm = ""
+                    folderLockError = ""
                 }) { Text("Cancel") }
             }
         )
