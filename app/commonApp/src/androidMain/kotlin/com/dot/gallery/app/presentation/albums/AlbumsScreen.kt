@@ -272,7 +272,7 @@ fun AlbumsScreen(
                         folderLockTarget = null
                     }
                     is VerifyResult.Failed -> folderLockError = "Incorrect password. ${result.attemptsLeft} attempts remaining."
-                    is VerifyResult.LockedOut -> folderLockError = "Try again in ${(result.remainingMs / 1000L).coerceAtLeast(1L)} seconds."
+                    is VerifyResult.LockedOut -> folderLockError = "Try again in ${(result.cooldownMs / 1000L).coerceAtLeast(1L)} seconds."
                 }
             }
         }
@@ -689,6 +689,11 @@ private fun FolderEntriesHeader(
             }
         }
     }
+}
+
+private fun libraryFolderCredentialUuid(id: Long): Uuid {
+    val suffix = id.toString(16).takeLast(12).padStart(12, '0')
+    return Uuid.parse("00000005-0000-0000-0000-$suffix")
 }
 
 /** MediaStore files URI model for collection cover thumbnails. */
