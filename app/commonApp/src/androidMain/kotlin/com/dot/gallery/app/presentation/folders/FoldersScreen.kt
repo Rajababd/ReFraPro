@@ -1396,6 +1396,17 @@ val linkedCollectionIds = remember(collectionReferences) {
                 showAlbumProfileTargetSheet = false
             }
         )
+        ProfileTargetSheet(
+            visible = showFolderProfileTargetSheet,
+            profiles = profiles.filterNot { it.id == profileId },
+            action = folderProfileTargetAction,
+            initiallySelectedProfileIds = initiallySelectedFolderProfileIds,
+            onDismiss = {
+                showFolderProfileTargetSheet = false
+                folderProfileTarget = null
+            },
+            onConfirm = confirmFolderProfileAction,
+        )
         AddToFolderSheet(
             visible = showAddToFolderSheet,
             profileId = profileId,
