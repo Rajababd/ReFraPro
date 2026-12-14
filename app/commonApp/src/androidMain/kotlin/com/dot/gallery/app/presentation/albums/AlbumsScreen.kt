@@ -449,6 +449,31 @@ fun AlbumsScreen(
         },
         onAddFolderToProfile = { folder -> requestFolderProfileAction(folder, ProfileTargetAction.ADD) },
         onRemoveFolderFromProfile = { folder -> requestFolderProfileAction(folder, ProfileTargetAction.REMOVE) },
+        onDeleteFolders = { folderIds ->
+            scope.launch {
+                folderIds.distinct().forEach { folderId ->
+                    val key = stringSetPreferencesKey("folder_profile_copies_${activeProfileId}_${folderId}")
+                    val copies = context.activeDataStore.data.first()[key].orEmpty()
+                    val copiedIds = mutableSetOf<Long>()
+                    copies.forEach { value ->
+                        val parts = value.split(':', limit = 2)
+                        val targetId = parts.getOrNull(0)?.toLongOrNull()
+                        val copiedId = parts.getOrNull(1)?.toLongOrNull()
+                        if (targetId != null && copiedId != null) {
+                            copiedIds += copiedId
+                            folderViewModel.deleteFolderTree(copiedId, targetId)
+                        }
+                    }
+                    folderViewModel.deleteFolderTree(folderId, activeProfileId)
+                    context.activeDataStore.edit { prefs ->
+                        prefs[key] = emptySet()
+                        prefs[stringSetPreferencesKey("locked_folder_ids")] =
+                            prefs[stringSetPreferencesKey("locked_folder_ids")].orEmpty() -
+                                (copiedIds + folderId).map(Long::toString).toSet()
+                    }
+                }
+            }
+        },
         lockedFolderIds = lockedFolderIds,
         onToggleFolderLock = requestFolderLock,
         onAddAlbumsToCollection = { ids ->
