@@ -1212,6 +1212,13 @@ val linkedCollectionIds = remember(collectionReferences) {
                             onFolderClick = { child -> openFolder(child) },
                             lockedFolderIds = lockedFolderIds,
                             onToggleFolderLock = toggleFolderLock,
+                            onSelectMultipleFolder = startFolderMultiSelect,
+                            onAddFolderToProfile = { child ->
+                                requestFolderProfileAction(child, ProfileTargetAction.ADD)
+                            },
+                            onRemoveFolderFromProfile = { child ->
+                                requestFolderProfileAction(child, ProfileTargetAction.REMOVE)
+                            },
                             onFolderLongClick = { child ->
                                 folderCoverTarget = child
                             },
@@ -1258,6 +1265,13 @@ val linkedCollectionIds = remember(collectionReferences) {
                         },
                         onSetCover = { folderCoverTarget = it },
                         onToggleLock = toggleFolderLock,
+                        onSelectMultiple = startFolderMultiSelect,
+                        onAddToProfile = { folder ->
+                            requestFolderProfileAction(folder, ProfileTargetAction.ADD)
+                        },
+                        onRemoveFromProfile = { folder ->
+                            requestFolderProfileAction(folder, ProfileTargetAction.REMOVE)
+                        },
                         lockedFolderIds = lockedFolderIds,
                         profileId = profileId,
                         folderViewModel = folderViewModel,
