@@ -259,7 +259,6 @@ fun FolderAlbumsViewContent(
     sortMode: String = "NAME",
     ascending: Boolean = true,
     onFolderClick: (FolderEntry) -> Unit = {},
-    onFolderLongClick: (FolderEntry) -> Unit = {},
     onSetFolderCover: ((FolderEntry) -> Unit)? = null,
     lockedFolderIds: Set<Long> = emptySet(),
     onToggleFolderLock: ((FolderEntry) -> Unit)? = null,
@@ -368,6 +367,7 @@ fun FolderAlbumsViewContent(
                                 if (folderSelectionMode) onToggleFolderSelection?.invoke(entry.folder)
                                 else onFolderClick(entry.folder)
                             },
+                            onSetCover = onSetFolderCover?.let { callback -> { callback(entry.folder) } },
                             onSetCover = onSetFolderCover?.let { callback -> { callback(entry.folder) } },
                             isLocked = entry.folder.id in lockedFolderIds,
                             onToggleLock = onToggleFolderLock?.let { callback -> { callback(entry.folder) } },

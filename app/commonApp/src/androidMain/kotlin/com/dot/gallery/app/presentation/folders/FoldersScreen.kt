@@ -18,6 +18,9 @@ import com.dot.gallery.feature.vault.domain.model.VerifyResult
 import com.dot.gallery.feature.vault.domain.model.VaultAuthType
 import kotlin.uuid.Uuid
 import androidx.activity.compose.BackHandler
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LocalLifecycleOwner
+import androidx.lifecycle.compose.currentStateAsState
 import com.dot.gallery.core.ui.util.rememberActivityResult
 import com.dot.gallery.core.util.SdkCompat
 import androidx.compose.animation.AnimatedContentScope
@@ -229,7 +232,6 @@ fun FoldersScreen(
     var folderDisplayMode by rememberSaveable { mutableStateOf("GRID") }
     var showCreateDialog by rememberSaveable { mutableStateOf(false) }
     var showDeleteDialog by remember { mutableStateOf<FolderEntry?>(null) }
-    var folderCoverTarget by remember { mutableStateOf<FolderEntry?>(null) }
     var pendingFolderCoverId by rememberSaveable { mutableStateOf<Long?>(null) }
     var folderOnlyMediaTarget by remember { mutableStateOf<UriMedia?>(null) }
     // Long-press on folder media uses this same scoped-only visibility action in grid and album views.
@@ -411,24 +413,6 @@ fun FoldersScreen(
 
     val folders by remember(profileId, parentFolderId) {
         folderViewModel.observeFolders(profileId, parentFolderId)
-    }.collectAsStateWithLifecycle(initialValue = emptyList())
-    val folderCoverCandidates by remember(
-        folderCoverTarget?.id, folderCoverTarget?.includeDescendantMedia, profileId, folderMediaSort
-    ) {
-        folderCoverTarget?.let { target ->
-            folderViewModel.observeRecursiveMedia(target.id, profileId)
-                .map { occurrences ->
-                    val scoped = if (target.includeDescendantMedia) occurrences
-                    else occurrences.filter { it.folderId == target.id }
-                    val media = scoped.map { it.media }.distinctBy { it.id }
-                    val sorted = when (folderMediaSort.kind) {
-                        FilterKind.DATE, FilterKind.DATE_MODIFIED -> media.sortedBy { it.timestamp }
-                        FilterKind.NAME -> media.sortedBy { it.label.lowercase() }
-                        FilterKind.CUSTOM -> media
-                    }
-                    if (folderMediaSort.orderType == OrderType.Descending) sorted.reversed() else sorted
-                }
-        } ?: kotlinx.coroutines.flow.flowOf(emptyList())
     }.collectAsStateWithLifecycle(initialValue = emptyList())
     val currentFolder by remember(parentFolderId, profileId) {
         parentFolderId?.let { folderViewModel.observeFolder(it, profileId) }
@@ -855,7 +839,6 @@ val linkedCollectionIds = remember(collectionReferences) {
 
     LaunchedEffect(profileId) {
         mediaSelector.clearSelection()
-        folderCoverTarget = null
         parentFolderId = initialFolderId
         parentFolderName = null
         folderNavigationStack = emptyList()
@@ -918,7 +901,12 @@ val linkedCollectionIds = remember(collectionReferences) {
         }
     }
 
-    BackHandler(enabled = folderSelectionMode || parentFolderId != null) {
+    val lifecycleOwner = LocalLifecycleOwner.current
+    val lifecycleState by lifecycleOwner.lifecycle.currentStateAsState()
+
+    BackHandler(
+        enabled = lifecycleState == Lifecycle.State.RESUMED && (folderSelectionMode || parentFolderId != null)
+    ) {
         if (folderSelectionMode) {
             folderSelectionMode = false
             selectedFolderIds = emptySet()
@@ -1150,7 +1138,7 @@ val linkedCollectionIds = remember(collectionReferences) {
                             // [run-refrapro-check] Final validation: folder cover scope, media ordering, viewer navigation, and album selection.
                             // Route taps with the current folder id; NavigationComp retains a stable viewer state while folder flows emit.
                             onMediaClick = { media ->
-                                val folderId = currentFolder?.id ?: parentFolderId
+                                val folderId = parentFolderId
                                 if (folderId != null && folderId > 0L) {
                                     eventHandler.navigate(
                                         Screen.MediaViewScreen.idAndFolder(media.id, folderId)
@@ -1287,8 +1275,9 @@ val linkedCollectionIds = remember(collectionReferences) {
                             folderSelectionMode = folderSelectionMode,
                             selectedFolderIds = selectedFolderIds,
                             onToggleFolderSelection = toggleFolderSelection,
-                            onFolderLongClick = { child ->
-                                folderCoverTarget = child
+                            onSetFolderCover = { child ->
+                                pendingFolderCoverId = child.id
+                                folderCoverPicker.launch(null)
                             },
                             modifier = Modifier.fillMaxWidth(),
                             showDetailTopBar = false,
@@ -2035,6 +2024,15 @@ val linkedCollectionIds = remember(collectionReferences) {
                                 folderOnlyMediaSheetState.hide()
                             }
                         }
+                    ),
+                    OptionItem(
+                        icon = Icons.Outlined.Add,
+                        text = "Select multiple",
+                        onClick = {
+                            folderOnlyMediaTarget?.let { mediaSelector.addToSelection(listOf(it.id)) }
+                            folderOnlyMediaTarget = null
+                            scope.launch { folderOnlyMediaSheetState.hide() }
+                        }
                     )
                 ).toMutableStateList()
             }
@@ -2046,57 +2044,6 @@ val linkedCollectionIds = remember(collectionReferences) {
             }
         }
     )
-
-    folderCoverTarget?.let { target ->
-        AlertDialog(
-            onDismissRequest = { folderCoverTarget = null },
-            title = { Text("Choose folder cover") },
-            text = {
-                if (folderCoverCandidates.isEmpty()) {
-                    Text("This folder has no visible photos or videos to use as a cover.")
-                } else {
-                    LazyColumn {
-                        items(folderCoverCandidates, key = { it.id }) { media ->
-                            Row(
-                                modifier = Modifier.fillMaxWidth().clickable {
-                                    folderViewModel.setFolderCoverMedia(target.id, profileId, media.id)
-                                    folderCoverTarget = null
-                                }.padding(vertical = 6.dp),
-                                verticalAlignment = androidx.compose.ui.Alignment.CenterVertically
-                            ) {
-                                MediaImage(
-                                    modifier = Modifier.size(64.dp),
-                                    media = media,
-                                    metadataState = emptyMetadataState,
-                                    aspectRatio = 1f,
-                                    canClick = { true },
-                                    onMediaClick = {
-                                        folderViewModel.setFolderCoverMedia(target.id, profileId, media.id)
-                                        folderCoverTarget = null
-                                    },
-                                    onItemSelect = {},
-                                )
-                                Text(media.label, modifier = Modifier.weight(1f).padding(horizontal = 10.dp), maxLines = 1)
-                                if (target.coverMediaId == media.id) {
-                                    Icon(Icons.Outlined.CheckCircle, contentDescription = "Current cover",
-                                        tint = MaterialTheme.colorScheme.primary)
-                                }
-                            }
-                        }
-                    }
-                }
-            },
-            confirmButton = {
-                TextButton(onClick = {
-                    folderViewModel.setFolderCoverMedia(target.id, profileId, null)
-                    folderCoverTarget = null
-                }) { Text("Use automatic cover") }
-            },
-            dismissButton = {
-                TextButton(onClick = { folderCoverTarget = null }) { Text("Cancel") }
-            }
-        )
-    }
 
     if (showAlbumDialog && parentFolderId != null) {
         val linkedIds = albumReferences.mapNotNull { it.albumId }.toSet()
@@ -2592,6 +2539,15 @@ private fun FolderMediaItems(
                         }
                         actionSheetState.hide()
                     }
+                }
+            ),
+            OptionItem(
+                icon = Icons.Outlined.Add,
+                text = "Select multiple",
+                onClick = {
+                    actionTarget?.second?.let { selector.addToSelection(listOf(it.id)) }
+                    actionTarget = null
+                    scope.launch { actionSheetState.hide() }
                 }
             )
         ).toMutableStateList()
