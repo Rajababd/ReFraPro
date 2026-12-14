@@ -368,7 +368,6 @@ fun FolderAlbumsViewContent(
                                 else onFolderClick(entry.folder)
                             },
                             onSetCover = onSetFolderCover?.let { callback -> { callback(entry.folder) } },
-                            onSetCover = onSetFolderCover?.let { callback -> { callback(entry.folder) } },
                             isLocked = entry.folder.id in lockedFolderIds,
                             onToggleLock = onToggleFolderLock?.let { callback -> { callback(entry.folder) } },
                             onSelectMultiple = onSelectMultipleFolder?.let { callback -> { callback(entry.folder) } },
