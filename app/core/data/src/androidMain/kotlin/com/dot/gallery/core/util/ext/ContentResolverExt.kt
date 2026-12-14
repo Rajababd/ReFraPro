@@ -378,9 +378,7 @@ suspend fun ContentResolver.saveVideo(
         put(MediaStore.MediaColumns.MIME_TYPE, mimeType)
         put(
             MediaStore.MediaColumns.RELATIVE_PATH,
-            if (relativePath.contains("DCIM") || relativePath.contains("Movies"))
-                relativePath
-            else Environment.DIRECTORY_MOVIES + "/Edited"
+            relativePath.ifBlank { Environment.DIRECTORY_MOVIES + "/Restored" }
         )
     }
 ) { out ->
@@ -403,9 +401,7 @@ suspend fun ContentResolver.saveRawImage(
         put(MediaStore.MediaColumns.MIME_TYPE, mimeType)
         put(
             MediaStore.MediaColumns.RELATIVE_PATH,
-            if (relativePath.contains("DCIM") || relativePath.contains("Pictures"))
-                relativePath
-            else Environment.DIRECTORY_PICTURES + "/Restored"
+            relativePath.ifBlank { Environment.DIRECTORY_PICTURES + "/Restored" }
         )
     }
 ) { out ->
@@ -424,9 +420,7 @@ suspend fun ContentResolver.saveRawStream(
         put(MediaStore.MediaColumns.MIME_TYPE, mimeType)
         put(
             MediaStore.MediaColumns.RELATIVE_PATH,
-            if (relativePath.contains("DCIM") || relativePath.contains("Pictures"))
-                relativePath
-            else Environment.DIRECTORY_PICTURES + "/Restored"
+            relativePath.ifBlank { Environment.DIRECTORY_PICTURES + "/Restored" }
         )
     }
 ) { out ->
@@ -445,9 +439,7 @@ suspend fun ContentResolver.saveVideoStream(
         put(MediaStore.MediaColumns.MIME_TYPE, mimeType)
         put(
             MediaStore.MediaColumns.RELATIVE_PATH,
-            if (relativePath.contains("DCIM") || relativePath.contains("Movies"))
-                relativePath
-            else Environment.DIRECTORY_MOVIES + "/Edited"
+            relativePath.ifBlank { Environment.DIRECTORY_MOVIES + "/Restored" }
         )
     }
 ) { out ->
