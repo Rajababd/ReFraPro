@@ -1291,7 +1291,7 @@ class MediaRepositoryImpl(
                         runCatching {
                             context.restoreMediaTimestamp(restoredUri, media.mimeType, media.timestamp)
                         }.onFailure { error ->
-                            printWarning(TAG, "Could not restore modified timestamp for ${media.label}: ${error.message}")
+                            printWarning("Could not restore modified timestamp for ${media.label}: ${error.message}")
                         }
                     }
                     val deleted = if (restored) encFile.delete() else false
