@@ -11,6 +11,7 @@ on:
       - app/core/data/src/androidMain/kotlin/com/dot/gallery/core/encryption/EncryptedPreferencesSerializer.kt
       - app/commonApp/src/androidMain/kotlin/com/dot/gallery/app/presentation/folders/FoldersScreen.kt
       - app/feature/albums/src/commonMain/kotlin/com/dot/gallery/feature/albums/ui/AlbumsContent.kt
+      - app/core/data/src/androidMain/kotlin/com/dot/gallery/data/repository/MediaRepositoryImpl.kt
 
 permissions:
   contents: read
