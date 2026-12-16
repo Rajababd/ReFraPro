@@ -219,6 +219,7 @@ class MockedMediaHandler: MediaHandler {
     override fun getClassifiedMediaThumbnailByCategory(category: String): Flow<ClassifiedMedia?> = emptyFlow()
     override suspend fun deleteAlbumThumbnail(albumId: Long) = Unit
     override suspend fun updateAlbumThumbnail(albumId: Long, newThumbnail: Uri) = Unit
+    override fun getAlbumThumbnailUri(albumId: Long): Flow<Uri?> = emptyFlow()
     override fun hasAlbumThumbnail(albumId: Long): Flow<Boolean> = emptyFlow()
     override suspend fun collectMetadataFor(media: Media) = Unit
     override suspend fun <T : Media> addMedia(vault: Vault, media: T) = Unit
