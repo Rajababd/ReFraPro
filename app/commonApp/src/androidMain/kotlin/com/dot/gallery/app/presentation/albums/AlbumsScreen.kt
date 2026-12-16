@@ -739,6 +739,7 @@ private val collectionThumbnailModel: CollectionThumbnailModel = { thumbnailMedi
 @Composable
 internal fun rememberAlbumThumbnailActions(): AlbumThumbnailActions {
     val handler = LocalMediaHandler.current
+    val context = LocalContext.current
     val scope = rememberCoroutineScope()
     val pendingThumbnailAlbum = remember { mutableStateOf<Album?>(null) }
     val pickerLauncher = rememberLauncherForActivityResult(
@@ -750,8 +751,16 @@ internal fun rememberAlbumThumbnailActions(): AlbumThumbnailActions {
         val album = pendingThumbnailAlbum.value
         pendingThumbnailAlbum.value = null
         scope.launch {
-            val newThumbnailUri = uriList.map { it.toUri() }.firstOrNull()
+            val newThumbnailUri = uriList.firstOrNull()?.toUri()
             if (album != null && newThumbnailUri != null) {
+                // The picker may return a temporary content grant. Keep read access so the
+                // custom cover remains renderable after the picker activity has closed/restarted.
+                runCatching {
+                    context.contentResolver.takePersistableUriPermission(
+                        newThumbnailUri,
+                        android.content.Intent.FLAG_GRANT_READ_URI_PERMISSION
+                    )
+                }
                 handler.updateAlbumThumbnail(album.id, newThumbnailUri)
             } else if (album != null) {
                 printError("No thumbnail selected for album: ${album.label}")
