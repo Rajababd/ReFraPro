@@ -1255,19 +1255,23 @@ val linkedCollectionIds = remember(collectionReferences) {
                                     showAlbumFolderDestinationDialog = true
                                 }
                             },
-                            onShowOnlyInFolder = if (album.id in folderOnlyAlbumIds) null else { album ->
-                                scope.launch {
-                                    context.activeDataStore.edit { prefs ->
-                                        val key = stringSetPreferencesKey("folder_only_album_ids_$profileId")
-                                        prefs[key] = prefs[key].orEmpty() + album.id.toString()
+                            onShowOnlyInFolder = { album ->
+                                if (album.id !in folderOnlyAlbumIds) {
+                                    scope.launch {
+                                        context.activeDataStore.edit { prefs ->
+                                            val key = stringSetPreferencesKey("folder_only_album_ids_$profileId")
+                                            prefs[key] = prefs[key].orEmpty() + album.id.toString()
+                                        }
                                     }
                                 }
                             },
-                            onShowInAlbums = if (album.id !in folderOnlyAlbumIds) null else { album ->
-                                scope.launch {
-                                    context.activeDataStore.edit { prefs ->
-                                        val key = stringSetPreferencesKey("folder_only_album_ids_$profileId")
-                                        prefs[key] = prefs[key].orEmpty() - album.id.toString()
+                            onShowInAlbums = { album ->
+                                if (album.id in folderOnlyAlbumIds) {
+                                    scope.launch {
+                                        context.activeDataStore.edit { prefs ->
+                                            val key = stringSetPreferencesKey("folder_only_album_ids_$profileId")
+                                            prefs[key] = prefs[key].orEmpty() - album.id.toString()
+                                        }
                                     }
                                 }
                             },
