@@ -141,6 +141,7 @@ import com.dot.gallery.core.presentation.components.OptionSheet
 import com.dot.gallery.core.presentation.components.SelectionSheet
 import com.dot.gallery.core.presentation.components.SelectionBarColumn
 import androidx.compose.material.icons.outlined.Folder
+import androidx.compose.material.icons.outlined.Delete
 import com.dot.gallery.data.model.MediaMetadataState
 import com.dot.gallery.domain.model.UriMedia
 import com.dot.gallery.domain.model.MediaState
@@ -248,7 +249,18 @@ fun FoldersScreen(
         contract = PickerActivityContract(mediaType = "image/*", allowMultiple = false)
     ) { selectedUris ->
         val selectedMediaId = selectedUris.firstOrNull()?.let { selectedUri ->
-            runCatching { Uri.parse(selectedUri).lastPathSegment?.toLongOrNull() }.getOrNull()
+            val uri = Uri.parse(selectedUri)
+            // Picker results are not guaranteed to end in a numeric MediaStore ID
+            // (for example, document-provider URIs). Resolve the actual row instead.
+            runCatching {
+                context.contentResolver.query(
+                    uri,
+                    arrayOf(MediaStore.Images.Media._ID),
+                    null,
+                    null,
+                    null
+                )?.use { cursor -> if (cursor.moveToFirst()) cursor.getLong(0) else null }
+            }.getOrNull() ?: runCatching { ContentUris.parseId(uri) }.getOrNull()
         }
         val targetFolderId = pendingFolderCoverId
         if (targetFolderId != null && selectedMediaId != null) {
@@ -2778,6 +2790,18 @@ private fun FolderRow(
                 icon = Icons.Outlined.Folder,
                 text = "Remove from profile",
                 onClick = { scope.launch { sheetState.hide(); onRemoveFromProfile() } }
+            ),
+            OptionItem(
+                icon = Icons.Outlined.Delete,
+                text = "Delete folder",
+                containerColor = errorContainer,
+                contentColor = onErrorContainer,
+                onClick = {
+                    scope.launch {
+                        sheetState.hide()
+                        onDelete()
+                    }
+                }
             )
         ).toMutableStateList()
     }
