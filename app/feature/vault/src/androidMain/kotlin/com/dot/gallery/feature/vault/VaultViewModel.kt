@@ -37,6 +37,8 @@ import kotlinx.coroutines.flow.stateIn
 import android.os.Environment
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import kotlin.uuid.Uuid
 import javax.inject.Inject
 import com.dot.gallery.core.logging.printError
@@ -78,6 +80,9 @@ open class VaultViewModel @Inject constructor(
             .stateIn(viewModelScope, SharingStarted.Eagerly, Constants.WEEKLY_DATE_FORMAT)
 
     val currentVault = MutableStateFlow<Vault?>(null)
+
+    // Serialize restores so multi-selection cannot race while writing MediaStore entries.
+    private val restoreMutex = Mutex()
 
     // User-facing message flow for snackbar / toast feedback (multicast, no replay)
     private val _userMessage = MutableSharedFlow<String>(extraBufferCapacity = 10)
@@ -281,13 +286,16 @@ open class VaultViewModel @Inject constructor(
 
     fun restoreMedia(vault: Vault, media: UriMedia, onSuccess: () -> Unit) {
         viewModelScope.launch(Dispatchers.IO) {
-            val outcome = vaultRuntime.runVaultOp(
-                operation = VaultOp.DECRYPT,
-                media = listOf(media.uri),
-                vault = vault,
-                uniqueKey = "restore_${vault.uuid}_${media.id}_${System.currentTimeMillis()}"
-            )
-            if (outcome is VaultOpOutcome.Succeeded) {
+            // Restore the selected encrypted file directly. This avoids routing a single-item
+            // decrypt action through the generic batch worker's URI matching/preflight path.
+            val restored = restoreMutex.withLock {
+                runCatching { repository.restoreMedia(vault, media) }
+                    .onFailure { error ->
+                        printError("Failed to decrypt vault media ${media.label}: ${error.message}")
+                    }
+                    .getOrDefault(false)
+            }
+            if (restored) {
                 val restoredPath = if (media.mimeType.startsWith("video"))
                     Environment.DIRECTORY_MOVIES + "/Restored"
                 else
@@ -296,6 +304,8 @@ open class VaultViewModel @Inject constructor(
                     getString(Res.string.vault_restored_to, 1, restoredPath)
                 )
                 withContext(Dispatchers.Main) { onSuccess() }
+            } else {
+                _userMessage.emit("Could not decrypt ${media.label}. The encrypted item was kept in the vault.")
             }
         }
     }
