@@ -1,3 +1,4 @@
+# [run-refrapro-check] Compile folder cover, vault restore, and metadata preservation fixes.
 name: ReFraPro Optimized ARM64 APK
 
 on:
