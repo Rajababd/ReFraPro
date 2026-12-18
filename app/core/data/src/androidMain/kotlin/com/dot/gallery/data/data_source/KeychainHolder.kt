@@ -12,6 +12,7 @@ import com.dot.gallery.domain.model.Vault
 import com.dot.gallery.domain.model.VaultInfo
 import com.dot.gallery.domain.util.toKotlinByteArray
 import com.dot.gallery.core.logging.printError
+import com.dot.gallery.core.logging.printWarning
 import java.io.ByteArrayOutputStream
 import java.io.DataInputStream
 import java.io.DataOutputStream
@@ -92,23 +93,27 @@ class KeychainHolder @Inject constructor(
 
             if (transferable) {
                 val dkFile = dataKeyFile(vault)
-                if (!dkFile.exists() || force) {
-                    val dk = generateDataKey()
-                    // Store encrypted with MasterKey for local-at-rest protection
-                    EncryptedFile.Builder(
-                        context,
-                        dkFile,
-                        masterKey,
-                        AES256_GCM_HKDF_4KB
-                    ).build().openFileOutput().use { it.write(dk) }
-                    val meta = VaultInfo(
-                        version = 1,
-                        transferable = true,
-                        dkHash = dk.sha256Base64(),
-                        uuid = vault.uuid.toString()
-                    )
-                    vaultInfoFile(vault).writeText(meta.toKotlinByteArray().decodeToString())
+                val dk = if (dkFile.exists() && !force) {
+                    EncryptedFile.Builder(context, dkFile, masterKey, AES256_GCM_HKDF_4KB)
+                        .build().openFileInput().use { it.readBytes() }
+                } else {
+                    generateDataKey().also { newKey ->
+                        // Store encrypted with MasterKey for local-at-rest protection.
+                        EncryptedFile.Builder(context, dkFile, masterKey, AES256_GCM_HKDF_4KB)
+                            .build().openFileOutput().use { it.write(newKey) }
+                    }
                 }
+                require(dk.size == 32) { "Invalid vault data-key length" }
+                // Always write metadata. If the key file survived but info.vault did not,
+                // reconstruct metadata from the existing key instead of silently leaving
+                // the vault non-transferable or generating a different key.
+                val meta = VaultInfo(
+                    version = 1,
+                    transferable = true,
+                    dkHash = dk.sha256Base64(),
+                    uuid = vault.uuid.toString()
+                )
+                vaultInfoFile(vault).writeText(meta.toKotlinByteArray().decodeToString())
             } else {
                 // Non-transferable path: keep previous encrypted info object
                 writeVaultInfo(vault)
@@ -169,15 +174,44 @@ class KeychainHolder @Inject constructor(
 
     /** Load raw DK (only for transferable vault). */
     fun loadDataKey(vault: Vault): ByteArray? {
-        if (!isTransferable(vault)) return null
         val file = dataKeyFile(vault)
-        if (!file.exists()) return null
-        return EncryptedFile.Builder(
-            context,
-            file,
-            masterKey,
-            AES256_GCM_HKDF_4KB
-        ).build().openFileInput().use { it.readBytes() }
+        if (!file.exists()) {
+            printWarning("VAULT_KEY_FILE_MISSING vault=${vault.uuid}")
+            return null
+        }
+        val info = readVaultInfo(vault)
+        if (info != null && (!info.transferable || info.uuid != vault.uuid.toString())) {
+            printWarning("VAULT_KEY_INFO_INVALID vault=${vault.uuid} transferable=${info.transferable} infoUuid=${info.uuid}")
+            return null
+        }
+        val dk = runCatching {
+            EncryptedFile.Builder(context, file, masterKey, AES256_GCM_HKDF_4KB)
+                .build().openFileInput().use { it.readBytes() }
+        }.onFailure { error ->
+            printError(TAG, "Failed to load vault data key ${vault.uuid}", error)
+        }.getOrNull() ?: return null
+        if (dk.size != 32) {
+            printWarning("VAULT_KEY_INVALID_LENGTH vault=${vault.uuid} bytes=${dk.size}")
+            return null
+        }
+        if (info != null && info.dkHash.isNotBlank() && info.dkHash != dk.sha256Base64()) {
+            printWarning("VAULT_KEY_HASH_MISMATCH vault=${vault.uuid}")
+            return null
+        }
+        if (info == null) {
+            runCatching {
+                val repaired = VaultInfo(
+                    version = 1,
+                    transferable = true,
+                    dkHash = dk.sha256Base64(),
+                    uuid = vault.uuid.toString()
+                )
+                vaultInfoFile(vault).writeText(repaired.toKotlinByteArray().decodeToString())
+            }.onFailure { error ->
+                printWarning("VAULT_KEY_INFO_REPAIR_FAILED vault=${vault.uuid} error=${error.message}")
+            }
+        }
+        return dk
     }
 
     /** Export base64 DK for user backup (only if transferable). */
