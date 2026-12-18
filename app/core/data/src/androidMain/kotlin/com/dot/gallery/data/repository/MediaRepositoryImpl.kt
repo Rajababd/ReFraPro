@@ -2251,16 +2251,26 @@ class MediaRepositoryImpl(
         profileId: Long,
         mediaId: Long?
     ): Boolean {
-        if (!folderEntryDao.belongsToProfile(folderId, profileId)) return false
+        if (!folderEntryDao.belongsToProfile(folderId, profileId)) {
+            printWarning("FOLDER_COVER_UPDATE_REJECTED folderId=$folderId profileId=$profileId reason=folder_not_in_profile")
+            return false
+        }
         if (mediaId != null && profileId != Profile.ALL_PHOTOS_ID &&
             !folderEntryDao.isMediaAvailableToProfile(profileId, mediaId)
-        ) return false
-        return folderEntryDao.updateFolderCover(
+        ) {
+            printWarning("FOLDER_COVER_UPDATE_REJECTED folderId=$folderId profileId=$profileId mediaId=$mediaId reason=media_not_in_profile")
+            return false
+        }
+        val updatedRows = folderEntryDao.updateFolderCover(
             folderId,
             profileId,
             mediaId,
             kotlin.time.Clock.System.now().toEpochMilliseconds()
-        ) > 0
+        )
+        if (updatedRows == 0) {
+            printWarning("FOLDER_COVER_UPDATE_REJECTED folderId=$folderId profileId=$profileId mediaId=$mediaId reason=folder_row_not_updated")
+        }
+        return updatedRows > 0
     }
 
     override suspend fun deleteFolderTree(folderId: Long, profileId: Long): Boolean =
