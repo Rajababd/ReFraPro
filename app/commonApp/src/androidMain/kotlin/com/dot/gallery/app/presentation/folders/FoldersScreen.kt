@@ -12,6 +12,8 @@ import androidx.datastore.preferences.core.edit
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import com.dot.gallery.core.activeDataStore
+import com.dot.gallery.core.logging.printInfo
+import com.dot.gallery.core.logging.printWarning
 import com.dot.gallery.feature.vault.utils.VaultPasswordManager
 import com.dot.gallery.feature.vault.utils.rememberBiometricState
 import com.dot.gallery.feature.vault.domain.model.VerifyResult
@@ -248,10 +250,10 @@ fun FoldersScreen(
     val folderCoverPicker = rememberLauncherForActivityResult(
         contract = PickerActivityContract(mediaType = "image/*", allowMultiple = false)
     ) { selectedUris ->
-        val selectedMediaId = selectedUris.firstOrNull()?.let { selectedUri ->
-            val uri = Uri.parse(selectedUri)
-            // Picker results are not guaranteed to end in a numeric MediaStore ID
-            // (for example, document-provider URIs). Resolve the actual row instead.
+        val selectedUriText = selectedUris.firstOrNull()
+        val selectedUri = selectedUriText?.let(Uri::parse)
+        val selectedMediaId = selectedUri?.let { uri ->
+            // Resolve the actual MediaStore row; document-provider IDs are not MediaStore IDs.
             runCatching {
                 context.contentResolver.query(
                     uri,
@@ -264,7 +266,18 @@ fun FoldersScreen(
         }
         val targetFolderId = pendingFolderCoverId
         if (targetFolderId != null && selectedMediaId != null) {
-            folderViewModel.setFolderCoverMedia(targetFolderId, profileId, selectedMediaId)
+            folderViewModel.setFolderCoverMedia(targetFolderId, profileId, selectedMediaId) { updated ->
+                if (updated) {
+                    printInfo("FOLDER_COVER_UPDATE_SUCCESS folderId=$targetFolderId profileId=$profileId mediaId=$selectedMediaId")
+                } else {
+                    printWarning("FOLDER_COVER_UPDATE_REJECTED folderId=$targetFolderId profileId=$profileId mediaId=$selectedMediaId")
+                }
+            }
+        } else {
+            printWarning(
+                "FOLDER_COVER_PICK_FAILED folderId=$targetFolderId profileId=$profileId " +
+                    "uri=$selectedUriText resolvedMediaId=$selectedMediaId"
+            )
         }
         pendingFolderCoverId = null
     }
@@ -2724,7 +2737,12 @@ private fun FolderRow(
         }
         if (mediaSort.orderType == OrderType.Descending) sorted.reversed() else sorted
     }
-    val cover = orderedMedia.firstOrNull { it.id == folder.coverMediaId } ?: orderedMedia.firstOrNull()
+    val persistedCover by remember(folder.coverMediaId) {
+        folderViewModel.observeCoverMedia(folder.coverMediaId)
+    }.collectAsStateWithLifecycle(initialValue = null)
+    val cover = orderedMedia.firstOrNull { it.id == folder.coverMediaId }
+        ?: persistedCover
+        ?: orderedMedia.firstOrNull()
 
 
     val errorContainer = MaterialTheme.colorScheme.errorContainer
