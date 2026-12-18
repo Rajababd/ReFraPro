@@ -1401,7 +1401,7 @@ class MediaRepositoryImpl(
                             val relinked = runCatching {
                                 relinkRestoredMediaReferences(media.id, newMediaId)
                             }.onFailure { error ->
-                                printError("VAULT_DECRYPT_MEDIA_ID_RELINK_FAILED oldMediaId=${media.id} newMediaId=$newMediaId", error)
+                                printError(TAG, "VAULT_DECRYPT_MEDIA_ID_RELINK_FAILED oldMediaId=${media.id} newMediaId=$newMediaId", error)
                             }.isSuccess
                             if (!relinked) {
                                 runCatching { contentResolver.delete(restoredUri, null, null) }
@@ -1435,7 +1435,12 @@ class MediaRepositoryImpl(
                     val resolvedRestoredMediaId = restoredMediaId
                     if (restoredUri != null && resolvedRestoredMediaId != null) {
                         runCatching {
-                            val restoredMedia = Media.createFromUri(context, restoredUri) as? UriMedia
+                            val restoredMedia = MediaUriFlow(
+                                contentResolver = contentResolver,
+                                uris = listOf(restoredUri),
+                                onlyMatchingUris = true,
+                                includeTrashed = true
+                            ).flowData().firstOrNull()?.firstOrNull()
                             if (restoredMedia != null) {
                                 database.getMediaDao().addMediaList(listOf(restoredMedia))
                                 if (restoredMedia.albumID != media.albumID) {
