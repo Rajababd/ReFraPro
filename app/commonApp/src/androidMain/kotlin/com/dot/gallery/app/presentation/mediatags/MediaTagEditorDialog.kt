@@ -6,6 +6,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.weight
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
@@ -48,6 +49,10 @@ fun MediaTagEditorDialog(
     }
     val assignmentCounts by assignmentFlow.collectAsStateWithLifecycle(initialValue = emptyMap())
     var newName by remember(visible) { mutableStateOf("") }
+    var editingTagId by remember(visible) { mutableStateOf<Long?>(null) }
+    var editingTagName by remember(visible) { mutableStateOf("") }
+    var editingTagError by remember(visible) { mutableStateOf<String?>(null) }
+    var deletingTagId by remember(visible) { mutableStateOf<Long?>(null) }
     val scope = rememberCoroutineScope()
     var createPrivate by remember(visible, profileId) {
         mutableStateOf(profileId != Profile.ALL_PHOTOS_ID)
@@ -68,7 +73,10 @@ fun MediaTagEditorDialog(
                 tags.forEach { tag ->
                     val assignedCount = assignmentCounts[tag.id] ?: 0
                     val checked = assignedCount > 0
-                    Row(modifier = Modifier.fillMaxWidth()) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(4.dp)
+                    ) {
                         Checkbox(
                             checked = checked,
                             onCheckedChange = { enabled ->
@@ -76,7 +84,7 @@ fun MediaTagEditorDialog(
                                 else viewModel.removeTags(mediaIds, listOf(tag.id), profileId)
                             }
                         )
-                        Column(modifier = Modifier.padding(top = 10.dp)) {
+                        Column(modifier = Modifier.weight(1f).padding(top = 10.dp)) {
                             Text(tag.name)
                             Text(
                                 buildString {
@@ -89,6 +97,14 @@ fun MediaTagEditorDialog(
                                 style = MaterialTheme.typography.labelSmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant
                             )
+                        }
+                        Column {
+                            TextButton(onClick = {
+                                editingTagId = tag.id
+                                editingTagName = tag.name
+                                editingTagError = null
+                            }) { Text("Rename") }
+                            TextButton(onClick = { deletingTagId = tag.id }) { Text("Delete") }
                         }
                     }
                 }
@@ -133,4 +149,81 @@ fun MediaTagEditorDialog(
         },
         dismissButton = { TextButton(onClick = onDismiss) { Text("Done") } }
     )
+    editingTagId?.let { tagId ->
+        AlertDialog(
+            onDismissRequest = {
+                editingTagId = null
+                editingTagError = null
+            },
+            title = { Text("Rename tag") },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    OutlinedTextField(
+                        value = editingTagName,
+                        onValueChange = { editingTagName = it; editingTagError = null },
+                        singleLine = true,
+                        label = { Text("Tag name") }
+                    )
+                    editingTagError?.let { error ->
+                        Text(error, color = MaterialTheme.colorScheme.error)
+                    }
+                }
+            },
+            confirmButton = {
+                TextButton(
+                    enabled = editingTagName.trim().isNotEmpty(),
+                    onClick = {
+                        scope.launch {
+                            val renamed = runCatching {
+                                viewModel.renameTag(tagId, editingTagName)
+                            }.getOrDefault(false)
+                            if (renamed) {
+                                editingTagId = null
+                                editingTagError = null
+                            } else {
+                                editingTagError = "Name is empty or already used in this tag scope."
+                            }
+                        }
+                    }
+                ) { Text("Save") }
+            },
+            dismissButton = {
+                TextButton(onClick = {
+                    editingTagId = null
+                    editingTagError = null
+                }) { Text("Cancel") }
+            }
+        )
+    }
+
+    deletingTagId?.let { tagId ->
+        val tag = tags.firstOrNull { it.id == tagId }
+        if (tag != null) {
+            AlertDialog(
+                onDismissRequest = { deletingTagId = null },
+                title = { Text("Delete tag?") },
+                text = {
+                    Text(
+                        if (tag.profileId == null) {
+                            "This global tag and all its media assignments will be deleted for every profile."
+                        } else {
+                            "This profile-only tag and all its media assignments will be deleted."
+                        }
+                    )
+                },
+                confirmButton = {
+                    TextButton(onClick = {
+                        viewModel.deleteTag(tagId)
+                        deletingTagId = null
+                    }) { Text("Delete") }
+                },
+                dismissButton = {
+                    TextButton(onClick = { deletingTagId = null }) { Text("Cancel") }
+                }
+            )
+        } else {
+            deletingTagId = null
+        }
+    }
+
 }
