@@ -1315,9 +1315,9 @@ class MediaRepositoryImpl(
                         } else {
                             contentResolver.saveRawStream(
                                 writeBlock = { out -> decryptPortableStream(vault, encFile, out) },
-                                displayName = media.label,
+                                displayName = originalLabel,
                                 dateTakenMillis = originalDateTakenMillis,
-                                mimeType = media.mimeType,
+                                mimeType = restoreMimeType,
                                 relativePath = relativePath
                             )
                         }
@@ -1325,17 +1325,17 @@ class MediaRepositoryImpl(
                         if (restoreIsVideo) {
                             contentResolver.saveVideo(
                                 data = legacyBytes ?: ByteArray(0),
-                                displayName = media.label,
+                                displayName = originalLabel,
                                 dateTakenMillis = originalDateTakenMillis,
-                                mimeType = media.mimeType,
+                                mimeType = restoreMimeType,
                                 relativePath = relativePath
                             )
                         } else {
                             contentResolver.saveRawImage(
                                 data = legacyBytes ?: ByteArray(0),
-                                displayName = media.label,
+                                displayName = originalLabel,
                                 dateTakenMillis = originalDateTakenMillis,
-                                mimeType = media.mimeType,
+                                mimeType = restoreMimeType,
                                 relativePath = relativePath
                             )
                         }
@@ -1372,7 +1372,7 @@ class MediaRepositoryImpl(
                     if (!restored) {
                         printWarning(
                             "MediaStore did not create a restored item for ${media.label} " +
-                                "(mimeType=${media.mimeType}, relativePath=$originalRelativePath)"
+                                "(mimeType=$restoreMimeType, relativePath=$originalRelativePath)"
                         )
                     }
                     // MediaStore derives capture time from the original embedded metadata.
