@@ -119,7 +119,10 @@ suspend fun Context.restoreMediaTimestamp(
     mimeType: String?,
     dateModifiedSeconds: Long
 ): Boolean {
-    if (dateModifiedSeconds <= 0L) return false
+    if (dateModifiedSeconds <= 0L) {
+        printWarning("RESTORE_MEDIA_TIMESTAMP_INVALID uri=$uri seconds=$dateModifiedSeconds")
+        return false
+    }
     val path = runCatching {
         contentResolver.query(
             uri,
@@ -128,19 +131,30 @@ suspend fun Context.restoreMediaTimestamp(
             null,
             null
         )?.use { if (it.moveToFirst()) it.getString(0) else null }
-    }.getOrNull() ?: return false
-    if (!File(path).setLastModified(dateModifiedSeconds * 1000)) return false
-    return withTimeoutOrNull(SCAN_TIMEOUT_MS) {
+    }.onFailure { error ->
+        printWarning("RESTORE_MEDIA_TIMESTAMP_PATH_QUERY_FAILED uri=$uri error=${error.javaClass.simpleName}: ${error.message}")
+    }.getOrNull()
+    if (path.isNullOrBlank()) {
+        printWarning("RESTORE_MEDIA_TIMESTAMP_PATH_UNAVAILABLE uri=$uri")
+        return false
+    }
+    if (!File(path).setLastModified(dateModifiedSeconds * 1000)) {
+        printWarning("RESTORE_MEDIA_TIMESTAMP_FILE_UPDATE_FAILED uri=$uri path=$path seconds=$dateModifiedSeconds")
+        return false
+    }
+    val scanned = withTimeoutOrNull(SCAN_TIMEOUT_MS) {
         suspendCancellableCoroutine { continuation ->
             MediaScannerConnection.scanFile(
                 this@restoreMediaTimestamp,
                 arrayOf(path),
                 arrayOf(mimeType)
             ) { _, _ ->
-                if (continuation.isActive) continuation.resume(true) {  _, _, _ -> }
+                if (continuation.isActive) continuation.resume(true) { _, _, _ -> }
             }
         }
     } ?: false
+    if (!scanned) printWarning("RESTORE_MEDIA_TIMESTAMP_RESCAN_TIMEOUT uri=$uri path=$path")
+    return scanned
 }
 
 private const val SCAN_TIMEOUT_MS = 10_000L
