@@ -1064,7 +1064,7 @@ class MediaRepositoryImpl(
         media: T,
         description: String
     ): Boolean {
-        return if (restoreIsVideo) {
+        return if (media.isVideo) {
             // For videos, store description in the local database only
             // Video files don't support EXIF metadata like images do
             withContext(Dispatchers.IO) {
@@ -1304,7 +1304,7 @@ class MediaRepositoryImpl(
                     val originalTrashed = if (media.trashed != 0) media.trashed else legacyMedia?.trashed ?: 0
                     val legacyBytes = legacyMedia?.bytes
                     suspend fun saveDecryptedTo(relativePath: String): Uri? = if (portableFormat) {
-                        if (media.isVideo) {
+                        if (restoreIsVideo) {
                             contentResolver.saveVideoStream(
                                 writeBlock = { out -> decryptPortableStream(vault, encFile, out) },
                                 displayName = originalLabel,
@@ -1322,7 +1322,7 @@ class MediaRepositoryImpl(
                             )
                         }
                     } else {
-                        if (media.isVideo) {
+                        if (restoreIsVideo) {
                             contentResolver.saveVideo(
                                 data = legacyBytes ?: ByteArray(0),
                                 displayName = media.label,
