@@ -42,6 +42,7 @@ import kotlinx.coroutines.sync.withLock
 import kotlin.uuid.Uuid
 import javax.inject.Inject
 import com.dot.gallery.core.logging.printError
+import com.dot.gallery.core.logging.printInfo
 import com.dot.gallery.core.vault.VaultOp
 import com.dot.gallery.core.vault.VaultOpOutcome
 import com.dot.gallery.core.vault.VaultRuntime
@@ -295,6 +296,10 @@ open class VaultViewModel @Inject constructor(
                     }
                     .getOrDefault(false)
             }
+            printInfo(
+                "VAULT_DECRYPT_UI_RESULT vault=${vault.uuid} mediaId=${media.id} " +
+                    "restored=$restored mime=${media.mimeType}"
+            )
             if (restored) {
                 val restoredPath = if (media.mimeType.startsWith("video"))
                     Environment.DIRECTORY_MOVIES + "/Restored"
