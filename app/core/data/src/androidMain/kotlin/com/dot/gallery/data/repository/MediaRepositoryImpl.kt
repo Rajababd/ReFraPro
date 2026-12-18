@@ -1396,6 +1396,18 @@ class MediaRepositoryImpl(
                             val restoredMedia = Media.createFromUri(context, restoredUri) as? UriMedia
                             if (restoredMedia != null) {
                                 database.getMediaDao().addMediaList(listOf(restoredMedia))
+                                if (restoredMedia.albumID != media.albumID) {
+                                    database.withWriteTransaction {
+                                        val inheritedProfiles = database.getProfileDao()
+                                            .getProfileIdsForAlbum(media.albumID)
+                                        database.getProfileDao().addMediaList(
+                                            inheritedProfiles.map { profileId ->
+                                                ProfileMedia(profileId = profileId, mediaId = resolvedRestoredMediaId)
+                                            }
+                                        )
+                                    }
+                                    printInfo("VAULT_DECRYPT_PROFILE_ALBUM_MEMBERSHIP_RESTORED oldAlbumId=${media.albumID} newAlbumId=${restoredMedia.albumID} profileCount=${database.getProfileDao().getProfileIdsForAlbum(media.albumID).size}")
+                                }
                                 printInfo("VAULT_DECRYPT_MEDIA_CACHE_REFRESHED oldMediaId=${media.id} newMediaId=$resolvedRestoredMediaId")
                             } else {
                                 database.getMediaDao().invalidateMediaVersion()
