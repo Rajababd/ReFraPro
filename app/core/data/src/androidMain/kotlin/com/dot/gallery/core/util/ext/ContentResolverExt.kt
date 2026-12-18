@@ -466,8 +466,12 @@ private suspend fun ContentResolver.performInsertWrite(
             openOutputStream(uri)?.use(writeBlock)
                 ?: throw IOException("Stream open failed")
         } ?: throw IOException("Insert returned null")
-    }.getOrElse {
-        tmp?.let { delete(it, null, null) }
+    }.getOrElse { error ->
+        printWarning(
+            "Failed to write MediaStore item '${values.getAsString(MediaStore.MediaColumns.DISPLAY_NAME)}' " +
+                "to $baseUri: ${error.javaClass.simpleName}: ${error.message}"
+        )
+        tmp?.let { uri -> runCatching { delete(uri, null, null) } }
         null
     }
 }
