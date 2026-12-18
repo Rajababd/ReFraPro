@@ -1250,8 +1250,11 @@ fun <T : Media> BoxScope.SelectionSheet(
         onConfirm = {
             scope.launch {
                 val vault = currentVault ?: vaultViewModel.currentVault.value ?: return@launch
-                selectedMedia.filterIsInstance<UriMedia>().forEach { media ->
-                    vaultViewModel.restoreMedia(vault, media) {}
+                val restoreItems = selectedMedia.filterIsInstance<UriMedia>()
+                restoreItems.forEach { media ->
+                    // Await each restore before clearing the selection; the ViewModel
+                    // serializes decryption and reports the result for every item.
+                    vaultViewModel.restoreMediaNow(vault, media)
                 }
                 selector.clearSelection()
             }
