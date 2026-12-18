@@ -2788,7 +2788,7 @@ private fun FolderRow(
     val errorContainer = MaterialTheme.colorScheme.errorContainer
     val onErrorContainer = MaterialTheme.colorScheme.onErrorContainer
     val optionList = remember(
-        folder.id, folder.isPinned, isLocked, onToggleLock, onOpen, onSetCover, onRename, onMove, onDelete,
+        folder.id, folder.isPinned, folder.coverMediaId, isLocked, onToggleLock, onOpen, onSetCover, onRename, onMove, onDelete,
         onSelectMultiple, onAddToProfile, onRemoveFromProfile, errorContainer, onErrorContainer
     ) {
         mutableListOf(
