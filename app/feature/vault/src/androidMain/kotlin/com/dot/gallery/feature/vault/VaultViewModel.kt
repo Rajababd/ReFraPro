@@ -298,11 +298,7 @@ open class VaultViewModel @Inject constructor(
                 "restored=$restored mime=${media.mimeType}"
         )
         if (restored) {
-            val restoredPath = if (media.mimeType.startsWith("video"))
-                Environment.DIRECTORY_MOVIES + "/Restored"
-            else
-                Environment.DIRECTORY_PICTURES + "/Restored"
-            _userMessage.emit(getString(Res.string.vault_restored_to, 1, restoredPath))
+            _userMessage.emit("${media.label} restored successfully.")
         } else {
             _userMessage.emit("Could not decrypt ${media.label}. The encrypted item was kept in the vault.")
         }
