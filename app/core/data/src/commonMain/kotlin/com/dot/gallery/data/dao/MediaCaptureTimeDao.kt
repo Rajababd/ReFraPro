@@ -22,6 +22,10 @@ interface MediaCaptureTimeDao {
 
     @Upsert
     suspend fun upsertAll(entries: List<MediaCaptureTimeEntity>)
+    @Query("UPDATE OR IGNORE media_capture_time SET mediaId = :newMediaId WHERE mediaId = :oldMediaId")
+    suspend fun relinkMedia(oldMediaId: Long, newMediaId: Long)
+    @Query("DELETE FROM media_capture_time WHERE mediaId = :oldMediaId")
+    suspend fun deleteOldMedia(oldMediaId: Long)
 
     @Query("DELETE FROM media_capture_time WHERE mediaId IN (:mediaIds)")
     suspend fun deleteByIds(mediaIds: List<Long>)
