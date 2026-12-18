@@ -2012,7 +2012,7 @@ val linkedCollectionIds = remember(collectionReferences) {
                     )
                     if (folderDeleteError) {
                         Text(
-                            "Some folder copies could not be deleted. Nothing further was removed; try again.",
+                            "Some copies may already have been removed. Retry to finish deleting the remaining copies and folder.",
                             color = MaterialTheme.colorScheme.error
                         )
                     }
