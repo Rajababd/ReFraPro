@@ -38,6 +38,18 @@ interface MetadataDao {
     }
 
     @Upsert suspend fun upsertCore(core: MediaMetadataCore)
+    @Query("UPDATE OR IGNORE media_metadata_core SET mediaId = :newMediaId WHERE mediaId = :oldMediaId")
+    suspend fun relinkCoreMedia(oldMediaId: Long, newMediaId: Long)
+    @Query("DELETE FROM media_metadata_core WHERE mediaId = :oldMediaId")
+    suspend fun deleteOldCoreMedia(oldMediaId: Long)
+    @Query("UPDATE OR IGNORE media_metadata_video SET mediaId = :newMediaId WHERE mediaId = :oldMediaId")
+    suspend fun relinkVideoMedia(oldMediaId: Long, newMediaId: Long)
+    @Query("DELETE FROM media_metadata_video WHERE mediaId = :oldMediaId")
+    suspend fun deleteOldVideoMedia(oldMediaId: Long)
+    @Query("UPDATE OR IGNORE media_metadata_flags SET mediaId = :newMediaId WHERE mediaId = :oldMediaId")
+    suspend fun relinkFlagMedia(oldMediaId: Long, newMediaId: Long)
+    @Query("DELETE FROM media_metadata_flags WHERE mediaId = :oldMediaId")
+    suspend fun deleteOldFlagMedia(oldMediaId: Long)
     @Upsert suspend fun upsertVideo(video: MediaMetadataVideo)
     @Upsert suspend fun upsertFlags(flags: MediaMetadataFlags)
 
