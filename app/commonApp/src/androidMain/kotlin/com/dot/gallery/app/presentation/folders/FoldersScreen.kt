@@ -311,6 +311,7 @@ fun FoldersScreen(
     ) { selectedUris ->
         val selectedUriText = selectedUris.firstOrNull()
         val selectedUri = selectedUriText?.let(Uri::parse)
+        // Resolve picker URIs through the same MediaStore flow used by the repository.
         val selectedMediaId = selectedUri?.let { uri ->
             runCatching {
                 MediaUriFlow(
