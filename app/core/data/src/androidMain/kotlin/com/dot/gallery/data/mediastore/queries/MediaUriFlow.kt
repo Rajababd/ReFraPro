@@ -133,7 +133,8 @@ class MediaUriFlow(
             putStringArray(ContentResolver.QUERY_ARG_SQL_SELECTION_ARGS, selectionArgs)
             putString(ContentResolver.QUERY_ARG_SQL_SORT_ORDER, sortOrder)
 
-            // Exclude trashed media unless we want data for the trashed album
+            // Exclude trashed media by default. Explicit URI lookups may opt in so vault restore
+            // and picker-based folder-cover selection can resolve an item while it is trashed.
             // QUERY_ARG_MATCH_TRASHED is only available on API 30+
             if (SdkCompat.supportsTrash) {
                 putInt(
