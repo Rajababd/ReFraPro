@@ -38,6 +38,8 @@ fun <T : Media> T.toEncryptedMedia(bytes: ByteArray): EncryptedMedia {
         bytes = bytes,
         path = path,
         timestamp = timestamp,
+        expiryTimestamp = expiryTimestamp,
+        takenTimestamp = takenTimestamp,
         mimeType = mimeType,
         duration = duration,
         trashed = trashed,
