@@ -354,6 +354,11 @@ interface FolderEntryDao {
     """)
     fun observeAlbumReferences(folderId: Long, profileId: Long): Flow<List<FolderEntry>>
 
+    @Query("UPDATE folder_entries SET mediaId = :newMediaId WHERE mediaId = :oldMediaId AND entryType IN ('MEDIA', 'EXCLUDED_MEDIA')")
+    suspend fun relinkMediaReferences(oldMediaId: Long, newMediaId: Long): Int
+    @Query("UPDATE folder_entries SET coverMediaId = :newMediaId WHERE coverMediaId = :oldMediaId AND entryType = 'FOLDER'")
+    suspend fun relinkFolderCovers(oldMediaId: Long, newMediaId: Long): Int
+
     @Query("""
         SELECT EXISTS(
             SELECT 1 FROM folder_entries
