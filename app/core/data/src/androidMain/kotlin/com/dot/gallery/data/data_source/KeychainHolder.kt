@@ -286,9 +286,10 @@ class KeychainHolder @Inject constructor(
     /**
      * Streaming decryption that auto-detects VLTv1 (single GCM) vs VLTv2 (chunked GCM).
      */
-    fun decryptPortableStream(vault: Vault, inputFile: File, output: OutputStream) {
+    fun decryptPortableStream(vault: Vault, inputFile: File, output: OutputStream): Long {
         val dk = loadDataKey(vault) ?: error("Data key missing")
         val key = dk.toAesKey()
+        var totalWritten = 0L
         inputFile.inputStream().buffered().use { input ->
             val dis = DataInputStream(input)
             val header = ByteArray(MAGIC_PAD)
@@ -318,6 +319,7 @@ class KeychainHolder @Inject constructor(
                     cipher.init(Cipher.DECRYPT_MODE, key, GCMParameterSpec(128, chunkNonce))
                     val plain = cipher.doFinal(ct)
                     output.write(plain)
+                    totalWritten += plain.size
                 }
             } else if (startsWithMagic(header)) {
                 // VLTv1 single-GCM (legacy streaming — works for small files)
@@ -329,14 +331,21 @@ class KeychainHolder @Inject constructor(
                 var len: Int
                 while (input.read(buffer).also { len = it } != -1) {
                     val decrypted = cipher.update(buffer, 0, len)
-                    if (decrypted != null) output.write(decrypted)
+                    if (decrypted != null) {
+                        output.write(decrypted)
+                        totalWritten += decrypted.size
+                    }
                 }
                 val finalBlock = cipher.doFinal()
-                if (finalBlock != null && finalBlock.isNotEmpty()) output.write(finalBlock)
+                if (finalBlock != null && finalBlock.isNotEmpty()) {
+                    output.write(finalBlock)
+                    totalWritten += finalBlock.size
+                }
             } else {
                 error("Not portable content")
             }
         }
+        return totalWritten
     }
 
     fun isPortableFile(file: File): Boolean {
