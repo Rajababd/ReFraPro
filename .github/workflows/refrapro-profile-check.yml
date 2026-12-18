@@ -7,6 +7,7 @@ on:
     branches:
       - refrapro/sort-transition-profile-security-fix
       - refrapro/folders-unified-ui
+      - refrapro/fix-folder-cover-vault-restore
     paths:
       - .github/workflows/refrapro-profile-check.yml
       - app/core/data/src/androidMain/kotlin/com/dot/gallery/core/encryption/EncryptedPreferencesSerializer.kt
