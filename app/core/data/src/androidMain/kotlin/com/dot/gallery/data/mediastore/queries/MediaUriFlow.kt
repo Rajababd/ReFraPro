@@ -62,6 +62,7 @@ class MediaUriFlow(
     private val mimeType: String? = null,
     private val uris: List<Uri>,
     private val onlyMatchingUris: Boolean = false,
+    private val includeTrashed: Boolean = false,
 ) : QueryFlow<UriMedia>() {
 
     private var buckedId: Long = MediaStoreBuckets.MEDIA_STORE_BUCKET_TIMELINE.id
@@ -216,15 +217,15 @@ class MediaUriFlow(
             val ids = candidateIds
             if (onlyMatchingUris) {
                 flow.map { mediaList ->
-                    mediaList.filter { media -> ids.contains(media.id) && !media.isTrashed }
+                    mediaList.filter { media -> ids.contains(media.id) && (includeTrashed || !media.isTrashed) }
                 }
             } else {
                 val bucketId = getBucketIdFromFirstUri()
                 flow.map { mediaList ->
                     mediaList.filter { media ->
                         bucketId?.let {
-                            media.albumID == bucketId && !media.isTrashed
-                        } ?: ids.contains(media.id) && !media.isTrashed
+                            media.albumID == bucketId && (includeTrashed || !media.isTrashed)
+                        } ?: ids.contains(media.id) && (includeTrashed || !media.isTrashed)
                     }
                 }
             }
