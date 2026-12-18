@@ -1409,16 +1409,26 @@ class MediaRepositoryImpl(
                             if (restoredMedia != null) {
                                 database.getMediaDao().addMediaList(listOf(restoredMedia))
                                 if (restoredMedia.albumID != media.albumID) {
+                                    val inheritedProfiles = database.getProfileDao()
+                                        .getProfileIdsForAlbum(media.albumID)
                                     database.withWriteTransaction {
-                                        val inheritedProfiles = database.getProfileDao()
-                                            .getProfileIdsForAlbum(media.albumID)
                                         database.getProfileDao().addMediaList(
                                             inheritedProfiles.map { profileId ->
                                                 ProfileMedia(profileId = profileId, mediaId = resolvedRestoredMediaId)
                                             }
                                         )
                                     }
-                                    printInfo("VAULT_DECRYPT_PROFILE_ALBUM_MEMBERSHIP_RESTORED oldAlbumId=${media.albumID} newAlbumId=${restoredMedia.albumID} profileCount=${database.getProfileDao().getProfileIdsForAlbum(media.albumID).size}")
+                                    val profilesToUpdate = inheritedProfiles.toSet() + 0L
+                                    context.activeDataStore.edit { prefs ->
+                                        profilesToUpdate.forEach { profileId ->
+                                            val key = stringSetPreferencesKey("folder_only_album_ids_$profileId")
+                                            val albumIds = prefs[key].orEmpty()
+                                            if (media.albumID.toString() in albumIds) {
+                                                prefs[key] = (albumIds - media.albumID.toString()) + restoredMedia.albumID.toString()
+                                            }
+                                        }
+                                    }
+                                    printInfo("VAULT_DECRYPT_PROFILE_ALBUM_MEMBERSHIP_RESTORED oldAlbumId=${media.albumID} newAlbumId=${restoredMedia.albumID} profileCount=${inheritedProfiles.size}")
                                 }
                                 printInfo("VAULT_DECRYPT_MEDIA_CACHE_REFRESHED oldMediaId=${media.id} newMediaId=$resolvedRestoredMediaId")
                             } else {
