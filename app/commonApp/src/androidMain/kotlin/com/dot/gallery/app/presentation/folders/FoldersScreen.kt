@@ -14,6 +14,7 @@ import androidx.compose.ui.text.input.PasswordVisualTransformation
 import com.dot.gallery.core.activeDataStore
 import com.dot.gallery.core.logging.printInfo
 import com.dot.gallery.core.logging.printWarning
+import com.dot.gallery.data.mediastore.queries.MediaUriFlow
 import com.dot.gallery.feature.vault.utils.VaultPasswordManager
 import com.dot.gallery.feature.vault.utils.rememberBiometricState
 import com.dot.gallery.feature.vault.domain.model.VerifyResult
@@ -38,6 +39,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.collect
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.firstOrNull
 
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.clickable
@@ -310,7 +312,13 @@ fun FoldersScreen(
         val selectedUriText = selectedUris.firstOrNull()
         val selectedUri = selectedUriText?.let(Uri::parse)
         val selectedMediaId = selectedUri?.let { uri ->
-            runCatching { Media.createFromUri(context, uri)?.id }.getOrNull()
+            runCatching {
+                MediaUriFlow(
+                    contentResolver = context.contentResolver,
+                    uris = listOf(uri),
+                    onlyMatchingUris = true
+                ).flowData().firstOrNull()?.firstOrNull()?.id
+            }.getOrNull()
         }
         val targetFolderId = pendingFolderCoverId
         if (targetFolderId != null && selectedMediaId != null) {
