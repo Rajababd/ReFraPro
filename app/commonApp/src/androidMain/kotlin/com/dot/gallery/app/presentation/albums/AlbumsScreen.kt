@@ -775,7 +775,7 @@ internal fun rememberAlbumThumbnailActions(): AlbumThumbnailActions {
                         printWarning("ALBUM_COVER_UPDATE_NOT_VISIBLE albumId=${album.id} permissionPersisted=$permissionPersisted requested=$newThumbnailUri stored=$storedUri")
                     }
                 }.onFailure { error ->
-                    printError("ALBUM_COVER_UPDATE_FAILED albumId=${album.id} uri=$newThumbnailUri", error)
+                    printError("AlbumsScreen", "ALBUM_COVER_UPDATE_FAILED albumId=${album.id} uri=$newThumbnailUri", error)
                 }
             } else if (album != null) {
                 printError("ALBUM_COVER_PICK_FAILED albumId=${album.id}: no thumbnail selected")
