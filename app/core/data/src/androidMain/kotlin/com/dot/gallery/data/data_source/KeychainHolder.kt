@@ -199,6 +199,7 @@ class KeychainHolder @Inject constructor(
             return null
         }
         if (info == null) {
+            printWarning("VAULT_KEY_INFO_REBUILT vault=${vault.uuid} source=existing_encrypted_data_key")
             runCatching {
                 val repaired = VaultInfo(
                     version = 1,
