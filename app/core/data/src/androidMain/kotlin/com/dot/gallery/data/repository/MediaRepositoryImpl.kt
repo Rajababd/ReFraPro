@@ -1315,10 +1315,11 @@ class MediaRepositoryImpl(
                     val originalFavorite = if (media.favorite != 0) media.favorite else legacyMedia?.favorite ?: 0
                     val originalTrashed = if (media.trashed != 0) media.trashed else legacyMedia?.trashed ?: 0
                     val legacyBytes = legacyMedia?.bytes
+                    var decryptedBytesWritten = legacyBytes?.size?.toLong() ?: 0L
                     suspend fun saveDecryptedTo(relativePath: String): Uri? = if (portableFormat) {
                         if (restoreIsVideo) {
                             contentResolver.saveVideoStream(
-                                writeBlock = { out -> decryptPortableStream(vault, encFile, out) },
+                                writeBlock = { out -> decryptedBytesWritten = decryptPortableStream(vault, encFile, out) },
                                 displayName = originalLabel,
                                 dateTakenMillis = originalDateTakenMillis,
                                 mimeType = restoreMimeType,
@@ -1326,7 +1327,7 @@ class MediaRepositoryImpl(
                             )
                         } else {
                             contentResolver.saveRawStream(
-                                writeBlock = { out -> decryptPortableStream(vault, encFile, out) },
+                                writeBlock = { out -> decryptedBytesWritten = decryptPortableStream(vault, encFile, out) },
                                 displayName = originalLabel,
                                 dateTakenMillis = originalDateTakenMillis,
                                 mimeType = restoreMimeType,
@@ -1356,6 +1357,21 @@ class MediaRepositoryImpl(
                     if (restoredUri == null && originalRelativePath != fallbackRelativePath) {
                         printWarning("VAULT_DECRYPT_RETRY_FALLBACK_PATH mediaId=${media.id} original=$originalRelativePath fallback=$fallbackRelativePath")
                         restoredUri = saveDecryptedTo(fallbackRelativePath)
+                    }
+                    val expectedOriginalSize = media.size.takeIf { it > 0L }
+                        ?: legacyMedia?.size?.takeIf { it > 0L } ?: 0L
+                    if (restoredUri != null && expectedOriginalSize > 0L &&
+                        decryptedBytesWritten != expectedOriginalSize
+                    ) {
+                        printWarning(
+                            "VAULT_DECRYPT_SIZE_MISMATCH mediaId=${media.id} expected=$expectedOriginalSize " +
+                                "actual=$decryptedBytesWritten uri=$restoredUri"
+                        )
+                        runCatching { contentResolver.delete(restoredUri, null, null) }
+                            .onFailure { error ->
+                                printWarning("VAULT_DECRYPT_PARTIAL_MEDIA_DELETE_FAILED mediaId=${media.id} error=${error.message}")
+                            }
+                        return@withContext false
                     }
                     val restored = restoredUri != null
                     var restoredMediaId: Long? = null
