@@ -259,6 +259,9 @@ class FolderViewModel @Inject constructor(
         }
     }
 
+    suspend fun deleteFolderTreeNow(folderId: Long, profileId: Long): Boolean =
+        repository.deleteFolderTree(folderId, profileId)
+
     suspend fun getExistingPlacements(
         folderId: Long,
         profileId: Long,
