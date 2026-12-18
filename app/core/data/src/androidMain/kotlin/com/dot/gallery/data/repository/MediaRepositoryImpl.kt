@@ -1236,13 +1236,19 @@ class MediaRepositoryImpl(
                 checkVaultFolder(vault)
                 return@withContext try {
                     val encFile = vault.mediaFile(media.id)
+                    if (!encFile.exists()) {
+                        printWarning("VAULT_DECRYPT_SOURCE_MISSING vault=${vault.uuid} mediaId=${media.id} path=${encFile.path}")
+                        return@withContext false
+                    }
+                    val portableFormat = isPortableFile(encFile)
+                    printInfo("VAULT_DECRYPT_START vault=${vault.uuid} mediaId=${media.id} portable=$portableFormat bytes=${encFile.length()} mime=${media.mimeType}")
                     val fallbackRelativePath = if (media.isVideo) {
                         Environment.DIRECTORY_MOVIES + "/Restored"
                     } else {
                         Environment.DIRECTORY_PICTURES + "/Restored"
                     }
                     val originalRelativePath = media.relativePath.ifBlank { fallbackRelativePath }
-                    val restoredUri = if (isPortableFile(encFile)) {
+                    val restoredUri = if (portableFormat) {
                         // Decrypt the original bytes directly. Do not decode/re-encode images:
                         // that would strip EXIF and other embedded capture metadata.
                         if (media.isVideo) {
@@ -1294,11 +1300,14 @@ class MediaRepositoryImpl(
                     // Restore filesystem modification time separately so DATE_MODIFIED and the
                     // original Timeline position do not jump to the decryption date.
                     if (restoredUri != null && media.timestamp > 0L) {
-                        runCatching {
+                        val timestampRestored = runCatching {
                             context.restoreMediaTimestamp(restoredUri, media.mimeType, media.timestamp)
                         }.onFailure { error ->
-                            printWarning("Could not restore modified timestamp for ${media.label}: ${error.message}")
-                        }
+                            printWarning("VAULT_DECRYPT_TIMESTAMP_ERROR mediaId=${media.id} error=${error.javaClass.simpleName}: ${error.message}")
+                        }.getOrDefault(false)
+                        printInfo("VAULT_DECRYPT_TIMESTAMP_RESULT mediaId=${media.id} sourceTimestamp=${media.timestamp} restored=$timestampRestored")
+                    } else if (restoredUri != null) {
+                        printWarning("VAULT_DECRYPT_TIMESTAMP_MISSING mediaId=${media.id} sourceTimestamp=${media.timestamp}")
                     }
                     val deleted = restored && (encFile.delete() || !encFile.exists())
                     if (restored && !deleted) {
@@ -1307,8 +1316,16 @@ class MediaRepositoryImpl(
                         )
                     }
                     if (deleted) {
-                        database.getVaultDao()
-                            .deleteMediaFromVault(vault.uuid, media.id)
+                        val removedRows = database.getVaultDao().deleteMediaFromVault(vault.uuid, media.id)
+                        if (removedRows > 0) {
+                            printInfo("VAULT_DECRYPT_COMPLETE vault=${vault.uuid} mediaId=${media.id} restoredUri=$restoredUri dbRowsRemoved=$removedRows")
+                        } else {
+                            printWarning("VAULT_DECRYPT_DB_ROW_MISSING vault=${vault.uuid} mediaId=${media.id} restoredUri=$restoredUri")
+                        }
+                    } else if (restored) {
+                        printWarning("VAULT_DECRYPT_SOURCE_DELETE_FAILED vault=${vault.uuid} mediaId=${media.id} path=${encFile.path}")
+                    } else {
+                        printWarning("VAULT_DECRYPT_MEDIASTORE_INSERT_FAILED vault=${vault.uuid} mediaId=${media.id} mime=${media.mimeType} relativePath=$originalRelativePath")
                     }
                     restored && deleted
                 } catch (e: Exception) {
