@@ -400,10 +400,13 @@ class KeychainHolder @Inject constructor(
      */
     fun migrateVaultToPortable(vault: Vault, onProgress: (Int, Int) -> Unit = { _, _ -> }): Boolean {
         return try {
-            if (isTransferable(vault)) return true // already portable
-            // Initialize transferable vault (generates DK & metadata)
-            writeVaultInfo(vault, transferable = true)
-            val files = vaultFolder(vault).listFiles { f -> f.name.endsWith(".enc") } ?: emptyArray()
+            // Reuse an existing portable key when available, but still retry legacy files
+            // left behind by a previous partial migration.
+            if (!isTransferable(vault)) writeVaultInfo(vault, transferable = true)
+            val files = vaultFolder(vault).listFiles { f ->
+                f.name.endsWith(".enc") && !isPortableFile(f)
+            } ?: emptyArray()
+            if (files.isEmpty()) return true
             var index = 0
             var failedFiles = 0
             files.forEach { f ->
