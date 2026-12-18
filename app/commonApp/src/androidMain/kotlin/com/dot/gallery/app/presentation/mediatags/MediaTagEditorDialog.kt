@@ -197,8 +197,7 @@ fun MediaTagEditorDialog(
     }
 
     deletingTagId?.let { tagId ->
-        val tag = tags.firstOrNull { it.id == tagId }
-        if (tag != null) {
+        tags.firstOrNull { it.id == tagId }?.let { tag ->
             AlertDialog(
                 onDismissRequest = { deletingTagId = null },
                 title = { Text("Delete tag?") },
@@ -221,8 +220,6 @@ fun MediaTagEditorDialog(
                     TextButton(onClick = { deletingTagId = null }) { Text("Cancel") }
                 }
             )
-        } else {
-            deletingTagId = null
         }
     }
 
