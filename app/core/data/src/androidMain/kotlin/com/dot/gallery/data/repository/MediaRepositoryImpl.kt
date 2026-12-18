@@ -6,6 +6,7 @@
 package com.dot.gallery.data.repository
 
 import android.content.ContentResolver
+import android.content.ContentUris
 import android.content.ContentValues
 import android.content.Context
 import android.content.Intent
@@ -1230,6 +1231,45 @@ class MediaRepositoryImpl(
             }
         }
 
+    /** Move every app-owned reference from the encrypted item's old MediaStore ID to its new ID. */
+    private suspend fun relinkRestoredMediaReferences(oldMediaId: Long, newMediaId: Long) {
+        if (oldMediaId == newMediaId) return
+        database.withWriteTransaction {
+            val profileDao = database.getProfileDao()
+            profileDao.relinkDirectMedia(oldMediaId, newMediaId)
+            profileDao.deleteOldDirectMediaLink(oldMediaId)
+            profileDao.relinkExcludedMedia(oldMediaId, newMediaId)
+            profileDao.deleteOldExcludedMediaLink(oldMediaId)
+
+            folderEntryDao.relinkMediaReferences(oldMediaId, newMediaId)
+            folderEntryDao.relinkFolderCovers(oldMediaId, newMediaId)
+
+            collectionDao.relinkCollectionMedia(oldMediaId, newMediaId)
+            collectionDao.deleteOldCollectionMediaLinks(oldMediaId)
+            collectionDao.relinkCollectionExcludedMedia(oldMediaId, newMediaId)
+            collectionDao.deleteOldCollectionExcludedMediaLinks(oldMediaId)
+            collectionDao.relinkCollectionCovers(oldMediaId, newMediaId)
+
+            val tagDao = database.getMediaTagDao()
+            tagDao.relinkMediaAssignments(oldMediaId, newMediaId)
+            tagDao.deleteOldMediaAssignments(oldMediaId)
+
+            val metadataDao = database.getMetadataDao()
+            metadataDao.relinkCoreMedia(oldMediaId, newMediaId)
+            metadataDao.deleteOldCoreMedia(oldMediaId)
+            metadataDao.relinkVideoMedia(oldMediaId, newMediaId)
+            metadataDao.deleteOldVideoMedia(oldMediaId)
+            metadataDao.relinkFlagMedia(oldMediaId, newMediaId)
+            metadataDao.deleteOldFlagMedia(oldMediaId)
+
+            val captureTimeDao = database.getMediaCaptureTimeDao()
+            captureTimeDao.relinkMedia(oldMediaId, newMediaId)
+            captureTimeDao.deleteOldMedia(oldMediaId)
+            database.getMediaDao().deleteMediaByIds(listOf(oldMediaId))
+            database.getMediaDao().invalidateMediaVersion()
+        }
+        printInfo("VAULT_DECRYPT_MEDIA_ID_RELINK oldMediaId=$oldMediaId newMediaId=$newMediaId")
+    }
     override suspend fun <T : Media> restoreMedia(vault: Vault, media: T): Boolean =
         withContext(Dispatchers.IO) {
             with(keychainHolder) {
@@ -1248,48 +1288,76 @@ class MediaRepositoryImpl(
                         Environment.DIRECTORY_PICTURES + "/Restored"
                     }
                     val originalRelativePath = media.relativePath.ifBlank { fallbackRelativePath }
-                    val restoredUri = if (portableFormat) {
-                        // Decrypt the original bytes directly. Do not decode/re-encode images:
-                        // that would strip EXIF and other embedded capture metadata.
+                    val originalDateTakenMillis = media.takenTimestamp
+                        ?: media.timestamp.takeIf { it > 0L }?.times(1000L)
+                    val legacyBytes = if (portableFormat) null
+                        else encFile.decryptKotlin<EncryptedMedia>().bytes
+                    suspend fun saveDecryptedTo(relativePath: String): Uri? = if (portableFormat) {
                         if (media.isVideo) {
                             contentResolver.saveVideoStream(
                                 writeBlock = { out -> decryptPortableStream(vault, encFile, out) },
                                 displayName = media.label,
-                                dateTakenMillis = media.takenTimestamp,
+                                dateTakenMillis = originalDateTakenMillis,
                                 mimeType = media.mimeType,
-                                relativePath = originalRelativePath
+                                relativePath = relativePath
                             )
                         } else {
                             contentResolver.saveRawStream(
                                 writeBlock = { out -> decryptPortableStream(vault, encFile, out) },
                                 displayName = media.label,
-                                dateTakenMillis = media.takenTimestamp,
+                                dateTakenMillis = originalDateTakenMillis,
                                 mimeType = media.mimeType,
-                                relativePath = originalRelativePath
+                                relativePath = relativePath
                             )
                         }
                     } else {
-                        // Legacy encrypted files are restored byte-for-byte as well.
-                        val encryptedMedia = encFile.decryptKotlin<EncryptedMedia>()
                         if (media.isVideo) {
                             contentResolver.saveVideo(
-                                data = encryptedMedia.bytes,
+                                data = legacyBytes ?: ByteArray(0),
                                 displayName = media.label,
-                                dateTakenMillis = media.takenTimestamp,
+                                dateTakenMillis = originalDateTakenMillis,
                                 mimeType = media.mimeType,
-                                relativePath = originalRelativePath
+                                relativePath = relativePath
                             )
                         } else {
                             contentResolver.saveRawImage(
-                                data = encryptedMedia.bytes,
+                                data = legacyBytes ?: ByteArray(0),
                                 displayName = media.label,
-                                dateTakenMillis = media.takenTimestamp,
+                                dateTakenMillis = originalDateTakenMillis,
                                 mimeType = media.mimeType,
-                                relativePath = originalRelativePath
+                                relativePath = relativePath
                             )
                         }
                     }
+                    var restoredUri = saveDecryptedTo(originalRelativePath)
+                    if (restoredUri == null && originalRelativePath != fallbackRelativePath) {
+                        printWarning("VAULT_DECRYPT_RETRY_FALLBACK_PATH mediaId=${media.id} original=$originalRelativePath fallback=$fallbackRelativePath")
+                        restoredUri = saveDecryptedTo(fallbackRelativePath)
+                    }
                     val restored = restoredUri != null
+                    if (restoredUri != null) {
+                        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+                            runCatching {
+                                contentResolver.update(
+                                    restoredUri,
+                                    ContentValues().apply {
+                                        put(MediaStore.MediaColumns.IS_FAVORITE, media.favorite != 0)
+                                        put(MediaStore.MediaColumns.IS_TRASHED, media.trashed != 0)
+                                    },
+                                    null,
+                                    null
+                                )
+                            }.onFailure { error ->
+                                printWarning("VAULT_DECRYPT_FLAGS_RESTORE_FAILED mediaId=${media.id} error=${error.message}")
+                            }
+                        }
+                        val restoredMediaId = runCatching { ContentUris.parseId(restoredUri) }.getOrNull()
+                        if (restoredMediaId != null) {
+                            relinkRestoredMediaReferences(media.id, restoredMediaId)
+                        } else {
+                            printWarning("VAULT_DECRYPT_MEDIA_ID_UNRESOLVED mediaId=${media.id} uri=$restoredUri")
+                        }
+                    }
                     if (!restored) {
                         printWarning(
                             "MediaStore did not create a restored item for ${media.label} " +
