@@ -285,36 +285,37 @@ open class VaultViewModel @Inject constructor(
         }
     }
 
+    suspend fun restoreMediaNow(vault: Vault, media: UriMedia): Boolean = withContext(Dispatchers.IO) {
+        val restored = restoreMutex.withLock {
+            runCatching { repository.restoreMedia(vault, media) }
+                .onFailure { error ->
+                    printError("Failed to decrypt vault media ${media.label}: ${error.message}")
+                }
+                .getOrDefault(false)
+        }
+        printInfo(
+            "VAULT_DECRYPT_UI_RESULT vault=${vault.uuid} mediaId=${media.id} " +
+                "restored=$restored mime=${media.mimeType}"
+        )
+        if (restored) {
+            val restoredPath = if (media.mimeType.startsWith("video"))
+                Environment.DIRECTORY_MOVIES + "/Restored"
+            else
+                Environment.DIRECTORY_PICTURES + "/Restored"
+            _userMessage.emit(getString(Res.string.vault_restored_to, 1, restoredPath))
+        } else {
+            _userMessage.emit("Could not decrypt ${media.label}. The encrypted item was kept in the vault.")
+        }
+        restored
+    }
+
     fun restoreMedia(vault: Vault, media: UriMedia, onSuccess: () -> Unit) {
         viewModelScope.launch(Dispatchers.IO) {
-            // Restore the selected encrypted file directly. This avoids routing a single-item
-            // decrypt action through the generic batch worker's URI matching/preflight path.
-            val restored = restoreMutex.withLock {
-                runCatching { repository.restoreMedia(vault, media) }
-                    .onFailure { error ->
-                        printError("Failed to decrypt vault media ${media.label}: ${error.message}")
-                    }
-                    .getOrDefault(false)
-            }
-            printInfo(
-                "VAULT_DECRYPT_UI_RESULT vault=${vault.uuid} mediaId=${media.id} " +
-                    "restored=$restored mime=${media.mimeType}"
-            )
-            if (restored) {
-                val restoredPath = if (media.mimeType.startsWith("video"))
-                    Environment.DIRECTORY_MOVIES + "/Restored"
-                else
-                    Environment.DIRECTORY_PICTURES + "/Restored"
-                _userMessage.emit(
-                    getString(Res.string.vault_restored_to, 1, restoredPath)
-                )
+            if (restoreMediaNow(vault, media)) {
                 withContext(Dispatchers.Main) { onSuccess() }
-            } else {
-                _userMessage.emit("Could not decrypt ${media.label}. The encrypted item was kept in the vault.")
             }
         }
     }
-
     suspend fun transferMedia(sourceVault: Vault, targetVault: Vault, media: UriMedia, copy: Boolean): Boolean {
         return withContext(Dispatchers.IO) {
             repository.transferMedia(sourceVault, targetVault, media, copy)
