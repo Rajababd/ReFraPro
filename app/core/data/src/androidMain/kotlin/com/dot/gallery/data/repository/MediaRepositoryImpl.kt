@@ -2245,6 +2245,19 @@ class MediaRepositoryImpl(
         }
     }
 
+    override suspend fun renameMediaTag(tagId: Long, name: String): Boolean {
+        val normalized = name.trim().replace(Regex("\\s+"), " ")
+        require(normalized.isNotEmpty()) { "Tag name cannot be empty" }
+        val key = normalized.lowercase()
+        return database.withWriteTransaction {
+            val current = mediaTagDao.getTag(tagId) ?: return@withWriteTransaction false
+            val duplicate = mediaTagDao.findTag(current.scopeId, key)
+            if (duplicate != null && duplicate.id != tagId) return@withWriteTransaction false
+            mediaTagDao.updateTag(current.copy(name = normalized, normalizedName = key))
+            true
+        }
+    }
+
     override suspend fun deleteMediaTag(tagId: Long) {
         database.withWriteTransaction {
             mediaTagDao.deleteAssignmentsForTag(tagId)
