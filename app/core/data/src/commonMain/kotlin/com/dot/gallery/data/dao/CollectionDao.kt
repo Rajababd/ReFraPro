@@ -63,6 +63,16 @@ interface CollectionDao {
 
     @Query("DELETE FROM collection_media WHERE collectionId = :collectionId AND mediaId = :mediaId")
     suspend fun removeMediaFromCollection(collectionId: Long, mediaId: Long)
+    @Query("UPDATE OR IGNORE collection_media SET mediaId = :newMediaId WHERE mediaId = :oldMediaId")
+    suspend fun relinkCollectionMedia(oldMediaId: Long, newMediaId: Long)
+    @Query("DELETE FROM collection_media WHERE mediaId = :oldMediaId")
+    suspend fun deleteOldCollectionMediaLinks(oldMediaId: Long)
+    @Query("UPDATE OR IGNORE collection_excluded_media SET mediaId = :newMediaId WHERE mediaId = :oldMediaId")
+    suspend fun relinkCollectionExcludedMedia(oldMediaId: Long, newMediaId: Long)
+    @Query("DELETE FROM collection_excluded_media WHERE mediaId = :oldMediaId")
+    suspend fun deleteOldCollectionExcludedMediaLinks(oldMediaId: Long)
+    @Query("UPDATE collections SET coverMediaId = :newMediaId WHERE coverMediaId = :oldMediaId")
+    suspend fun relinkCollectionCovers(oldMediaId: Long, newMediaId: Long): Int
 
     @Query("DELETE FROM collection_media WHERE collectionId = :collectionId")
     suspend fun removeAllMediaFromCollection(collectionId: Long)
