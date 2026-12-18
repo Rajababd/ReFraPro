@@ -39,6 +39,10 @@ interface MediaTagDao {
 
     @Query("DELETE FROM media_tag_assignments WHERE mediaId = :mediaId AND tagId = :tagId")
     suspend fun removeAssignment(mediaId: Long, tagId: Long)
+    @Query("UPDATE OR IGNORE media_tag_assignments SET mediaId = :newMediaId WHERE mediaId = :oldMediaId")
+    suspend fun relinkMediaAssignments(oldMediaId: Long, newMediaId: Long)
+    @Query("DELETE FROM media_tag_assignments WHERE mediaId = :oldMediaId")
+    suspend fun deleteOldMediaAssignments(oldMediaId: Long)
 
     @Query("DELETE FROM media_tag_assignments WHERE mediaId IN (:mediaIds) AND tagId IN (:tagIds)")
     suspend fun removeAssignments(mediaIds: List<Long>, tagIds: List<Long>)
