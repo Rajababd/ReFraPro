@@ -27,6 +27,8 @@ import android.provider.MediaStore
 import androidx.activity.result.ActivityResultLauncher
 import androidx.activity.result.IntentSenderRequest
 import androidx.datastore.preferences.core.Preferences
+import androidx.datastore.preferences.core.edit
+import androidx.datastore.preferences.core.stringSetPreferencesKey
 import androidx.exifinterface.media.ExifInterface
 import androidx.room3.withWriteTransaction
 import com.dot.gallery.data.entity.MediaTagEntity
@@ -1267,6 +1269,16 @@ class MediaRepositoryImpl(
             captureTimeDao.deleteOldMedia(oldMediaId)
             database.getMediaDao().deleteMediaByIds(listOf(oldMediaId))
             database.getMediaDao().invalidateMediaVersion()
+        }
+        val profileIds = database.getProfileDao().getProfiles().first().map { it.id }.toSet() + 0L
+        context.activeDataStore.edit { prefs ->
+            profileIds.forEach { profileId ->
+                val key = stringSetPreferencesKey("folder_only_media_ids_$profileId")
+                val ids = prefs[key].orEmpty()
+                if (oldMediaId.toString() in ids) {
+                    prefs[key] = (ids - oldMediaId.toString()) + newMediaId.toString()
+                }
+            }
         }
         printInfo("VAULT_DECRYPT_MEDIA_ID_RELINK oldMediaId=$oldMediaId newMediaId=$newMediaId")
     }
