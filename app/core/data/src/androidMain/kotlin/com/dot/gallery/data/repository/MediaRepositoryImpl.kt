@@ -1064,7 +1064,7 @@ class MediaRepositoryImpl(
         media: T,
         description: String
     ): Boolean {
-        return if (media.isVideo) {
+        return if (restoreIsVideo) {
             // For videos, store description in the local database only
             // Video files don't support EXIF metadata like images do
             withContext(Dispatchers.IO) {
@@ -1282,23 +1282,34 @@ class MediaRepositoryImpl(
                     }
                     val portableFormat = isPortableFile(encFile)
                     printInfo("VAULT_DECRYPT_START vault=${vault.uuid} mediaId=${media.id} portable=$portableFormat bytes=${encFile.length()} mime=${media.mimeType}")
-                    val fallbackRelativePath = if (media.isVideo) {
+                    val legacyMedia = if (portableFormat) null
+                        else encFile.decryptKotlin<EncryptedMedia>()
+                    val restoreMimeType = media.mimeType.ifBlank { legacyMedia?.mimeType.orEmpty() }
+                    val restoreIsVideo = restoreMimeType.startsWith("video/")
+                    val fallbackRelativePath = if (restoreIsVideo) {
                         Environment.DIRECTORY_MOVIES + "/Restored"
                     } else {
                         Environment.DIRECTORY_PICTURES + "/Restored"
                     }
-                    val originalRelativePath = media.relativePath.ifBlank { fallbackRelativePath }
+                    val originalRelativePath = media.relativePath.ifBlank {
+                        legacyMedia?.relativePath?.ifBlank { fallbackRelativePath } ?: fallbackRelativePath
+                    }
+                    val originalLabel = media.label.ifBlank { legacyMedia?.label ?: "Restored_${media.id}" }
                     val originalDateTakenMillis = media.takenTimestamp
+                        ?: legacyMedia?.takenTimestamp
                         ?: media.timestamp.takeIf { it > 0L }?.times(1000L)
-                    val legacyBytes = if (portableFormat) null
-                        else encFile.decryptKotlin<EncryptedMedia>().bytes
+                    val originalModifiedTimestamp = media.timestamp.takeIf { it > 0L }
+                        ?: legacyMedia?.timestamp ?: 0L
+                    val originalFavorite = if (media.favorite != 0) media.favorite else legacyMedia?.favorite ?: 0
+                    val originalTrashed = if (media.trashed != 0) media.trashed else legacyMedia?.trashed ?: 0
+                    val legacyBytes = legacyMedia?.bytes
                     suspend fun saveDecryptedTo(relativePath: String): Uri? = if (portableFormat) {
                         if (media.isVideo) {
                             contentResolver.saveVideoStream(
                                 writeBlock = { out -> decryptPortableStream(vault, encFile, out) },
-                                displayName = media.label,
+                                displayName = originalLabel,
                                 dateTakenMillis = originalDateTakenMillis,
-                                mimeType = media.mimeType,
+                                mimeType = restoreMimeType,
                                 relativePath = relativePath
                             )
                         } else {
@@ -1341,8 +1352,8 @@ class MediaRepositoryImpl(
                                 contentResolver.update(
                                     restoredUri,
                                     ContentValues().apply {
-                                        put(MediaStore.MediaColumns.IS_FAVORITE, media.favorite != 0)
-                                        put(MediaStore.MediaColumns.IS_TRASHED, media.trashed != 0)
+                                        put(MediaStore.MediaColumns.IS_FAVORITE, originalFavorite != 0)
+                                        put(MediaStore.MediaColumns.IS_TRASHED, originalTrashed != 0)
                                     },
                                     null,
                                     null
@@ -1367,15 +1378,15 @@ class MediaRepositoryImpl(
                     // MediaStore derives capture time from the original embedded metadata.
                     // Restore filesystem modification time separately so DATE_MODIFIED and the
                     // original Timeline position do not jump to the decryption date.
-                    if (restoredUri != null && media.timestamp > 0L) {
+                    if (restoredUri != null && originalModifiedTimestamp > 0L) {
                         val timestampRestored = runCatching {
-                            context.restoreMediaTimestamp(restoredUri, media.mimeType, media.timestamp)
+                            context.restoreMediaTimestamp(restoredUri, restoreMimeType, originalModifiedTimestamp)
                         }.onFailure { error ->
                             printWarning("VAULT_DECRYPT_TIMESTAMP_ERROR mediaId=${media.id} error=${error.javaClass.simpleName}: ${error.message}")
                         }.getOrDefault(false)
-                        printInfo("VAULT_DECRYPT_TIMESTAMP_RESULT mediaId=${media.id} sourceTimestamp=${media.timestamp} restored=$timestampRestored")
+                        printInfo("VAULT_DECRYPT_TIMESTAMP_RESULT mediaId=${media.id} sourceTimestamp=$originalModifiedTimestamp restored=$timestampRestored")
                     } else if (restoredUri != null) {
-                        printWarning("VAULT_DECRYPT_TIMESTAMP_MISSING mediaId=${media.id} sourceTimestamp=${media.timestamp}")
+                        printWarning("VAULT_DECRYPT_TIMESTAMP_MISSING mediaId=${media.id} sourceTimestamp=$originalModifiedTimestamp")
                     }
                     val deleted = restored && (encFile.delete() || !encFile.exists())
                     if (restored && !deleted) {
@@ -1393,7 +1404,7 @@ class MediaRepositoryImpl(
                     } else if (restored) {
                         printWarning("VAULT_DECRYPT_SOURCE_DELETE_FAILED vault=${vault.uuid} mediaId=${media.id} path=${encFile.path}")
                     } else {
-                        printWarning("VAULT_DECRYPT_MEDIASTORE_INSERT_FAILED vault=${vault.uuid} mediaId=${media.id} mime=${media.mimeType} relativePath=$originalRelativePath")
+                        printWarning("VAULT_DECRYPT_MEDIASTORE_INSERT_FAILED vault=${vault.uuid} mediaId=${media.id} mime=$restoreMimeType relativePath=$originalRelativePath")
                     }
                     restored && deleted
                 } catch (e: Exception) {
