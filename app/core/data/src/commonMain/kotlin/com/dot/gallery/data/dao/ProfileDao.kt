@@ -48,6 +48,16 @@ interface ProfileDao {
 
     @Query("DELETE FROM profile_media WHERE profileId = :profileId AND mediaId = :mediaId")
     suspend fun removeMedia(profileId: Long, mediaId: Long)
+    @Query("DELETE FROM profile_media WHERE profileId = :profileId AND mediaId = :mediaId")
+    suspend fun removeMedia(profileId: Long, mediaId: Long)
+    @Query("UPDATE OR IGNORE profile_media SET mediaId = :newMediaId WHERE mediaId = :oldMediaId")
+    suspend fun relinkDirectMedia(oldMediaId: Long, newMediaId: Long)
+    @Query("DELETE FROM profile_media WHERE mediaId = :oldMediaId")
+    suspend fun deleteOldDirectMediaLink(oldMediaId: Long)
+    @Query("UPDATE OR IGNORE profile_excluded_media SET mediaId = :newMediaId WHERE mediaId = :oldMediaId")
+    suspend fun relinkExcludedMedia(oldMediaId: Long, newMediaId: Long)
+    @Query("DELETE FROM profile_excluded_media WHERE mediaId = :oldMediaId")
+    suspend fun deleteOldExcludedMediaLink(oldMediaId: Long)
 
     @Query("DELETE FROM profile_media WHERE profileId = :profileId")
     suspend fun removeAllMedia(profileId: Long)
