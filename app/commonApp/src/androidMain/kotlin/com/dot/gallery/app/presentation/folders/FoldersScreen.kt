@@ -306,37 +306,40 @@ fun FoldersScreen(
     var folderOnlyMediaTarget by remember { mutableStateOf<UriMedia?>(null) }
     // Long-press on folder media uses this same scoped-only visibility action in grid and album views.
     val folderOnlyMediaSheetState = rememberAppBottomSheetState()
+    val scope = rememberCoroutineScope()
     val folderCoverPicker = rememberLauncherForActivityResult(
         contract = PickerActivityContract(mediaType = "image/*", allowMultiple = false)
     ) { selectedUris ->
         val selectedUriText = selectedUris.firstOrNull()
         val selectedUri = selectedUriText?.let(Uri::parse)
-        // Resolve picker URIs through the same MediaStore flow used by the repository.
-        val selectedMediaId = selectedUri?.let { uri ->
-            runCatching {
-                MediaUriFlow(
-                    contentResolver = context.contentResolver,
-                    uris = listOf(uri),
-                    onlyMatchingUris = true
-                ).flowData().firstOrNull()?.firstOrNull()?.id
-            }.getOrNull()
-        }
         val targetFolderId = pendingFolderCoverId
-        if (targetFolderId != null && selectedMediaId != null) {
-            folderViewModel.setFolderCoverMedia(targetFolderId, profileId, selectedMediaId) { updated ->
-                if (updated) {
-                    printInfo("FOLDER_COVER_UPDATE_SUCCESS folderId=$targetFolderId profileId=$profileId mediaId=$selectedMediaId")
-                } else {
-                    printWarning("FOLDER_COVER_UPDATE_REJECTED folderId=$targetFolderId profileId=$profileId mediaId=$selectedMediaId")
-                }
+        // MediaStore lookup is a Flow operation; resolve it asynchronously from the picker callback.
+        scope.launch {
+            val selectedMediaId = selectedUri?.let { uri ->
+                runCatching {
+                    MediaUriFlow(
+                        contentResolver = context.contentResolver,
+                        uris = listOf(uri),
+                        onlyMatchingUris = true
+                    ).flowData().firstOrNull()?.firstOrNull()?.id
+                }.getOrNull()
             }
-        } else {
-            printWarning(
-                "FOLDER_COVER_PICK_FAILED folderId=$targetFolderId profileId=$profileId " +
-                    "uri=$selectedUriText resolvedMediaId=$selectedMediaId"
-            )
+            if (targetFolderId != null && selectedMediaId != null) {
+                folderViewModel.setFolderCoverMedia(targetFolderId, profileId, selectedMediaId) { updated ->
+                    if (updated) {
+                        printInfo("FOLDER_COVER_UPDATE_SUCCESS folderId=$targetFolderId profileId=$profileId mediaId=$selectedMediaId")
+                    } else {
+                        printWarning("FOLDER_COVER_UPDATE_REJECTED folderId=$targetFolderId profileId=$profileId mediaId=$selectedMediaId")
+                    }
+                }
+            } else {
+                printWarning(
+                    "FOLDER_COVER_PICK_FAILED folderId=$targetFolderId profileId=$profileId " +
+                        "uri=$selectedUriText resolvedMediaId=$selectedMediaId"
+                )
+            }
+            pendingFolderCoverId = null
         }
-        pendingFolderCoverId = null
     }
     var showAlbumDialog by remember { mutableStateOf(false) }
     var selectedFolderAlbumIds by remember { mutableStateOf(emptySet<Long>()) }
@@ -371,7 +374,6 @@ fun FoldersScreen(
     val deleteCollectionSheetState = rememberAppBottomSheetState()
     val groupSheetState = rememberAppBottomSheetState()
     val deleteGroupSheetState = rememberAppBottomSheetState()
-    val scope = rememberCoroutineScope()
     // Persist each folder's active tab so returning from a nested album restores the Albums tab.
     val folderTabKey = remember(profileId, parentFolderId) {
         intPreferencesKey("folder_selected_tab_${profileId}_${parentFolderId ?: 0L}")
