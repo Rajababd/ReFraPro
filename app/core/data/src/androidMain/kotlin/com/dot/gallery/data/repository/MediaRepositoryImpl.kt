@@ -1346,6 +1346,7 @@ class MediaRepositoryImpl(
                         restoredUri = saveDecryptedTo(fallbackRelativePath)
                     }
                     val restored = restoredUri != null
+                    var restoredMediaId: Long? = null
                     if (restoredUri != null) {
                         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
                             runCatching {
@@ -1363,8 +1364,9 @@ class MediaRepositoryImpl(
                             }
                         }
                         restoredMediaId = runCatching { ContentUris.parseId(restoredUri) }.getOrNull()
-                        if (restoredMediaId != null) {
-                            relinkRestoredMediaReferences(media.id, restoredMediaId)
+                        val newMediaId = restoredMediaId
+                        if (newMediaId != null) {
+                            relinkRestoredMediaReferences(media.id, newMediaId)
                         } else {
                             printWarning("VAULT_DECRYPT_MEDIA_ID_UNRESOLVED mediaId=${media.id} uri=$restoredUri")
                         }
@@ -1378,7 +1380,6 @@ class MediaRepositoryImpl(
                     // MediaStore derives capture time from the original embedded metadata.
                     // Restore filesystem modification time separately so DATE_MODIFIED and the
                     // original Timeline position do not jump to the decryption date.
-                    var restoredMediaId: Long? = null
                     if (restoredUri != null && originalModifiedTimestamp > 0L) {
                         val timestampRestored = runCatching {
                             context.restoreMediaTimestamp(restoredUri, restoreMimeType, originalModifiedTimestamp)
@@ -1389,15 +1390,16 @@ class MediaRepositoryImpl(
                     } else if (restoredUri != null) {
                         printWarning("VAULT_DECRYPT_TIMESTAMP_MISSING mediaId=${media.id} sourceTimestamp=$originalModifiedTimestamp")
                     }
-                    if (restoredUri != null && restoredMediaId != null) {
+                    val resolvedRestoredMediaId = restoredMediaId
+                    if (restoredUri != null && resolvedRestoredMediaId != null) {
                         runCatching {
                             val restoredMedia = Media.createFromUri(context, restoredUri) as? UriMedia
                             if (restoredMedia != null) {
                                 database.getMediaDao().addMediaList(listOf(restoredMedia))
-                                printInfo("VAULT_DECRYPT_MEDIA_CACHE_REFRESHED oldMediaId=${media.id} newMediaId=$restoredMediaId")
+                                printInfo("VAULT_DECRYPT_MEDIA_CACHE_REFRESHED oldMediaId=${media.id} newMediaId=$resolvedRestoredMediaId")
                             } else {
                                 database.getMediaDao().invalidateMediaVersion()
-                                printWarning("VAULT_DECRYPT_MEDIA_CACHE_REFRESH_DEFERRED mediaId=$restoredMediaId")
+                                printWarning("VAULT_DECRYPT_MEDIA_CACHE_REFRESH_DEFERRED mediaId=$resolvedRestoredMediaId")
                             }
                         }.onFailure { error ->
                             printWarning("VAULT_DECRYPT_MEDIA_CACHE_REFRESH_FAILED mediaId=$restoredMediaId error=${error.message}")
