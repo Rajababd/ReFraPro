@@ -244,6 +244,7 @@ fun FoldersScreen(
     var folderDisplayMode by rememberSaveable { mutableStateOf("GRID") }
     var showCreateDialog by rememberSaveable { mutableStateOf(false) }
     var showDeleteDialog by remember { mutableStateOf<FolderEntry?>(null) }
+    var folderDeleteError by remember { mutableStateOf(false) }
     var pendingFolderCoverId by rememberSaveable { mutableStateOf<Long?>(null) }
     var folderOnlyMediaTarget by remember { mutableStateOf<UriMedia?>(null) }
     // Long-press on folder media uses this same scoped-only visibility action in grid and album views.
@@ -1338,7 +1339,7 @@ val linkedCollectionIds = remember(collectionReferences) {
                         displayMode = folderDisplayMode,
                         mediaSort = folderMediaSort,
                         onOpen = { folder -> openFolder(folder) },
-                        onDelete = { showDeleteDialog = it },
+                        onDelete = { folderDeleteError = false; showDeleteDialog = it },
                         onRename = {
                             renameFolderTarget = it
                             renameFolderName = it.name.orEmpty()
@@ -2000,14 +2001,22 @@ val linkedCollectionIds = remember(collectionReferences) {
 
     showDeleteDialog?.let { folder ->
         AlertDialog(
-            onDismissRequest = { showDeleteDialog = null },
+            onDismissRequest = { showDeleteDialog = null; folderDeleteError = false },
             title = { Text("Delete folder and its contents?") },
             text = {
-                Text(
-                    "This will permanently remove “${folder.name}”, all its subfolders, " +
-                        "and every media placement and album link inside them from the folder system. " +
-                        "The original photos, videos, and device albums will not be deleted."
-                )
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text(
+                        "This will permanently remove “${folder.name}”, all its subfolders, " +
+                            "and every media placement and album link inside them from the folder system. " +
+                            "The original photos, videos, and device albums will not be deleted."
+                    )
+                    if (folderDeleteError) {
+                        Text(
+                            "Some folder copies could not be deleted. Nothing further was removed; try again.",
+                            color = MaterialTheme.colorScheme.error
+                        )
+                    }
+                }
             },
             confirmButton = {
                 TextButton(
@@ -2053,11 +2062,13 @@ val linkedCollectionIds = remember(collectionReferences) {
                             }
                             if (copyDeleteFailed) {
                                 printWarning("FOLDER_DELETE_ABORTED folderId=${folder.id} reason=profile_copy_delete_failed")
+                                folderDeleteError = true
                                 return@launch
                             }
 
                             if (!folderViewModel.deleteFolderTreeNow(folder.id, profileId)) {
                                 printWarning("FOLDER_DELETE_FAILED folderId=${folder.id} profileId=$profileId")
+                                folderDeleteError = true
                                 return@launch
                             }
                             context.activeDataStore.edit { prefs ->
@@ -2068,6 +2079,7 @@ val linkedCollectionIds = remember(collectionReferences) {
                                         removedIds.map(Long::toString).toSet()
                             }
                             printInfo("FOLDER_DELETE_COMPLETE folderId=${folder.id} profileId=$profileId descendants=${sourceFolderIds.size - 1} profileCopies=${copyRoots.size}")
+                            folderDeleteError = false
                             showDeleteDialog = null
                         }
                     }
