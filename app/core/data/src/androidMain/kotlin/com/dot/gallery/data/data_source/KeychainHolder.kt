@@ -194,7 +194,7 @@ class KeychainHolder @Inject constructor(
             printWarning("VAULT_KEY_INVALID_LENGTH vault=${vault.uuid} bytes=${dk.size}")
             return null
         }
-        if (info != null && info.dkHash.isNotBlank() && info.dkHash != dk.sha256Base64()) {
+        if (info != null && !info.dkHash.isNullOrBlank() && info.dkHash != dk.sha256Base64()) {
             printWarning("VAULT_KEY_HASH_MISMATCH vault=${vault.uuid}")
             return null
         }
