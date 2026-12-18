@@ -183,6 +183,60 @@ fun FoldersScreen(
     val emptyMetadataState = remember { mutableStateOf(MediaMetadataState()) }
     val profileViewModel = injectViewModel<ProfileViewModel> { profileViewModel }
     val profileId by profileViewModel.activeProfileId.collectAsStateWithLifecycle()
+    suspend fun deleteFolderAndProfileCopies(rootFolderId: Long, sourceProfileId: Long): Boolean {
+        suspend fun collectSubtree(profile: Long, rootId: Long): Set<Long> {
+            val all = folderViewModel.getAllFolders(profile)
+            val found = mutableSetOf(rootId)
+            var frontier = setOf(rootId)
+            while (frontier.isNotEmpty()) {
+                val next = all.filter { it.parentFolderId != null && it.parentFolderId in frontier }
+                    .map { it.id }.toSet() - found
+                found.addAll(next)
+                frontier = next
+            }
+            return found
+        }
+
+        val sourceFolderIds = collectSubtree(sourceProfileId, rootFolderId)
+        val preferenceKeys = sourceFolderIds.map { sourceId ->
+            stringSetPreferencesKey("folder_profile_copies_${sourceProfileId}_${sourceId}")
+        }
+        val storedPreferences = context.activeDataStore.data.first()
+        val copyRoots = mutableSetOf<Pair<Long, Long>>()
+        preferenceKeys.forEach { key ->
+            storedPreferences[key].orEmpty().forEach { value ->
+                val parts = value.split(':', limit = 2)
+                val targetId = parts.getOrNull(0)?.toLongOrNull()
+                val copiedId = parts.getOrNull(1)?.toLongOrNull()
+                if (targetId != null && copiedId != null) copyRoots += targetId to copiedId
+            }
+        }
+
+        val copiedFolderIds = mutableSetOf<Long>()
+        copyRoots.forEach { (targetProfileId, copiedRootId) ->
+            copiedFolderIds += collectSubtree(targetProfileId, copiedRootId)
+            val exists = folderViewModel.observeFolder(copiedRootId, targetProfileId).first() != null
+            if (exists && !folderViewModel.deleteFolderTreeNow(copiedRootId, targetProfileId)) {
+                printWarning("FOLDER_DELETE_PROFILE_COPY_FAILED sourceFolderId=$rootFolderId targetProfileId=$targetProfileId copiedFolderId=$copiedRootId")
+                return false
+            }
+        }
+
+        val sourceExists = folderViewModel.observeFolder(rootFolderId, sourceProfileId).first() != null
+        if (sourceExists && !folderViewModel.deleteFolderTreeNow(rootFolderId, sourceProfileId)) {
+            printWarning("FOLDER_DELETE_FAILED folderId=$rootFolderId profileId=$sourceProfileId")
+            return false
+        }
+        context.activeDataStore.edit { prefs ->
+            preferenceKeys.forEach { key -> prefs[key] = emptySet() }
+            val removedIds = sourceFolderIds + copiedFolderIds
+            prefs[stringSetPreferencesKey("locked_folder_ids")] =
+                prefs[stringSetPreferencesKey("locked_folder_ids")].orEmpty() -
+                    removedIds.map(Long::toString).toSet()
+        }
+        printInfo("FOLDER_DELETE_COMPLETE folderId=$rootFolderId profileId=$sourceProfileId descendants=${sourceFolderIds.size - 1} profileCopies=${copyRoots.size}")
+        return true
+    }
     val profiles by profileViewModel.profiles.collectAsStateWithLifecycle()
     var showAlbumProfileTargetSheet by rememberSaveable { mutableStateOf(false) }
     var albumProfileTargetAction by rememberSaveable { mutableStateOf(ProfileTargetAction.ADD) }
@@ -195,6 +249,7 @@ fun FoldersScreen(
     var folderSelectionMode by rememberSaveable { mutableStateOf(false) }
     var selectedFolderIds by remember { mutableStateOf(emptySet<Long>()) }
     var showDeleteSelectedFoldersDialog by rememberSaveable { mutableStateOf(false) }
+    var selectedFolderDeleteError by rememberSaveable { mutableStateOf(false) }
 
     LaunchedEffect(showFolderProfileTargetSheet, folderProfileTarget, folderProfileTargetAction) {
         val target = folderProfileTarget
@@ -1385,38 +1440,41 @@ val linkedCollectionIds = remember(collectionReferences) {
         }
         if (showDeleteSelectedFoldersDialog) {
             AlertDialog(
-                onDismissRequest = { showDeleteSelectedFoldersDialog = false },
+                onDismissRequest = { showDeleteSelectedFoldersDialog = false; selectedFolderDeleteError = false },
                 title = { Text("Delete selected folders?") },
-                text = { Text("The selected folders, their subfolders, and linked contents will be removed from this profile.") },
+                text = {
+                    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Text("The selected folders, their subfolders, and linked contents will be removed from this profile.")
+                        if (selectedFolderDeleteError) {
+                            Text("Some folders or profile copies could not be deleted. Retry to finish.", color = MaterialTheme.colorScheme.error)
+                        }
+                    }
+                },
                 confirmButton = {
                     TextButton(onClick = {
                         scope.launch {
-                            selectedFolderIds.forEach { folderId ->
-                                val key = stringSetPreferencesKey("folder_profile_copies_${profileId}_${folderId}")
-                                val copies = context.activeDataStore.data.first()[key].orEmpty()
-                                copies.forEach { value ->
-                                    val parts = value.split(':', limit = 2)
-                                    val targetId = parts.getOrNull(0)?.toLongOrNull()
-                                    val copiedId = parts.getOrNull(1)?.toLongOrNull()
-                                    if (targetId != null && copiedId != null) {
-                                        folderViewModel.deleteFolderTree(copiedId, targetId)
-                                    }
-                                }
-                                folderViewModel.deleteFolderTree(folderId, profileId)
-                                context.activeDataStore.edit { prefs ->
-                                    prefs[key] = emptySet()
-                                    prefs[stringSetPreferencesKey("locked_folder_ids")] =
-                                        prefs[stringSetPreferencesKey("locked_folder_ids")].orEmpty() - folderId.toString()
-                                }
+                            val allFolders = folderViewModel.getAllFolders(profileId)
+                            val selectedRoots = allFolders.filter { folder ->
+                                folder.id in selectedFolderIds &&
+                                    (folder.parentFolderId == null || folder.parentFolderId !in selectedFolderIds)
+                            }.map { it.id }
+                            var allDeleted = true
+                            selectedRoots.forEach { folderId ->
+                                if (!deleteFolderAndProfileCopies(folderId, profileId)) allDeleted = false
                             }
-                            showDeleteSelectedFoldersDialog = false
-                            folderSelectionMode = false
-                            selectedFolderIds = emptySet()
+                            if (allDeleted) {
+                                showDeleteSelectedFoldersDialog = false
+                                selectedFolderDeleteError = false
+                                folderSelectionMode = false
+                                selectedFolderIds = emptySet()
+                            } else {
+                                selectedFolderDeleteError = true
+                            }
                         }
                     }) { Text("Delete") }
                 },
                 dismissButton = {
-                    TextButton(onClick = { showDeleteSelectedFoldersDialog = false }) { Text("Cancel") }
+                    TextButton(onClick = { showDeleteSelectedFoldersDialog = false; selectedFolderDeleteError = false }) { Text("Cancel") }
                 }
             )
         }
@@ -2022,65 +2080,12 @@ val linkedCollectionIds = remember(collectionReferences) {
                 TextButton(
                     onClick = {
                         scope.launch {
-                            suspend fun collectSubtree(profile: Long, rootId: Long): Set<Long> {
-                                val all = folderViewModel.getAllFolders(profile)
-                                val found = mutableSetOf(rootId)
-                                var frontier = setOf(rootId)
-                                while (frontier.isNotEmpty()) {
-                                    val next = all.filter { it.parentFolderId != null && it.parentFolderId in frontier }
-                                        .map { it.id }.toSet() - found
-                                    found.addAll(next)
-                                    frontier = next
-                                }
-                                return found
-                            }
-
-                            val sourceFolderIds = collectSubtree(profileId, folder.id)
-                            val preferenceKeys = sourceFolderIds.map { sourceId ->
-                                stringSetPreferencesKey("folder_profile_copies_${profileId}_${sourceId}")
-                            }
-                            val storedPreferences = context.activeDataStore.data.first()
-                            val copyRoots = mutableSetOf<Pair<Long, Long>>()
-                            preferenceKeys.forEach { key ->
-                                storedPreferences[key].orEmpty().forEach { value ->
-                                    val parts = value.split(':', limit = 2)
-                                    val targetId = parts.getOrNull(0)?.toLongOrNull()
-                                    val copiedId = parts.getOrNull(1)?.toLongOrNull()
-                                    if (targetId != null && copiedId != null) copyRoots += targetId to copiedId
-                                }
-                            }
-
-                            val copiedFolderIds = mutableSetOf<Long>()
-                            var copyDeleteFailed = false
-                            copyRoots.forEach { (targetProfileId, copiedRootId) ->
-                                copiedFolderIds += collectSubtree(targetProfileId, copiedRootId)
-                                val exists = folderViewModel.observeFolder(copiedRootId, targetProfileId).first() != null
-                                if (exists && !folderViewModel.deleteFolderTreeNow(copiedRootId, targetProfileId)) {
-                                    copyDeleteFailed = true
-                                    printWarning("FOLDER_DELETE_PROFILE_COPY_FAILED sourceFolderId=${folder.id} targetProfileId=$targetProfileId copiedFolderId=$copiedRootId")
-                                }
-                            }
-                            if (copyDeleteFailed) {
-                                printWarning("FOLDER_DELETE_ABORTED folderId=${folder.id} reason=profile_copy_delete_failed")
+                            if (deleteFolderAndProfileCopies(folder.id, profileId)) {
+                                folderDeleteError = false
+                                showDeleteDialog = null
+                            } else {
                                 folderDeleteError = true
-                                return@launch
                             }
-
-                            if (!folderViewModel.deleteFolderTreeNow(folder.id, profileId)) {
-                                printWarning("FOLDER_DELETE_FAILED folderId=${folder.id} profileId=$profileId")
-                                folderDeleteError = true
-                                return@launch
-                            }
-                            context.activeDataStore.edit { prefs ->
-                                preferenceKeys.forEach { key -> prefs[key] = emptySet() }
-                                val removedIds = sourceFolderIds + copiedFolderIds
-                                prefs[stringSetPreferencesKey("locked_folder_ids")] =
-                                    prefs[stringSetPreferencesKey("locked_folder_ids")].orEmpty() -
-                                        removedIds.map(Long::toString).toSet()
-                            }
-                            printInfo("FOLDER_DELETE_COMPLETE folderId=${folder.id} profileId=$profileId descendants=${sourceFolderIds.size - 1} profileCopies=${copyRoots.size}")
-                            folderDeleteError = false
-                            showDeleteDialog = null
                         }
                     }
                 ) { Text("Delete") }
