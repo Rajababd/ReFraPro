@@ -146,6 +146,7 @@ import androidx.compose.material.icons.outlined.Folder
 import androidx.compose.material.icons.outlined.Delete
 import com.dot.gallery.data.model.MediaMetadataState
 import com.dot.gallery.domain.model.UriMedia
+import com.dot.gallery.domain.model.Media
 import com.dot.gallery.domain.model.MediaState
 import com.dot.gallery.domain.model.MediaItem
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -253,16 +254,7 @@ fun FoldersScreen(
         val selectedUriText = selectedUris.firstOrNull()
         val selectedUri = selectedUriText?.let(Uri::parse)
         val selectedMediaId = selectedUri?.let { uri ->
-            // Resolve the actual MediaStore row; document-provider IDs are not MediaStore IDs.
-            runCatching {
-                context.contentResolver.query(
-                    uri,
-                    arrayOf(MediaStore.Images.Media._ID),
-                    null,
-                    null,
-                    null
-                )?.use { cursor -> if (cursor.moveToFirst()) cursor.getLong(0) else null }
-            }.getOrNull() ?: runCatching { ContentUris.parseId(uri) }.getOrNull()
+            runCatching { Media.createFromUri(context, uri)?.id }.getOrNull()
         }
         val targetFolderId = pendingFolderCoverId
         if (targetFolderId != null && selectedMediaId != null) {
