@@ -84,6 +84,9 @@ interface ProfileDao {
     @Query("SELECT albumId FROM profile_albums WHERE profileId = :profileId ORDER BY addedAt ASC")
     suspend fun getAlbumIdsAsync(profileId: Long): List<Long>
 
+    @Query("SELECT profileId FROM profile_albums WHERE albumId = :albumId")
+    suspend fun getProfileIdsForAlbum(albumId: Long): List<Long>
+
     @Transaction
     suspend fun replaceAlbums(profileId: Long, albumIds: List<Long>) {
         removeAllAlbums(profileId)
