@@ -102,6 +102,8 @@ import com.dot.gallery.core.presentation.util.Screen
 import com.dot.gallery.core.ui.util.rememberActivityResult
 import kotlinx.coroutines.launch
 import com.dot.gallery.core.logging.printError
+import com.dot.gallery.core.logging.printInfo
+import com.dot.gallery.core.logging.printWarning
 import com.dot.gallery.feature.albums.ui.AlbumsStartupGate
 
 /**
@@ -753,17 +755,30 @@ internal fun rememberAlbumThumbnailActions(): AlbumThumbnailActions {
         scope.launch {
             val newThumbnailUri = uriList.firstOrNull()?.toUri()
             if (album != null && newThumbnailUri != null) {
+                printInfo("ALBUM_COVER_PICKED albumId=${album.id} uri=$newThumbnailUri")
                 // The picker may return a temporary content grant. Keep read access so the
                 // custom cover remains renderable after the picker activity has closed/restarted.
-                runCatching {
+                val permissionPersisted = runCatching {
                     context.contentResolver.takePersistableUriPermission(
                         newThumbnailUri,
                         android.content.Intent.FLAG_GRANT_READ_URI_PERMISSION
                     )
+                }.onFailure { error ->
+                    printWarning("ALBUM_COVER_PERMISSION_FAILED albumId=${album.id} error=${error.javaClass.simpleName}: ${error.message}")
+                }.isSuccess
+                runCatching {
+                    handler.updateAlbumThumbnail(album.id, newThumbnailUri)
+                    val storedUri = handler.getAlbumThumbnailUri(album.id)
+                    if (storedUri == newThumbnailUri) {
+                        printInfo("ALBUM_COVER_UPDATE_SUCCESS albumId=${album.id} permissionPersisted=$permissionPersisted uri=$storedUri")
+                    } else {
+                        printWarning("ALBUM_COVER_UPDATE_NOT_VISIBLE albumId=${album.id} permissionPersisted=$permissionPersisted requested=$newThumbnailUri stored=$storedUri")
+                    }
+                }.onFailure { error ->
+                    printError("ALBUM_COVER_UPDATE_FAILED albumId=${album.id} uri=$newThumbnailUri", error)
                 }
-                handler.updateAlbumThumbnail(album.id, newThumbnailUri)
             } else if (album != null) {
-                printError("No thumbnail selected for album: ${album.label}")
+                printError("ALBUM_COVER_PICK_FAILED albumId=${album.id}: no thumbnail selected")
             }
         }
     }
