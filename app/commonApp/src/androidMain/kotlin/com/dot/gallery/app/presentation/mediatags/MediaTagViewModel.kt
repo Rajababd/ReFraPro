@@ -25,6 +25,9 @@ class MediaTagViewModel @Inject constructor(
     suspend fun createTag(name: String, profileId: Long?): Long =
         repository.createMediaTag(name, profileId)
 
+    suspend fun renameTag(tagId: Long, name: String): Boolean =
+        repository.renameMediaTag(tagId, name)
+
     fun addTags(mediaIds: List<Long>, tagIds: List<Long>, profileId: Long) {
         viewModelScope.launch { repository.addTagsToMedia(mediaIds, tagIds, profileId) }
     }
