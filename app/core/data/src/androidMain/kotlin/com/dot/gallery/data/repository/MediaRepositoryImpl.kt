@@ -1285,7 +1285,7 @@ class MediaRepositoryImpl(
                     val legacyMedia = if (portableFormat) null
                         else encFile.decryptKotlin<EncryptedMedia>()
                     val restoreMimeType = media.mimeType.ifBlank { legacyMedia?.mimeType.orEmpty() }
-                    val restoreIsVideo = restoreMimeType.startsWith("video/")
+                    val restoreIsVideo = restoreMimeType.startsWith("video")
                     val fallbackRelativePath = if (restoreIsVideo) {
                         Environment.DIRECTORY_MOVIES + "/Restored"
                     } else {
@@ -1365,6 +1365,18 @@ class MediaRepositoryImpl(
                         val restoredMediaId = runCatching { ContentUris.parseId(restoredUri) }.getOrNull()
                         if (restoredMediaId != null) {
                             relinkRestoredMediaReferences(media.id, restoredMediaId)
+                            runCatching {
+                                val restoredMedia = Media.createFromUri(context, restoredUri) as? UriMedia
+                                if (restoredMedia != null) {
+                                    database.getMediaDao().addMediaList(listOf(restoredMedia))
+                                    printInfo("VAULT_DECRYPT_MEDIA_CACHE_REFRESHED oldMediaId=${media.id} newMediaId=$restoredMediaId")
+                                } else {
+                                    database.getMediaDao().invalidateMediaVersion()
+                                    printWarning("VAULT_DECRYPT_MEDIA_CACHE_REFRESH_DEFERRED mediaId=$restoredMediaId")
+                                }
+                            }.onFailure { error ->
+                                printWarning("VAULT_DECRYPT_MEDIA_CACHE_REFRESH_FAILED mediaId=$restoredMediaId error=${error.message}")
+                            }
                         } else {
                             printWarning("VAULT_DECRYPT_MEDIA_ID_UNRESOLVED mediaId=${media.id} uri=$restoredUri")
                         }
