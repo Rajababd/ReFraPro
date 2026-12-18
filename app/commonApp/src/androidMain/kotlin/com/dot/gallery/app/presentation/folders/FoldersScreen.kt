@@ -2027,7 +2027,7 @@ val linkedCollectionIds = remember(collectionReferences) {
                                 val found = mutableSetOf(rootId)
                                 var frontier = setOf(rootId)
                                 while (frontier.isNotEmpty()) {
-                                    val next = all.filter { it.parentFolderId in frontier }
+                                    val next = all.filter { it.parentFolderId != null && it.parentFolderId in frontier }
                                         .map { it.id }.toSet() - found
                                     found.addAll(next)
                                     frontier = next
@@ -2086,7 +2086,7 @@ val linkedCollectionIds = remember(collectionReferences) {
                 ) { Text("Delete") }
             },
             dismissButton = {
-                TextButton(onClick = { showDeleteDialog = null }) { Text("Cancel") }
+                TextButton(onClick = { showDeleteDialog = null; folderDeleteError = false }) { Text("Cancel") }
             }
         )
     }
