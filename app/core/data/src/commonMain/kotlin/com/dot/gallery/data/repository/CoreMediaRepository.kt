@@ -460,6 +460,7 @@ interface CoreMediaRepository {
 
     fun getMediaTags(profileId: Long): Flow<List<MediaTagEntity>>
     suspend fun createMediaTag(name: String, profileId: Long? = null): Long
+    suspend fun renameMediaTag(tagId: Long, name: String): Boolean
     suspend fun deleteMediaTag(tagId: Long)
     suspend fun addTagsToMedia(mediaIds: List<Long>, tagIds: List<Long>, profileId: Long)
     suspend fun removeTagFromMedia(mediaId: Long, tagId: Long, profileId: Long)
