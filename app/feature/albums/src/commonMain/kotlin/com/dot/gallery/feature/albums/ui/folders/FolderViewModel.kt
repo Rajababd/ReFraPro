@@ -213,7 +213,8 @@ class FolderViewModel @Inject constructor(
         onComplete: ((Boolean) -> Unit)? = null
     ) {
         viewModelScope.launch(IODispatcher) {
-            onComplete?.invoke(repository.setFolderCoverMedia(folderId, profileId, mediaId))
+            val updated = repository.setFolderCoverMedia(folderId, profileId, mediaId)
+            onComplete?.invoke(updated)
         }
     }
 
