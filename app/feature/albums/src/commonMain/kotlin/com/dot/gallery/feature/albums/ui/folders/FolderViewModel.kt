@@ -13,6 +13,7 @@ import com.dot.gallery.domain.model.UriMedia
 import com.dot.gallery.domain.util.IODispatcher
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import me.tatarka.inject.annotations.Inject
@@ -135,6 +136,11 @@ class FolderViewModel @Inject constructor(
 
     fun observeFolder(folderId: Long, profileId: Long): Flow<FolderEntry?> =
         repository.getFolder(folderId, profileId)
+
+    /** Resolve a manually selected cover independently of the folder's own media placements. */
+    fun observeCoverMedia(mediaId: Long?): Flow<UriMedia?> =
+        if (mediaId == null) flowOf(null)
+        else repository.getCategoryThumbnailMedia(listOf(mediaId)).map { it.firstOrNull() }
 
     fun setIncludeDescendantMedia(folderId: Long, profileId: Long, include: Boolean) {
         viewModelScope.launch(IODispatcher) {
