@@ -1284,6 +1284,12 @@ class MediaRepositoryImpl(
                         }
                     }
                     val restored = restoredUri != null
+                    if (!restored) {
+                        printWarning(
+                            "MediaStore did not create a restored item for ${media.label} " +
+                                "(mimeType=${media.mimeType}, relativePath=$originalRelativePath)"
+                        )
+                    }
                     // MediaStore derives capture time from the original embedded metadata.
                     // Restore filesystem modification time separately so DATE_MODIFIED and the
                     // original Timeline position do not jump to the decryption date.
