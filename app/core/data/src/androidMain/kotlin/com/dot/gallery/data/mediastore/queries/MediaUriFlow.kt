@@ -140,7 +140,7 @@ class MediaUriFlow(
                     MediaStore.QUERY_ARG_MATCH_TRASHED, when (buckedId) {
                         MediaStoreBuckets.MEDIA_STORE_BUCKET_TRASH.id -> MediaStore.MATCH_ONLY
 
-                        else -> MediaStore.MATCH_EXCLUDE
+                        else -> if (includeTrashed) MediaStore.MATCH_INCLUDE else MediaStore.MATCH_EXCLUDE
                     }
                 )
             }
