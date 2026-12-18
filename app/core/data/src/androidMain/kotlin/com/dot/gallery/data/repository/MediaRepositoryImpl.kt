@@ -1300,7 +1300,12 @@ class MediaRepositoryImpl(
                             printWarning("Could not restore modified timestamp for ${media.label}: ${error.message}")
                         }
                     }
-                    val deleted = if (restored) encFile.delete() else false
+                    val deleted = restored && (encFile.delete() || !encFile.exists())
+                    if (restored && !deleted) {
+                        printWarning(
+                            "Restored ${media.label}, but could not remove encrypted source ${encFile.path}"
+                        )
+                    }
                     if (deleted) {
                         database.getVaultDao()
                             .deleteMediaFromVault(vault.uuid, media.id)
