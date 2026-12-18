@@ -298,11 +298,19 @@ class KeychainHolder @Inject constructor(
                 // VLTv2 chunked decryption
                 val baseNonce = ByteArray(12)
                 dis.readFully(baseNonce)
-                val chunkSize = dis.readInt() // stored but not strictly needed for read
+                val chunkSize = dis.readInt()
+                require(chunkSize in 1..(16 * 1024 * 1024)) { "Invalid VLTv2 chunk size: $chunkSize" }
 
                 var chunkIndex = 0L
-                while (dis.available() > 0 || input.available() > 0) {
-                    val ctLen = try { dis.readInt() } catch (_: EOFException) { break }
+                while (dis.available() > 0) {
+                    if (dis.available() < Int.SIZE_BYTES) {
+                        throw EOFException("Truncated VLTv2 chunk length")
+                    }
+                    val ctLen = dis.readInt()
+                    require(ctLen in 16..(chunkSize + 16)) { "Invalid VLTv2 encrypted chunk length: $ctLen" }
+                    if (dis.available() < ctLen) {
+                        throw EOFException("Truncated VLTv2 encrypted chunk: expected=$ctLen available=${dis.available()}")
+                    }
                     val ct = ByteArray(ctLen)
                     dis.readFully(ct)
                     val chunkNonce = deriveChunkNonce(baseNonce, chunkIndex++)
@@ -334,7 +342,7 @@ class KeychainHolder @Inject constructor(
     fun isPortableFile(file: File): Boolean {
         if (!file.exists() || file.length() < MAGIC_PAD) return false
         val header = ByteArray(MAGIC_PAD)
-        file.inputStream().use { it.read(header) }
+        file.inputStream().use { readFully(it, header) == MAGIC_PAD }
         return startsWithMagic(header) || startsWithMagicV2(header)
     }
 
@@ -388,19 +396,23 @@ class KeychainHolder @Inject constructor(
             writeVaultInfo(vault, transferable = true)
             val files = vaultFolder(vault).listFiles { f -> f.name.endsWith(".enc") } ?: emptyArray()
             var index = 0
+            var failedFiles = 0
             files.forEach { f ->
                 try {
                     val encrypted = f.decryptKotlin<EncryptedMedia>()
                     val portableBytes = encryptPortableContent(vault, encrypted.bytes)
                     f.writeBytes(portableBytes)
                 } catch (e: Throwable) {
-                    // leave file as-is if failure; could log
+                    failedFiles++
                     printError(TAG, "Failed to migrate file ${f.name} to portable format", e)
                 }
                 index++
                 onProgress(index, files.size)
             }
-            true
+            if (failedFiles > 0) {
+                printWarning("VAULT_MIGRATION_PARTIAL vault=${vault.uuid} failedFiles=$failedFiles totalFiles=${files.size}")
+            }
+            failedFiles == 0
         } catch (e: Exception) {
             printError(TAG, "Failed to migrate vault ${vault.uuid} to portable format", e)
             false
@@ -422,7 +434,7 @@ class KeychainHolder @Inject constructor(
     fun isPortableV2File(file: File): Boolean {
         if (!file.exists() || file.length() < MAGIC_PAD) return false
         val header = ByteArray(MAGIC_PAD)
-        file.inputStream().use { it.read(header) }
+        file.inputStream().use { readFully(it, header) == MAGIC_PAD }
         return startsWithMagicV2(header)
     }
 
