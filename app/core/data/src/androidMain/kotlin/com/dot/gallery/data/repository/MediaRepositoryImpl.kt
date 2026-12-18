@@ -1270,15 +1270,19 @@ class MediaRepositoryImpl(
             database.getMediaDao().deleteMediaByIds(listOf(oldMediaId))
             database.getMediaDao().invalidateMediaVersion()
         }
-        val profileIds = database.getProfileDao().getProfiles().first().map { it.id }.toSet() + 0L
-        context.activeDataStore.edit { prefs ->
-            profileIds.forEach { profileId ->
-                val key = stringSetPreferencesKey("folder_only_media_ids_$profileId")
-                val ids = prefs[key].orEmpty()
-                if (oldMediaId.toString() in ids) {
-                    prefs[key] = (ids - oldMediaId.toString()) + newMediaId.toString()
+        runCatching {
+            val profileIds = database.getProfileDao().getProfiles().first().map { it.id }.toSet() + 0L
+            context.activeDataStore.edit { prefs ->
+                profileIds.forEach { profileId ->
+                    val key = stringSetPreferencesKey("folder_only_media_ids_$profileId")
+                    val ids = prefs[key].orEmpty()
+                    if (oldMediaId.toString() in ids) {
+                        prefs[key] = (ids - oldMediaId.toString()) + newMediaId.toString()
+                    }
                 }
             }
+        }.onFailure { error ->
+            printWarning("VAULT_DECRYPT_FOLDER_ONLY_PREFERENCE_RELINK_FAILED oldMediaId=$oldMediaId newMediaId=$newMediaId error=${error.message}")
         }
         printInfo("VAULT_DECRYPT_MEDIA_ID_RELINK oldMediaId=$oldMediaId newMediaId=$newMediaId")
     }
@@ -1394,9 +1398,19 @@ class MediaRepositoryImpl(
                         restoredMediaId = runCatching { ContentUris.parseId(restoredUri) }.getOrNull()
                         val newMediaId = restoredMediaId
                         if (newMediaId != null) {
-                            relinkRestoredMediaReferences(media.id, newMediaId)
+                            val relinked = runCatching {
+                                relinkRestoredMediaReferences(media.id, newMediaId)
+                            }.onFailure { error ->
+                                printError("VAULT_DECRYPT_MEDIA_ID_RELINK_FAILED oldMediaId=${media.id} newMediaId=$newMediaId", error)
+                            }.isSuccess
+                            if (!relinked) {
+                                runCatching { contentResolver.delete(restoredUri, null, null) }
+                                return@withContext false
+                            }
                         } else {
                             printWarning("VAULT_DECRYPT_MEDIA_ID_UNRESOLVED mediaId=${media.id} uri=$restoredUri")
+                            runCatching { contentResolver.delete(restoredUri, null, null) }
+                            return@withContext false
                         }
                     }
                     if (!restored) {
