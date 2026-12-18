@@ -87,10 +87,6 @@
 -keep class dev.brewkits.kmpworker.** { *; }
 
 # Cloud provider models (Retrofit DTOs, Room entities, serialization)
--keep class com.dot.gallery.cloud.** { *; }
--keep class com.dot.gallery.cloud.data.entity.** { *; }
--keep class com.dot.gallery.cloud.core.** { *; }
--keep class com.dot.gallery.cloud.image.** { *; }
 
 -dontwarn javax.el.BeanELResolver
 -dontwarn javax.el.ELContext
