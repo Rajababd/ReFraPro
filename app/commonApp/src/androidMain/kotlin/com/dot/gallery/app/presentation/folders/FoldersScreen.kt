@@ -1358,7 +1358,7 @@ val linkedCollectionIds = remember(collectionReferences) {
                                 val descendants = mutableSetOf<Long>()
                                 var frontier = setOf(folder.id)
                                 while (frontier.isNotEmpty()) {
-                                    val next = all.filter { it.parentFolderId in frontier }
+                                    val next = all.filter { it.parentFolderId != null && it.parentFolderId in frontier }
                                         .map { it.id }.toSet() - descendants
                                     descendants.addAll(next)
                                     frontier = next
