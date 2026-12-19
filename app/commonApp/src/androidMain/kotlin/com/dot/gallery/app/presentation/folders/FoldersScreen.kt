@@ -322,6 +322,10 @@ fun FoldersScreen(
                         uris = listOf(uri),
                         onlyMatchingUris = true
                     ).flowData().firstOrNull()?.firstOrNull()?.id
+                }.getOrNull() ?: runCatching {
+                    // The in-app picker returns MediaStore item URIs. Keep a direct ID
+                    // fallback for providers whose query flow omits an otherwise valid row.
+                    ContentUris.parseId(uri)
                 }.getOrNull()
             }
             if (targetFolderId != null && selectedMediaId != null) {
@@ -2865,19 +2869,25 @@ private fun FolderRow(
                 text = "Remove from profile",
                 onClick = { scope.launch { sheetState.hide(); onRemoveFromProfile() } }
             ),
-            OptionItem(
-                icon = Icons.Outlined.Delete,
-                text = "Delete folder",
-                containerColor = errorContainer,
-                contentColor = onErrorContainer,
-                onClick = {
-                    scope.launch {
-                        sheetState.hide()
-                        onDelete()
+        ).toMutableStateList().apply {
+            // Keep the destructive action at the top so it remains reachable on
+            // short screens where the bottom-sheet option grid can be clipped.
+            add(
+                0,
+                OptionItem(
+                    icon = Icons.Outlined.Delete,
+                    text = "Delete folder",
+                    containerColor = errorContainer,
+                    contentColor = onErrorContainer,
+                    onClick = {
+                        scope.launch {
+                            sheetState.hide()
+                            onDelete()
+                        }
                     }
-                }
+                )
             )
-        ).toMutableStateList()
+        }
     }
     OptionSheet(
         state = sheetState,
