@@ -1342,8 +1342,18 @@ class MediaRepositoryImpl(
                     } else {
                         Environment.DIRECTORY_PICTURES + "/Restored"
                     }
+                    val pathDerivedRelativePath = runCatching {
+                        val originalParentPath = media.path.substringBeforeLast('/', "")
+                        if (originalParentPath.isBlank()) null
+                        else {
+                            val relativeDirectory = resolveMediaStoreVolume(originalParentPath).second.trim('/')
+                            if (relativeDirectory.isBlank()) "/" else "$relativeDirectory/"
+                        }
+                    }.getOrNull()
                     val originalRelativePath = media.relativePath.ifBlank {
-                        legacyMedia?.relativePath?.ifBlank { fallbackRelativePath } ?: fallbackRelativePath
+                        legacyMedia?.relativePath?.takeIf { it.isNotBlank() }
+                            ?: pathDerivedRelativePath?.takeIf { it.isNotBlank() }
+                            ?: fallbackRelativePath
                     }
                     // Preserve the original MediaStore volume as well as RELATIVE_PATH.
                     // EXTERNAL_CONTENT_URI always targets primary storage and silently moved
