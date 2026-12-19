@@ -29,6 +29,7 @@ import androidx.activity.result.IntentSenderRequest
 import androidx.datastore.preferences.core.Preferences
 import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.stringSetPreferencesKey
+import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.exifinterface.media.ExifInterface
 import androidx.room3.withWriteTransaction
 import com.dot.gallery.data.entity.MediaTagEntity
@@ -122,6 +123,9 @@ import com.dot.gallery.domain.util.getUri
 import com.dot.gallery.domain.util.migrate
 import com.dot.gallery.domain.util.toEncryptedMedia2
 import com.dot.gallery.domain.model.AllowedMedia
+import kotlinx.serialization.decodeFromString
+import kotlinx.serialization.encodeToString
+import kotlinx.serialization.json.Json
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.NonCancellable
@@ -1234,7 +1238,11 @@ class MediaRepositoryImpl(
         }
 
     /** Move every app-owned reference from the encrypted item's old MediaStore ID to its new ID. */
-    private suspend fun relinkRestoredMediaReferences(oldMediaId: Long, newMediaId: Long) {
+    private suspend fun relinkRestoredMediaReferences(
+        oldMediaId: Long,
+        newMediaId: Long,
+        restoredUri: Uri
+    ) {
         if (oldMediaId == newMediaId) return
         database.withWriteTransaction {
             val profileDao = database.getProfileDao()
@@ -1272,6 +1280,7 @@ class MediaRepositoryImpl(
         }
         runCatching {
             val profileIds = database.getProfileDao().getProfiles().first().map { it.id }.toSet() + 0L
+            val replacementUri = restoredUri.toString()
             context.activeDataStore.edit { prefs ->
                 profileIds.forEach { profileId ->
                     val key = stringSetPreferencesKey("folder_only_media_ids_$profileId")
@@ -1280,9 +1289,35 @@ class MediaRepositoryImpl(
                         prefs[key] = (ids - oldMediaId.toString()) + newMediaId.toString()
                     }
                 }
+
+                // Custom order is persisted as MediaStore URI strings, not media IDs.
+                // Relink every affected list before the encrypted source is discarded,
+                // otherwise restored media is treated as a brand-new item and appended.
+                val customOrderKeys = prefs.asMap().keys.filter { key ->
+                    key.name == "timeline_custom_media_order" ||
+                        key.name == "video_timeline_custom_media_order" ||
+                        key.name.startsWith("album_media_custom_order_")
+                }
+                customOrderKeys.forEach { preferenceKey ->
+                    val key = stringPreferencesKey(preferenceKey.name)
+                    val savedOrder = prefs[key]?.let { raw ->
+                        runCatching { Json.decodeFromString<List<String>>(raw) }.getOrNull()
+                    } ?: return@forEach
+                    var changed = false
+                    val remappedOrder = savedOrder.map { savedUri ->
+                        val savedMediaId = runCatching {
+                            ContentUris.parseId(Uri.parse(savedUri))
+                        }.getOrNull()
+                        if (savedMediaId == oldMediaId) {
+                            changed = true
+                            replacementUri
+                        } else savedUri
+                    }.distinct()
+                    if (changed) prefs[key] = Json.encodeToString(remappedOrder)
+                }
             }
         }.onFailure { error ->
-            printWarning("VAULT_DECRYPT_FOLDER_ONLY_PREFERENCE_RELINK_FAILED oldMediaId=$oldMediaId newMediaId=$newMediaId error=${error.message}")
+            printWarning("VAULT_DECRYPT_PREFERENCE_RELINK_FAILED oldMediaId=$oldMediaId newMediaId=$newMediaId error=${error.message}")
         }
         printInfo("VAULT_DECRYPT_MEDIA_ID_RELINK oldMediaId=$oldMediaId newMediaId=$newMediaId")
     }
@@ -1399,7 +1434,7 @@ class MediaRepositoryImpl(
                         val newMediaId = restoredMediaId
                         if (newMediaId != null) {
                             val relinked = runCatching {
-                                relinkRestoredMediaReferences(media.id, newMediaId)
+                                relinkRestoredMediaReferences(media.id, newMediaId, restoredUri)
                             }.onFailure { error ->
                                 printError(TAG, "VAULT_DECRYPT_MEDIA_ID_RELINK_FAILED oldMediaId=${media.id} newMediaId=$newMediaId", error)
                             }.isSuccess
