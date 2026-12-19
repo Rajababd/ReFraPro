@@ -385,9 +385,12 @@ suspend fun ContentResolver.saveVideo(
     mimeType: String,
     relativePath: String = Environment.DIRECTORY_MOVIES,
     displayName: String,
-    dateTakenMillis: Long? = null
+    dateTakenMillis: Long? = null,
+    volumeName: String = MediaStore.VOLUME_EXTERNAL_PRIMARY
 ): Uri? = performInsertWrite(
-    MediaStore.Video.Media.EXTERNAL_CONTENT_URI,
+    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+        MediaStore.Video.Media.getContentUri(volumeName)
+    } else MediaStore.Video.Media.EXTERNAL_CONTENT_URI,
     ContentValues().apply {
         put(MediaStore.MediaColumns.DISPLAY_NAME, displayName)
         put(MediaStore.MediaColumns.MIME_TYPE, mimeType)
@@ -410,9 +413,12 @@ suspend fun ContentResolver.saveRawImage(
     mimeType: String,
     relativePath: String = Environment.DIRECTORY_PICTURES,
     displayName: String,
-    dateTakenMillis: Long? = null
+    dateTakenMillis: Long? = null,
+    volumeName: String = MediaStore.VOLUME_EXTERNAL_PRIMARY
 ): Uri? = performInsertWrite(
-    MediaStore.Images.Media.EXTERNAL_CONTENT_URI,
+    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+        MediaStore.Images.Media.getContentUri(volumeName)
+    } else MediaStore.Images.Media.EXTERNAL_CONTENT_URI,
     ContentValues().apply {
         put(MediaStore.MediaColumns.DISPLAY_NAME, displayName)
         put(MediaStore.MediaColumns.MIME_TYPE, mimeType)
@@ -431,9 +437,12 @@ suspend fun ContentResolver.saveRawStream(
     mimeType: String,
     relativePath: String = Environment.DIRECTORY_PICTURES,
     displayName: String,
-    dateTakenMillis: Long? = null
+    dateTakenMillis: Long? = null,
+    volumeName: String = MediaStore.VOLUME_EXTERNAL_PRIMARY
 ): Uri? = performInsertWrite(
-    MediaStore.Images.Media.EXTERNAL_CONTENT_URI,
+    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+        MediaStore.Images.Media.getContentUri(volumeName)
+    } else MediaStore.Images.Media.EXTERNAL_CONTENT_URI,
     ContentValues().apply {
         put(MediaStore.MediaColumns.DISPLAY_NAME, displayName)
         put(MediaStore.MediaColumns.MIME_TYPE, mimeType)
@@ -452,9 +461,12 @@ suspend fun ContentResolver.saveVideoStream(
     mimeType: String,
     relativePath: String = Environment.DIRECTORY_MOVIES,
     displayName: String,
-    dateTakenMillis: Long? = null
+    dateTakenMillis: Long? = null,
+    volumeName: String = MediaStore.VOLUME_EXTERNAL_PRIMARY
 ): Uri? = performInsertWrite(
-    MediaStore.Video.Media.EXTERNAL_CONTENT_URI,
+    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+        MediaStore.Video.Media.getContentUri(volumeName)
+    } else MediaStore.Video.Media.EXTERNAL_CONTENT_URI,
     ContentValues().apply {
         put(MediaStore.MediaColumns.DISPLAY_NAME, displayName)
         put(MediaStore.MediaColumns.MIME_TYPE, mimeType)
