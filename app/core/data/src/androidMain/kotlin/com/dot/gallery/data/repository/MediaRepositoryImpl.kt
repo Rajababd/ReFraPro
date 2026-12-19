@@ -1345,6 +1345,15 @@ class MediaRepositoryImpl(
                     val originalRelativePath = media.relativePath.ifBlank {
                         legacyMedia?.relativePath?.ifBlank { fallbackRelativePath } ?: fallbackRelativePath
                     }
+                    // Preserve the original MediaStore volume as well as RELATIVE_PATH.
+                    // EXTERNAL_CONTENT_URI always targets primary storage and silently moved
+                    // SD-card media during restore.
+                    val originalVolumeName = runCatching { media.mediaStoreVolumeName }
+                        .getOrNull()
+                        ?.takeIf { it.isNotBlank() }
+                        ?: legacyMedia?.let { runCatching { it.mediaStoreVolumeName }.getOrNull() }
+                            ?.takeIf { it.isNotBlank() }
+                        ?: MediaStore.VOLUME_EXTERNAL_PRIMARY
                     val originalLabel = media.label.ifBlank { legacyMedia?.label ?: "Restored_${media.id}" }
                     val originalDateTakenMillis = media.takenTimestamp
                         ?: legacyMedia?.takenTimestamp
@@ -1355,14 +1364,18 @@ class MediaRepositoryImpl(
                     val originalTrashed = if (media.trashed != 0) media.trashed else legacyMedia?.trashed ?: 0
                     val legacyBytes = legacyMedia?.bytes
                     var decryptedBytesWritten = legacyBytes?.size?.toLong() ?: 0L
-                    suspend fun saveDecryptedTo(relativePath: String): Uri? = if (portableFormat) {
+                    suspend fun saveDecryptedTo(
+                        relativePath: String,
+                        volumeName: String = originalVolumeName
+                    ): Uri? = if (portableFormat) {
                         if (restoreIsVideo) {
                             contentResolver.saveVideoStream(
                                 writeBlock = { out -> decryptedBytesWritten = decryptPortableStream(vault, encFile, out) },
                                 displayName = originalLabel,
                                 dateTakenMillis = originalDateTakenMillis,
                                 mimeType = restoreMimeType,
-                                relativePath = relativePath
+                                relativePath = relativePath,
+                                volumeName = volumeName
                             )
                         } else {
                             contentResolver.saveRawStream(
@@ -1370,7 +1383,8 @@ class MediaRepositoryImpl(
                                 displayName = originalLabel,
                                 dateTakenMillis = originalDateTakenMillis,
                                 mimeType = restoreMimeType,
-                                relativePath = relativePath
+                                relativePath = relativePath,
+                                volumeName = volumeName
                             )
                         }
                     } else {
@@ -1380,7 +1394,8 @@ class MediaRepositoryImpl(
                                 displayName = originalLabel,
                                 dateTakenMillis = originalDateTakenMillis,
                                 mimeType = restoreMimeType,
-                                relativePath = relativePath
+                                relativePath = relativePath,
+                                volumeName = volumeName
                             )
                         } else {
                             contentResolver.saveRawImage(
@@ -1388,14 +1403,22 @@ class MediaRepositoryImpl(
                                 displayName = originalLabel,
                                 dateTakenMillis = originalDateTakenMillis,
                                 mimeType = restoreMimeType,
-                                relativePath = relativePath
+                                relativePath = relativePath,
+                                volumeName = volumeName
                             )
                         }
                     }
                     var restoredUri = saveDecryptedTo(originalRelativePath)
+                    if (restoredUri == null && originalVolumeName != MediaStore.VOLUME_EXTERNAL_PRIMARY) {
+                        printWarning("VAULT_DECRYPT_RETRY_PRIMARY_VOLUME mediaId=${media.id} originalVolume=$originalVolumeName")
+                        restoredUri = saveDecryptedTo(originalRelativePath, MediaStore.VOLUME_EXTERNAL_PRIMARY)
+                    }
                     if (restoredUri == null && originalRelativePath != fallbackRelativePath) {
                         printWarning("VAULT_DECRYPT_RETRY_FALLBACK_PATH mediaId=${media.id} original=$originalRelativePath fallback=$fallbackRelativePath")
                         restoredUri = saveDecryptedTo(fallbackRelativePath)
+                            ?: if (originalVolumeName != MediaStore.VOLUME_EXTERNAL_PRIMARY) {
+                                saveDecryptedTo(fallbackRelativePath, MediaStore.VOLUME_EXTERNAL_PRIMARY)
+                            } else null
                     }
                     val expectedOriginalSize = media.size.takeIf { it > 0L }
                         ?: legacyMedia?.size?.takeIf { it > 0L } ?: 0L
