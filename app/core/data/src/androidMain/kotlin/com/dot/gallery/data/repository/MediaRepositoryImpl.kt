@@ -1530,6 +1530,15 @@ class MediaRepositoryImpl(
                                                 prefs[key] = (albumIds - media.albumID.toString()) + restoredMedia.albumID.toString()
                                             }
                                         }
+
+                                        // If MediaStore had to assign a different bucket ID, carry
+                                        // the album's manually arranged URI order to the new bucket.
+                                        val oldOrderKey = stringPreferencesKey("album_media_custom_order_${media.albumID}")
+                                        val newOrderKey = stringPreferencesKey("album_media_custom_order_${restoredMedia.albumID}")
+                                        val oldAlbumOrder = prefs[oldOrderKey]
+                                        if (oldAlbumOrder != null && prefs[newOrderKey] == null) {
+                                            prefs[newOrderKey] = oldAlbumOrder
+                                        }
                                     }
                                     printInfo("VAULT_DECRYPT_PROFILE_ALBUM_MEMBERSHIP_RESTORED oldAlbumId=${media.albumID} newAlbumId=${restoredMedia.albumID} profileCount=${inheritedProfiles.size}")
                                 }
